@@ -216,3 +216,38 @@ def best(candidates, allowed: set[str] | None = None) -> Candidate | None:
         return None
     # max() keeps the first of equal scores, so earlier sources win ties.
     return max(usable, key=lambda c: c.score)
+
+EXACT_EMAIL = 90
+RELATED = 70
+
+
+def by_exact_email(
+    context: MeetingContext,
+    records: list[dict],
+    email_key: str = "email",
+    id_key: str = "id",
+) -> list[Candidate]:
+    """Records whose address is literally one of the attendees.
+
+    The strongest inference available: no fuzzy name matching, so it does not
+    quietly attach a ticket to the wrong customer.
+    """
+    wanted = context.emails
+    if not wanted:
+        return []
+    found = []
+    for record in records:
+        email = str(record.get(email_key) or "").lower().strip()
+        if email and email in wanted:
+            found.append(Candidate(
+                value=str(record.get(id_key) or ""),
+                score=EXACT_EMAIL,
+                reason=f"matched attendee {email}",
+            ))
+    return [c for c in found if c.value]
+
+
+def related(value: str, why: str) -> Candidate | None:
+    if not value:
+        return None
+    return Candidate(value=value, score=RELATED, reason=why)

@@ -156,7 +156,7 @@ const serveDist = require('./serve-dist.cjs');
     await page.getByRole('button', {name:'Einstellungen', exact:true}).click();
     // The common languages are always listed; Community adds "Other …" for e.g. Swiss German.
     const meetingLanguage = page.getByLabel('Meeting-Sprache', {exact:true});
-    assert.deepEqual(await meetingLanguage.locator('option').allTextContents(), ['Deutsch', 'Englisch', 'Französisch', 'Andere …']);
+    assert.deepEqual(await meetingLanguage.locator('option').allTextContents(), ['Deutsch + English', 'Deutsch', 'Englisch', 'Französisch', 'Andere …']);
     await meetingLanguage.selectOption('en-US');
     assert.equal(await page.getByLabel('Sprachcode, z. B. de-CH').count(), 0);
     await meetingLanguage.selectOption('other');

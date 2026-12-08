@@ -1,3 +1,4 @@
+import json
 """Summarize a meeting transcript with a deployed Azure OpenAI chat model.
 
 Reuses the same resource/key as transcription (config.AOAI_*). Optional step,
@@ -182,3 +183,135 @@ def summarize(transcript_text: str, attendees: list[dict] | None = None,
     out, err = _chat([{"role": "system", "content": system},
                       {"role": "user", "content": user}])
     return SummaryResult(text=out, error=err)
+
+
+@dataclass
+class JiraTopicResult:
+    topics: list[dict] | None = None
+    error: str | None = None
+
+
+@dataclass
+class JiraDraftResult:
+    tickets: list[dict] | None = None
+    error: str | None = None
+
+
+def _json_from_chat_output(out: str) -> tuple[dict | None, str | None]:
+    raw = out.strip()
+    if raw.startswith("```"):
+        raw = raw.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
+    try:
+        data = json.loads(raw)
+    except Exception as exc:
+        return None, f"could not parse topic JSON: {exc}"
+    if not isinstance(data, dict):
+        return None, "topic JSON was not an object"
+    return data, None
+
+
+def jira_topics(transcript_text: str, summary: str = "", chat=None) -> JiraTopicResult:
+    """Find independent Jira-worthy issues in a transcript."""
+    ok, why = (True, None) if chat else _chat_available()
+    if not ok:
+        return JiraTopicResult(error=why)
+    if not transcript_text or not transcript_text.strip():
+        return JiraTopicResult(error="no transcript to analyze")
+    system = (
+        "You identify independent Jira-worthy customer issues in a meeting "
+        "transcript. Detect ALL genuinely independent, actionable support "
+        "threads at once. Each topic becomes exactly one editable Jira ticket "
+        "title line. Split different defects, questions, blockers, feature "
+        "requests, and follow-up work into separate topics even if discussed "
+        "in the same "
+        "call. Merge only duplicate mentions of the same underlying issue. "
+        "Ignore small talk and generic status updates. Return JSON only with "
+        "this shape: "
+        "{\"topics\":[{\"title\":\"short Jira summary\"}]}. If there is "
+        "only one "
+        "actionable issue, return "
+        "one topic. If there are no actionable issues, return an empty list."
+    )
+    user = (
+        f"Summary:\n{summary or '(none)'}\n\n"
+        f"Transcript:\n{transcript_text}\n\n"
+        "Return every independent Jira ticket topic you can identify."
+    )
+    out, err = (chat or _chat)([{"role": "system", "content": system},
+                      {"role": "user", "content": user}])
+    if err:
+        return JiraTopicResult(error=err)
+    data, parse_error = _json_from_chat_output(out)
+    if parse_error:
+        return JiraTopicResult(error=parse_error)
+    topics = []
+    values = data.get("topics")
+    if not isinstance(values, list) or len(values) > 100:
+        return JiraTopicResult(error="Invalid topic list")
+    for item in values:
+        if not isinstance(item, dict):
+            continue
+        title = str(item.get("title") or "").strip()
+        if title:
+            topics.append({"title": title})
+    return JiraTopicResult(topics=topics)
+
+
+def jira_ticket_drafts(
+    transcript_text: str,
+    topic_titles: list[str],
+    summary: str = "",
+    chat=None,
+) -> JiraDraftResult:
+    """Create Jira ticket drafts from confirmed topic titles and transcript."""
+    ok, why = (True, None) if chat else _chat_available()
+    if not ok:
+        return JiraDraftResult(error=why)
+    titles = [
+        str(title).strip() for title in topic_titles if str(title).strip()
+    ]
+    if not transcript_text or not transcript_text.strip():
+        return JiraDraftResult(error="no transcript to analyze")
+    if not titles:
+        return JiraDraftResult(error="no Jira topics supplied")
+    system = (
+        "You create Jira ticket drafts from a meeting transcript and a user-"
+        "confirmed list of independent topic titles. Create exactly one "
+        "ticket draft per supplied topic, in the same order. Keep each ticket "
+        "title exactly equal to the supplied topic title. Use only facts "
+        "present in "
+        "the transcript. Return JSON only with this shape: {\"tickets\":[{"
+        "\"title\":\"ticket title\",\"description\":\"Markdown issue "
+        "description with context, customer impact, requested/expected "
+        "behavior, "
+        "known details, and open questions\",\"evidence\":\"short transcript "
+        "clue\"}]}"
+    )
+    user = (
+        f"Summary:\n{summary or '(none)'}\n\n"
+        "Confirmed topics:\n"
+        + "\n".join(f"- {title}" for title in titles)
+        + f"\n\nTranscript:\n{transcript_text}"
+    )
+    out, err = (chat or _chat)([{"role": "system", "content": system},
+                      {"role": "user", "content": user}])
+    if err:
+        return JiraDraftResult(error=err)
+    data, parse_error = _json_from_chat_output(out)
+    if parse_error:
+        return JiraDraftResult(error=parse_error)
+    tickets = []
+    values = data.get("tickets")
+    if not isinstance(values, list) or len(values) != len(titles):
+        return JiraDraftResult(error="Drafts must match the confirmed topics. Please try again.")
+    for index, item in enumerate(values):
+        if not isinstance(item, dict) or not isinstance(item.get("description"), str) or not item["description"].strip():
+            return JiraDraftResult(error="Incomplete ticket draft")
+        fallback_title = titles[index] if index < len(titles) else ""
+        title = fallback_title or str(item.get("title") or "").strip()
+        description = str(item.get("description") or "").strip()
+        evidence = str(item.get("evidence") or "").strip()
+        if title and description:
+            tickets.append({"title": title, "description": description,
+                            "evidence": evidence})
+    return JiraDraftResult(tickets=tickets)

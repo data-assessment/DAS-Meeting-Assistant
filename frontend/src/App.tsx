@@ -1,3 +1,5 @@
+import { JiraDialog } from './JiraDialog'
+import { CrmDialog } from './CrmDialog'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useMeetingState, useElapsedSeconds, type JobInfo, type MeetingCandidate } from './hooks'
 import { SettingsPanel } from './Settings'
@@ -115,6 +117,7 @@ export default function App() {
   const elapsed = useElapsedSeconds(startedAt, active)
   const showLive = active || liveOn || Boolean(liveTranscript)
   const [showOneNote, setShowOneNote] = useState(false)
+  const [integration, setIntegration] = useState<'jira' | 'crm' | null>(null)
   const [showRetry, setShowRetry] = useState(false)
   const [showDocs, setShowDocs] = useState(false)
   const [showUsage, setShowUsage] = useState(false)
@@ -357,7 +360,7 @@ export default function App() {
   // The idle popup stays above other windows as a presence reminder. While an
   // export dialog is open the user needs to reach Teams, a browser or Explorer,
   // so the window steps back to normal stacking until the dialog closes.
-  const dialogOpen = showOneNote || showRetry || showDocs || showUsage
+  const dialogOpen = showOneNote || showRetry || showDocs || showUsage || !!integration
   useEffect(() => {
     if (routeView === 'settings' || routeView === 'transcript' || routeView === 'docs') return
     setPopupOnTop(!dialogOpen)
@@ -424,6 +427,8 @@ export default function App() {
   if (routeView === 'docs') {
     return <div className="app settings-shell"><DocsDialog onClose={() => closeView('docs')} /></div>
   }
+  if (integration === 'jira') return <JiraDialog onClose={() => setIntegration(null)} />
+  if (integration === 'crm') return <CrmDialog onClose={() => setIntegration(null)} />
   if (showOneNote) {
     return <div className="app popup-shell" ref={popupRef}><OneNoteDialog onClose={() => setShowOneNote(false)} /></div>
   }
@@ -537,6 +542,7 @@ export default function App() {
         <button className="ghost" onClick={() => fetch('/api/notes/show', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })}>Öffnen{notesCount ? ` (${notesCount})` : ''}</button>
       </section>
       <section className="quick-actions">
+        {lastTranscriptReady && <><button onClick={() => setIntegration('jira')}>Jira</button><button onClick={() => setIntegration('crm')}>Dynamics 365</button></>}
         <div className="action-group docs-group" aria-label="Documentation actions">
           <button className="icon-chip docs-chip" onClick={() => setShowDocs(true)}
             title="Open built-in documentation">

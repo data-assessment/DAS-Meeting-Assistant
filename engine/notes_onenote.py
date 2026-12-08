@@ -190,6 +190,11 @@ def page_html(review, author):
     parts.extend(["<h2>" + t("document.headings.summary") + "</h2>", mdfmt.to_html(draft["summary"])])
     for heading, key in ((t("document.headings.decisions"), "decisions"), (t("document.headings.openQuestions"), "openQuestions")):
         if draft[key]: parts.extend([f"<h2>{heading}</h2>", mdfmt.to_html(draft[key])])
+    context = getattr(review, "meeting_context", {})
+    if context.get("retainTranscript") and context.get("includeTranscriptInOneNote"):
+        parts.append("<h2>" + t("document.headings.transcript") + "</h2>")
+        parts.extend("<p>" + esc(f"[{s['seconds']:.1f}s {s['speaker']}] {s['text']}") + "</p>"
+                     for s in getattr(review, "retained_transcript", []))
     # Task sync finds this heading in every language (task_sync.task_headings).
     parts.append("<h2>" + t("document.headings.tasks") + "</h2>")
     parts.extend(task_sync.paragraph(key, line) for key, line in task_sync.snapshot(draft).items())

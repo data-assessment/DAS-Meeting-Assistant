@@ -128,3 +128,13 @@ zuerst den Ansatz abstimmen; Entwicklung und Tests beschreibt die
 
 Lizenz: [Apache-2.0](../LICENSE), mit eigenen Bedingungen für
 [Drittanbieter-Komponenten](../THIRD_PARTY_NOTICES.md).
+
+## Optionale Voice-Transcriber-Funktionen
+
+Jira und Dynamics 365 lassen sich in den erweiterten Einstellungen verbinden.
+Tickets und Anrufaktivitäten werden erst nach Prüfung und ausdrücklicher Erstellung
+übertragen. Meeting Notes bietet außerdem Transkriptsuche und Übersetzung, optionale
+lokale Transkriptspeicherung mit Löschfunktion, getrennte Notizensprache und
+mehrsprachige Erkennung. Die Weitergabe eines Transkripts an OneNote erfordert ein
+eigenes Häkchen. Details und verbleibende Tests mit echten Diensten stehen in der
+[Funktionsübersicht](voice-transcriber-parity.md).

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 interface Field {
   key: string
@@ -143,7 +143,7 @@ function GraphConnect() {
   const signIn = () => {
     setBusy('signin')
     setMsg('Opening browser — complete Microsoft consent…')
-    fetch('/api/sign-in', { method: 'POST' })
+    fetch('/api/sign-in', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
       .then((r) => r.json())
       .then((d) => {
         if (!d.ok) { setMsg(d.error || 'Microsoft sign-in failed.'); return }
@@ -155,7 +155,7 @@ function GraphConnect() {
   const grantSharePoint = () => {
     setBusy('signin')
     setMsg('Opening browser — SharePoint site access may require admin approval…')
-    fetch('/api/graph/sharepoint-sign-in', { method: 'POST' })
+    fetch('/api/graph/sharepoint-sign-in', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
       .then((r) => r.json())
       .then((d) => {
         if (!d.ok) { setMsg(d.error || 'SharePoint site access was not granted.'); return }
@@ -195,6 +195,145 @@ function isVisible(field: Field, values: Values): boolean {
   const hay = Array.isArray(v) ? v.join(',') : String(v ?? '')
   return hay.toLowerCase().includes(cond.value.toLowerCase())
 }
+
+function CrmConnect() {
+  const [st, setSt] = useState<{
+    enabled?: boolean; configured?: boolean; connected?: boolean; reason?: string
+  }>({})
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState<'refresh' | 'connect' | ''>('')
+  const refresh = () => {
+    setBusy('refresh')
+    setMsg('Checking Dynamics 365 CRM access…')
+    fetch('/api/crm/status')
+      .then((response) => response.json())
+      .then((status) => {
+        setSt(status)
+        setMsg(status.connected
+          ? 'Dynamics 365 CRM access is available.'
+          : status.reason || 'CRM is not connected.')
+      })
+      .catch(() => setMsg('Could not check Dynamics 365 CRM access.'))
+      .finally(() => setBusy(''))
+  }
+  useEffect(refresh, [])
+  const connect = () => {
+    setBusy('connect')
+    setMsg('Opening Microsoft sign-in for Dynamics 365 CRM…')
+    fetch('/api/crm/connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      .then((response) => response.json())
+      .then((result) => {
+        if (!result.ok) { setMsg(result.error || 'CRM connection failed.'); return }
+        setMsg('Dynamics 365 CRM access is available.')
+        refresh()
+      })
+      .catch(() => setMsg('CRM connection failed.'))
+      .finally(() => setBusy(''))
+  }
+  const busyNow = Boolean(busy)
+  return (
+    <div className="jira-connect">
+      <span className="jira-status">
+        {st.connected
+          ? '● Connected'
+          : !st.enabled
+            ? '○ Enable and save CRM first'
+            : st.configured ? '○ Not connected' : '○ Save the CRM URL first'}
+      </span>
+      <span className="settings-buttons">
+        <button className="ghost" onClick={refresh} disabled={busyNow}>
+          {busy === 'refresh' ? 'Checking…' : 'Refresh'}
+        </button>
+        {!st.connected && (
+          <button className="primary" onClick={connect} disabled={!st.enabled || !st.configured || busyNow}>
+            {busy === 'connect' ? 'Connecting…' : 'Connect CRM'}
+          </button>
+        )}
+      </span>
+      {msg && <div className="jira-msg">{msg}</div>}
+    </div>
+  )
+}
+
+function JiraConnect() {
+  const [st, setSt] = useState<{ configured?: boolean; connected?: boolean; reason?: string; mode?: string }>({})
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState<'refresh' | 'connect' | 'disconnect' | ''>('')
+  const poll = useRef<number | undefined>(undefined)
+  const refresh = () => {
+    setBusy('refresh')
+    setMsg('Checking Jira connection…')
+    fetch('/api/jira/status')
+      .then((r) => r.json())
+      .then((s) => {
+        setSt(s)
+        setMsg(s.connected
+          ? 'Jira is connected.'
+          : s.configured
+            ? 'Jira is configured, but not connected.'
+            : s.reason || (s.mode === 'central' ? 'Configure the central Jira broker first.' : 'Save Jira Client ID and Secret first.'))
+      })
+      .catch(() => setMsg('Could not check Jira connection.'))
+      .finally(() => setBusy(''))
+  }
+  useEffect(() => {
+    refresh()
+    return () => { if (poll.current) window.clearInterval(poll.current) }
+  }, [])
+  const connect = () => {
+    setBusy('connect')
+    setMsg('Opening browser — complete the Atlassian consent…')
+    fetch('/api/jira/connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then((r) => r.json()).then((d) => {
+      if (!d.ok) { setMsg(d.error || 'Connect failed.'); setBusy(''); return }
+      // Poll until the callback lands, so the status flips without a manual refresh.
+      if (poll.current) window.clearInterval(poll.current)
+      let tries = 0
+      poll.current = window.setInterval(() => {
+        tries += 1
+        setMsg('Waiting for the Atlassian callback…')
+        fetch('/api/jira/status').then((r) => r.json()).then((s) => {
+          setSt(s)
+          if (s.connected || tries > 40) {
+            window.clearInterval(poll.current); poll.current = undefined
+            if (s.connected) setMsg('Connected.')
+            else setMsg('Still not connected. Complete the browser consent, then refresh.')
+            setBusy('')
+          }
+        }).catch(() => setMsg('Could not check Jira callback status.'))
+      }, 3000)
+    }).catch(() => { setMsg('Connect failed.'); setBusy('') })
+  }
+  const disconnect = () => {
+    setBusy('disconnect')
+    setMsg('Disconnecting Jira…')
+    fetch('/api/jira/disconnect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      .then(() => { setMsg('Disconnected.'); refresh() })
+      .catch(() => setMsg('Disconnect failed.'))
+      .finally(() => setBusy(''))
+  }
+  const busyNow = Boolean(busy)
+  return (
+    <div className="jira-connect">
+      <span className="jira-status">
+        {st.connected
+          ? `● Connected (${st.mode || 'local'})`
+          : st.configured
+            ? `○ Not connected (${st.mode || 'local'})`
+            : st.mode === 'central'
+              ? '○ Central Jira broker is not configured'
+              : '○ Save Client ID + Secret first, then reopen'}
+      </span>
+      <span className="settings-buttons">
+        <button className="ghost" onClick={refresh} disabled={busyNow}>{busy === 'refresh' ? 'Refreshing…' : 'Refresh'}</button>
+        {st.connected
+          ? <button className="ghost" onClick={disconnect} disabled={busyNow}>{busy === 'disconnect' ? 'Disconnecting…' : 'Disconnect'}</button>
+          : <button className="primary" onClick={connect} disabled={!st.configured || busyNow}>{busy === 'connect' ? 'Connecting…' : 'Connect'}</button>}
+      </span>
+      {msg && <div className="jira-msg">{msg}</div>}
+    </div>
+  )
+}
+
 
 export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const [schema, setSchema] = useState<Group[]>([])
@@ -256,6 +395,8 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
               </label>
             ))}
             {g.group === 'Microsoft sign-in (Graph)' && <GraphConnect />}
+            {g.group === 'Jira' && <JiraConnect />}
+            {g.group === 'Dynamics 365 CRM' && <CrmConnect />}
             {g.group === 'Managed service' && (
               <div className="status-message">
                 Cloud AI identity, routing, API versions, and available models are managed by

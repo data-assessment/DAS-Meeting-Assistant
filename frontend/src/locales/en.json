@@ -377,7 +377,7 @@
       "decisions": "Decisions"
     },
     "retain": "Keep supporting quotations locally after the meeting",
-    "privacy": "Off by default. When enabled, quoted transcript excerpts are saved in local meeting state, not published to OneNote. The full transcript is never saved by this feature. Turning this off removes saved excerpts on the next save.",
+    "privacy": "Both retention options are off by default. Quotations and full transcripts are stored locally only when selected. Sharing the transcript to OneNote requires its separate checkbox. Copies already exported are not deleted here.",
     "save": "Save meeting context",
     "saved": "Saved",
     "unsaved": "Unsaved changes",
@@ -401,6 +401,20 @@
     "forget": "Delete retained quotations and stop retaining",
     "mixExplanation": "Recognition uses mixed microphone and playback audio; the speaker label does not identify a physical input.",
     "sources": "Sources",
-    "allSources": "Show all sources"
+    "allSources": "Show all sources",
+    "outputLanguage": "Notes language",
+    "appLanguage": "App language",
+    "retainTranscript": "Keep the full transcript locally after the meeting (optional)",
+    "retained": "This transcript is stored locally until you delete it. Exports already shared are not deleted.",
+    "search": "Search transcript",
+    "copy": "Copy transcript",
+    "copyFailed": "Could not copy the transcript.",
+    "correct": "Suggest business-term corrections",
+    "noCorrections": "No validated corrections returned.",
+    "deleteTranscript": "Delete retained transcript",
+    "transformedHint": "Generated translation or correction suggestions; review against the original. The original transcript remains unchanged.",
+    "oneNoteTranscript": "Include the retained transcript when publishing to OneNote (shared with notebook readers)",
+    "copyResult": "Copy result",
+    "correctedPreview": "Review corrected transcript preview"
   }
 }

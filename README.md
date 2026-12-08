@@ -222,7 +222,7 @@ can be synchronized to that page. Markdown is not an additional normal destinati
 for a successfully published OneNote meeting.
 
 The separately selectable legacy recording flow can persist audio and transcripts.
-The optional live transcript view does not save the transcript. It becomes unavailable
+By default, the optional live transcript view does not save the transcript. It becomes unavailable
 after successful final summarization or retry-buffer expiry. Enabling **Keep supporting
 quotations locally after the meeting** stores only verified excerpts in local meeting
 state; these excerpts are not published to OneNote. The sources panel can delete the
@@ -232,6 +232,13 @@ until it starts and is consumed once; restarting the app clears that preparation
 Outlook invitation participants are not an attendance record. Optional delegated
 `Chat.Read` access is requested explicitly; chat bodies are not evaluated or sent to
 the text model. The client can operate independently of a platform backend.
+
+**Optional full transcript retention** saves recognized text locally, with a separate
+delete action. Including it in a OneNote page requires another explicit checkbox.
+Already shared copies are not removed by local deletion. Jira and Dynamics exports
+are disabled until configured; users review the payload before creating tickets or
+phone calls. See [Voice Transcriber features and setup](docs/voice-transcriber-parity.md)
+for language detection, transcript tools, integration setup and remaining live checks.
 
 ## Release preparation
 

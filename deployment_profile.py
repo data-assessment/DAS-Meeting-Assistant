@@ -8,6 +8,7 @@ from uuid import UUID
 
 PROFILE_FILENAME = "deployment-profile.json"
 _ENUMS = {
+    "JIRA_AUTH_MODE": {"central"},
     "AI_ACCESS_MODE": {"gateway", "entra"},
     "GRAPH_AUTH_MODE": {"interactive", "device_code"},
     "STT_BACKEND": {"azure_openai", "none"},
@@ -16,7 +17,7 @@ _ENUMS = {
 _UUIDS = {"GRAPH_CLIENT_ID", "AI_CLIENT_ID"}
 _TENANTS = {"GRAPH_TENANT_ID", "AI_TENANT_ID"}
 _URLS = {"AOAI_ENDPOINT", "AOAI_ENDPOINT_2", "AI_GATEWAY_ENDPOINT", "SPEECH_ENDPOINT",
-         "USAGE_SERVICE_ENDPOINT"}
+         "USAGE_SERVICE_ENDPOINT", "JIRA_BROKER_ENDPOINT"}
 _MODELS = {"TRANSCRIBE_MODELS", "LIVE_MODELS", "SUMMARY_MODELS"}
 _VERSIONS = {"AOAI_API_VERSION", "AOAI_API_VERSION_2", "STT_REALTIME_API_VERSION"}
 _BOOLS = {"FETCH_ATTENDEES", "USE_TEAMS_TRANSCRIPT", "SUMMARIZE",
@@ -24,8 +25,8 @@ _BOOLS = {"FETCH_ATTENDEES", "USE_TEAMS_TRANSCRIPT", "SUMMARIZE",
 _LANGS = {"STT_LANGUAGE", "SUMMARY_LANGUAGE"}
 ALLOWED_SETTINGS = frozenset().union(
     _ENUMS, _UUIDS, _TENANTS, _URLS, _MODELS, _VERSIONS, _BOOLS, _LANGS,
-    {"AI_GATEWAY_SCOPE"})
-_MANAGED_ONLY = {"AI_ACCESS_MODE", "SPEECH_ENDPOINT", "AI_CLIENT_ID", "AI_TENANT_ID", "AI_GATEWAY_ENDPOINT",
+    {"AI_GATEWAY_SCOPE", "JIRA_BROKER_SCOPE"})
+_MANAGED_ONLY = {"JIRA_BROKER_SCOPE", "JIRA_AUTH_MODE", "JIRA_BROKER_ENDPOINT", "AI_ACCESS_MODE", "SPEECH_ENDPOINT", "AI_CLIENT_ID", "AI_TENANT_ID", "AI_GATEWAY_ENDPOINT",
                  "AI_GATEWAY_SCOPE", "USAGE_SERVICE_ENDPOINT"}
 
 class ProfileError(ValueError):
@@ -125,7 +126,7 @@ def validate_profile(document) -> DeploymentProfile:
             valid = value in {"true", "false"}
         elif name in _LANGS:
             valid = re.fullmatch(r"[a-z]{2,3}(-[A-Za-z]{2,4})?", value) is not None
-        elif name == "AI_GATEWAY_SCOPE":
+        elif name in {"AI_GATEWAY_SCOPE", "JIRA_BROKER_SCOPE"}:
             match = re.fullmatch(r"api://([^/]+)/([A-Za-z][A-Za-z0-9_.-]*)", value)
             valid = bool(match and _guid(match[1]))
         if not valid:

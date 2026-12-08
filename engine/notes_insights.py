@@ -13,6 +13,18 @@ class MeetingContext(BaseModel):
     vocabulary: str = Field(default="", max_length=2000)
     template: Literal["general", "project", "customer", "decisions"] = "general"
     retainEvidence: bool = False
+    retainTranscript: bool = False
+    outputLanguage: Literal["", "de", "en"] = ""
+    includeTranscriptInOneNote: bool = False
+
+
+class RetainedSegment(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    id: str = Field(pattern=r"^S[1-9][0-9]{0,4}$")
+    source: Literal["mic", "loopback", "mixed"]
+    speaker: str = Field(max_length=200)
+    seconds: float = Field(ge=0, allow_inf_nan=False)
+    text: str = Field(max_length=200000)
 
 
 class Evidence(BaseModel):
@@ -36,7 +48,7 @@ class DeviceDiagnostic(BaseModel):
 class DiagnosticSummary(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     devices: list[DeviceDiagnostic] = Field(max_length=2)
-    recognitionLanguage: str = Field(max_length=20)
+    recognitionLanguage: str = Field(max_length=100)
     phase: str = Field(max_length=200)
     segmentCount: int = Field(ge=0, le=5000)
     lastSpeechSeconds: float | None = Field(default=None, ge=0, allow_inf_nan=False)
@@ -63,6 +75,8 @@ vocabulary for spelling, but never invent commitments, people or deadlines from 
 
 def segments(review):
     _, finals, _ = review.session.transcript.snapshot()
+    if not finals:
+        return getattr(review, "retained_transcript", [])
     return [{"id": f"S{i+1}", "source": s.source, "speaker": s.speaker,
              "seconds": s.audio_offset, "text": s.text} for i, s in enumerate(finals)]
 

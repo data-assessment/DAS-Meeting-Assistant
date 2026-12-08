@@ -85,3 +85,45 @@ def to_html(md: str) -> str:
         else:
             parts.append(f"<p>{_inline_html(data)}</p>")
     return "".join(parts)
+
+
+def _inline_adf(text: str) -> list[dict]:
+    nodes, pos = [], 0
+    for m in _BOLD.finditer(text):
+        if m.start() > pos:
+            nodes.append({"type": "text", "text": text[pos:m.start()]})
+        if m.group(1):
+            nodes.append({"type": "text", "text": m.group(1), "marks": [{"type": "strong"}]})
+        pos = m.end()
+    if pos < len(text):
+        nodes.append({"type": "text", "text": text[pos:]})
+    return nodes
+
+
+def to_adf(md: str) -> dict:
+    content = []
+    seq = 0  # ADF taskList/taskItem need unique localIds within the doc
+
+    def _lid() -> str:
+        nonlocal seq
+        seq += 1
+        return f"t{seq}"
+
+    for kind, data in _blocks(md):
+        if kind == "heading":
+            level, text = data
+            content.append({"type": "heading", "attrs": {"level": min(level, 6)},
+                            "content": _inline_adf(text)})
+        elif kind == "list":
+            content.append({"type": "bulletList", "content": [
+                {"type": "listItem", "content": [{"type": "paragraph", "content": _inline_adf(it)}]}
+                for it in data]})
+        elif kind == "tasks":
+            content.append({"type": "taskList", "attrs": {"localId": _lid()}, "content": [
+                {"type": "taskItem",
+                 "attrs": {"localId": _lid(), "state": "DONE" if checked else "TODO"},
+                 "content": _inline_adf(text) or [{"type": "text", "text": " "}]}
+                for checked, text in data]})
+        else:
+            content.append({"type": "paragraph", "content": _inline_adf(data)})
+    return {"type": "doc", "version": 1, "content": content or [{"type": "paragraph", "content": []}]}

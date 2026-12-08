@@ -377,7 +377,7 @@
       "decisions": "Entscheidungen"
     },
     "retain": "Belegzitate nach dem Meeting lokal aufbewahren",
-    "privacy": "Standardmäßig aus. Aktiviert werden zitierte Transkriptausschnitte im lokalen Meeting-Zustand gespeichert, nicht in OneNote veröffentlicht. Das vollständige Transkript wird dadurch nie gespeichert. Ausschalten entfernt gespeicherte Zitate beim nächsten Speichern.",
+    "privacy": "Beide Speicheroptionen sind standardmäßig aus. Zitate und vollständige Transkripte werden nur auf Wunsch lokal gespeichert. Die Weitergabe des Transkripts an OneNote erfordert das separate Häkchen. Bereits exportierte Kopien werden hier nicht gelöscht.",
     "save": "Meeting-Kontext speichern",
     "saved": "Gespeichert",
     "unsaved": "Ungespeicherte Änderungen",
@@ -401,6 +401,20 @@
     "forget": "Aufbewahrte Zitate löschen und Aufbewahrung beenden",
     "mixExplanation": "Die Erkennung nutzt gemischtes Mikrofon- und Wiedergabeaudio; die Sprecherkennung bezeichnet keinen physischen Eingang.",
     "sources": "Quellen",
-    "allSources": "Alle Quellen anzeigen"
+    "allSources": "Alle Quellen anzeigen",
+    "outputLanguage": "Sprache der Notizen",
+    "appLanguage": "App-Sprache",
+    "retainTranscript": "Vollständiges Transkript nach dem Gespräch lokal behalten (optional)",
+    "retained": "Dieses Transkript bleibt lokal gespeichert, bis Sie es löschen. Bereits geteilte Exporte werden nicht gelöscht.",
+    "search": "Transkript durchsuchen",
+    "copy": "Transkript kopieren",
+    "copyFailed": "Transkript konnte nicht kopiert werden.",
+    "correct": "Korrekturen für Fachbegriffe vorschlagen",
+    "noCorrections": "Keine geprüften Korrekturen erhalten.",
+    "deleteTranscript": "Gespeichertes Transkript löschen",
+    "transformedHint": "Generierte Übersetzung oder Korrekturvorschläge; bitte mit dem Original vergleichen. Das ursprüngliche Transkript bleibt unverändert.",
+    "oneNoteTranscript": "Gespeichertes Transkript in OneNote mit veröffentlichen (für Leser des Notizbuchs sichtbar)",
+    "copyResult": "Ergebnis kopieren",
+    "correctedPreview": "Korrigierte Transkriptvorschau prüfen"
   }
 }

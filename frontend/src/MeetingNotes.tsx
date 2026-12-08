@@ -1,6 +1,9 @@
 import { createContext, useContext, useEffect, useId, useReducer, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import './meeting-notes.css'
 import { NotesInsights } from './NotesInsights'
+import { JiraDialog } from './JiraDialog'
+import { CrmDialog } from './CrmDialog'
+import { SettingsPanel } from './Settings'
 import { NotesOneNote, oneNoteSavedLabel, type OneNoteState } from './NotesOneNote'
 import { NotesCalendar, type CalendarContext, type CalendarCandidate } from './NotesCalendar'
 
@@ -241,11 +244,14 @@ function ReviewPanel({ review, visible, current, state, history, configure, refr
 }) {
   // Remains mounted across navigation. Stable task IDs preserve active editors.
   const edit = useDraft(review)
+  const [integration, setIntegration] = useState<'jira' | 'crm' | null>(null)
   const [sourceRequest, setSourceRequest] = useState<{ taskId: string; sequence: number }>()
   const [expanded, setExpanded] = useState(false)
   const [copyState, setCopyState] = useState(''), [copyError, setCopyError] = useState(false)
   const [message, setMessage] = useState(''), [actionBusy, setActionBusy] = useState(false)
   if (!visible) return null
+  if (integration === 'jira') return <JiraDialog initialTranscriptId={'notes:' + review.id} onClose={() => setIntegration(null)} />
+  if (integration === 'crm') return <CrmDialog initialTranscriptId={'notes:' + review.id} onClose={() => setIntegration(null)} />
   const oneNote = review.onenote || { mode: 'local', status: 'ready' } as OneNoteState
   const published = oneNote.status === 'saved'
   const d = edit.draft, live = state.currentId === review.id && state.active && !review.ended
@@ -296,6 +302,10 @@ function ReviewPanel({ review, visible, current, state, history, configure, refr
       locked={['preparing', 'sending', 'uncertain', 'saved'].includes(oneNote.status)} refresh={refresh} />
     {notices}
     <NotesInsights key={review.id} id={review.id} visible={visible} sourceRequest={sourceRequest} />
+    {review.ended && d && !review.busy && <div className="notes-more">
+      <button onClick={() => setIntegration('jira')}>Jira</button>
+      <button onClick={() => setIntegration('crm')}>Dynamics 365</button>
+    </div>}
     <div>
       <section className="summary-card" aria-label={t('summary.title')}>
         <div className="summary-heading"><div className="summary-heading-copy"><h2>{live ? t('summary.live') : t('summary.title')}</h2>{d && (review.editable ? <span className={saveError ? 'notes-error inline-save' : 'inline-save'} role="status">{saveLabel}</span> : <span className="provisional">{published ? t('summary.inOneNote') : complete ? t('summary.transferring') : t('summary.preliminary')}</span>)}</div>
@@ -329,7 +339,7 @@ function BackButton({ back, backTo }: Pick<SettingsProps, 'back' | 'backTo'>) {
 // any locale such as de-CH or it-IT; Managed keeps the fixed list.
 function MeetingLanguageSelect({ value, onChange, free = false }: { value: string; onChange: (value: string) => void; free?: boolean }) {
   const label = t('settings.meetingLanguage'), customLabel = t('settings.meetingLanguageCustom')
-  const known = [['de-DE', t('settings.languages.german')], ['en-US', t('settings.languages.english')], ['fr-FR', t('settings.languages.french')]]
+  const known = [['de-DE,en-US', 'Deutsch + English'], ['de-DE', t('settings.languages.german')], ['en-US', t('settings.languages.english')], ['fr-FR', t('settings.languages.french')]]
   const listed = known.some(([code]) => code === value)
   const [other, setOther] = useState(free && !listed)
   const custom = free && (other || !listed)
@@ -340,7 +350,7 @@ function MeetingLanguageSelect({ value, onChange, free = false }: { value: strin
       {free ? <option value="other">{t('settings.languages.other')}</option>
         : !listed && <option value={value}>{value}</option>}
     </select><span className="quiet">{t('settings.meetingLanguageHint')}</span></label>
-    {custom && <label>{customLabel}<input aria-label={customLabel} autoComplete="off" maxLength={16} value={value} onChange={e => onChange(e.target.value)} /></label>}
+    {custom && <label>{customLabel}<input aria-label={customLabel} autoComplete="off" maxLength={100} value={value} onChange={e => onChange(e.target.value)} /></label>}
   </>
 }
 
@@ -458,9 +468,15 @@ function ManagedSettings({ state, back, backTo, refresh, history }: SettingsProp
         </fieldset>
       </details>
       <CompanyContext />
+    <IntegrationSettings />
       <p className="quiet">{t('settings.reopenLater')}</p>
     </>}
   </Popup>
+}
+
+function IntegrationSettings() {
+  const [open, setOpen] = useState(false)
+  return open ? <div className="integration-settings"><SettingsPanel onClose={() => setOpen(false)} /></div> : <button onClick={() => setOpen(true)}>Jira / Dynamics 365 / Advanced settings</button>
 }
 
 function CommunitySettings({ state, back, backTo, refresh, history }: SettingsProps) {
@@ -505,6 +521,7 @@ function CommunitySettings({ state, back, backTo, refresh, history }: SettingsPr
       <button className="primary" onClick={configure}>{t('settings.apply')}</button>
     </fieldset>
     <CompanyContext />
+    <IntegrationSettings />
   </Popup>
 }
 

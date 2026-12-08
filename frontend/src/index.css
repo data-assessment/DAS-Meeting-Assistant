@@ -1174,3 +1174,166 @@ select {
   margin: 0;
   line-height: 1.4;
 }
+
+.jira-desc {
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 12px;
+  padding: 6px;
+  resize: vertical;
+}
+
+.crm-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.jira-topics,
+.jira-results {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.jira-result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: rgba(255, 250, 242, 0.7);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.jira-result {
+  overflow-wrap: anywhere;
+}
+
+.jira-topic-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.jira-topic-index {
+  flex: 0 0 22px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: right;
+  padding-top: 7px;
+}
+
+.jira-topic-row textarea {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 46px;
+  max-height: 108px;
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.35;
+  padding: 5px 7px;
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
+
+.jira-topic-card {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 46px;
+  display: block;
+  text-align: left;
+  background: rgba(255, 250, 242, 0.7);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.35;
+  padding: 7px 9px;
+  cursor: text;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.jira-topic-card:hover,
+.jira-topic-card:focus-visible {
+  background: var(--panel);
+  border-color: rgba(37, 111, 120, 0.26);
+  outline: none;
+}
+
+.jira-topic-delete {
+  margin-top: 5px;
+  color: var(--rec);
+}
+
+.jira-topic-delete:hover:not(:disabled) {
+  background: rgba(210, 59, 56, 0.1);
+  border-color: rgba(210, 59, 56, 0.32);
+  color: #a62d2b;
+}
+
+.jira-topic-msg {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.jira-result-error {
+  color: var(--rec);
+  font-size: 12px;
+}
+
+.jira-result a {
+  color: var(--accent);
+}
+
+/* copyable error block (JSM create errors can be long JSON) */
+.jira-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.jira-errtext {
+  flex: 1 1 auto;
+  margin: 0;
+  max-height: 160px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: inherit;
+  font-size: 11px;
+  color: #ff8a8a;
+  background: #2a1e22;
+  border: 1px solid #6b2f37;
+  border-radius: 6px;
+  padding: 6px 8px;
+  user-select: text;   /* override the app-wide user-select:none */
+  cursor: text;
+}
+
+.jira-error .ghost {
+  flex: none;
+}
+
+
+.crm-dialog textarea { min-height: 120px; width: 100%; }
+
+.integration-dialog .settings-body { padding: 16px; }
+.integration-dialog fieldset { display: grid; gap: 12px; border: 1px solid var(--line); padding: 12px; border-radius: 8px; margin-block: 12px; }
+.integration-dialog textarea { width: 100%; box-sizing: border-box; }
+.integration-dialog .settings-foot { flex-wrap: wrap; }
+.integration-dialog .settings-buttons { flex-wrap: wrap; }
+.integration-dialog { height: 100%; max-height: 100vh; padding: 16px; font: 13px/1.5 "Segoe UI", sans-serif; }
+.integration-dialog .settings-body { min-height: 0; }
+.integration-settings { position: fixed; inset: 0; z-index: 100; display: flex; padding: 16px; background: var(--bg); }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { t } from './i18n'
 
-type Context = { project: string; background: string; agenda: string; vocabulary: string; template: string; retainEvidence: boolean }
+type Context = { project: string; background: string; agenda: string; vocabulary: string; template: string; retainEvidence: boolean; retainTranscript?: boolean; outputLanguage?: string; includeTranscriptInOneNote?: boolean }
 type Segment = { id: string; source: string; speaker: string; seconds: number; text: string }
 type Evidence = { target: string; segmentId: string; quote: string; seconds: number; source: string; taskId?: string }
 type Insights = { context: Context; editable: boolean; segments?: Segment[]; evidence?: Evidence[];
@@ -13,6 +13,9 @@ export function NotesInsights({ id, visible = true, sourceRequest }: { id: strin
   const root = useRef<HTMLDetailsElement>(null)
   const sourcePanel = useRef<HTMLElement>(null)
   const [target, setTarget] = useState('')
+  const [search, setSearch] = useState('')
+  const [transformed, setTransformed] = useState('')
+  const [corrected, setCorrected] = useState('')
   const [data, setData] = useState<Insights | null>(null)
   const [form, setForm] = useState<Context | null>(null)
   const [open, setOpen] = useState(false), [transcript, setTranscript] = useState(false)
@@ -63,6 +66,27 @@ export function NotesInsights({ id, visible = true, sourceRequest }: { id: strin
     } catch (e) { setError(e instanceof Error ? e.message : t('insights.saveFailed')) }
     finally { setBusy(false) }
   }
+  async function transform(operation: string, language = 'en') {
+    setBusy(true); setError(''); setTransformed(''); setCorrected('')
+    try {
+      const response = await fetch(`/api/notes/insights/${id}/transform`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ operation, language }) })
+      const value = await response.json()
+      if (!response.ok || !value.ok) throw new Error(value.error || t('insights.saveFailed'))
+      setCorrected(value.correctedText || '')
+      setTransformed(value.text || value.corrections.map((c: {segmentId: string; from: string; to: string}) => `${c.segmentId}: ${c.from} → ${c.to}`).join('\n') || t('insights.noCorrections'))
+    } catch (e) { setError(e instanceof Error ? e.message : t('insights.saveFailed')) }
+    finally { setBusy(false) }
+  }
+  async function deleteTranscript() {
+    setBusy(true)
+    try {
+      const response = await fetch(`/api/notes/insights/${id}/forget-transcript`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'})
+      if (!response.ok || !(await response.json()).ok) throw new Error(t('insights.saveFailed'))
+      setData(old => old ? {...old, segments: [], context: {...old.context, retainTranscript: false}} : old)
+      setTransformed(''); setCorrected('')
+    } catch (e) {setError(e instanceof Error ? e.message : t('insights.saveFailed'))}
+    finally {setBusy(false)}
+  }
   const d = data?.diagnostics
   const evidence = data?.evidence?.filter(e => !target || e.taskId === target) || []
   return <details ref={root} className="notes-insights" open={open} onToggle={e => { setOpen(e.currentTarget.open); if (!e.currentTarget.open) { setData(null); setTranscript(false) } }}>
@@ -80,6 +104,9 @@ export function NotesInsights({ id, visible = true, sourceRequest }: { id: strin
           {['general', 'project', 'customer', 'decisions'].map(value => <option key={value} value={value}>{t(`insights.templates.${value}`)}</option>)}
         </select></label>
         <label className="insights-check"><input type="checkbox" checked={form.retainEvidence} onChange={e => change({ retainEvidence: e.target.checked })} />{t('insights.retain')}</label>
+        <label>{t('insights.outputLanguage')}<select value={form.outputLanguage || ''} onChange={e => change({outputLanguage: e.target.value})}><option value="">{t('insights.appLanguage')}</option><option value="de">Deutsch</option><option value="en">English</option></select></label>
+        <label className="insights-check"><input type="checkbox" checked={!!form.retainTranscript} onChange={e => change({retainTranscript: e.target.checked})} />{t('insights.retainTranscript')}</label>
+        <label className="insights-check"><input type="checkbox" disabled={!form.retainTranscript} checked={!!form.includeTranscriptInOneNote} onChange={e => change({includeTranscriptInOneNote: e.target.checked})} />{t('insights.oneNoteTranscript')}</label>
         <p>{t('insights.privacy')}</p>
         <button disabled={!dirty} onClick={() => void save()}>{t('insights.save')}</button>
         {dirty && <span role="status">{t('insights.unsaved')}</span>}
@@ -97,9 +124,17 @@ export function NotesInsights({ id, visible = true, sourceRequest }: { id: strin
         {d.warning && <p role="alert">{d.warning}</p>}
         <label className="insights-check"><input type="checkbox" checked={transcript} onChange={e => { setTranscript(e.target.checked); setData(old => old ? { ...old, segments: [] } : old) }} />{t('insights.showTranscript')}</label>
         {transcript && <div className="insights-transcript" aria-label={t('insights.showTranscript')}>
-          <p>{t('insights.transient')}</p>
+          <p>{t(data?.context.retainTranscript ? 'insights.retained' : 'insights.transient')}</p>
+          <input aria-label={t('insights.search')} placeholder={t('insights.search')} value={search} onChange={e => setSearch(e.target.value)} />
+          <button onClick={() => void navigator.clipboard.writeText((data?.segments || []).map(s => `${timestamp(s.seconds)} ${s.speaker}: ${s.text}`).join('\n')).catch(() => setError(t('insights.copyFailed')))}>{t('insights.copy')}</button>
+          <button disabled={busy} onClick={() => void transform('translate', 'en')}>English</button>
+          <button disabled={busy} onClick={() => void transform('translate', 'de')}>Deutsch</button>
+          <button disabled={busy} onClick={() => void transform('correct')}>{t('insights.correct')}</button>
+          {data?.context.retainTranscript && <button disabled={busy || data.editable} onClick={() => void deleteTranscript()}>{t('insights.deleteTranscript')}</button>}
+          {transformed && <section><p>{t('insights.transformedHint')}</p><pre style={{whiteSpace: 'pre-wrap'}}>{transformed}</pre><button onClick={() => void navigator.clipboard.writeText(transformed).catch(() => setError(t('insights.copyFailed')))}>{t('insights.copyResult')}</button></section>}
+          {corrected && <details><summary>{t('insights.correctedPreview')}</summary><pre style={{whiteSpace: 'pre-wrap'}}>{corrected}</pre><button onClick={() => void navigator.clipboard.writeText(corrected).catch(() => setError(t('insights.copyFailed')))}>{t('insights.copyResult')}</button></details>}
           {!data?.segments?.length && <p>{t('insights.noTranscript')}</p>}
-          {data?.segments?.map(s => <p key={s.id}><strong>{timestamp(s.seconds)} · {s.speaker} · {t(`insights.${s.source}`)}</strong><br /><span>{s.text}</span></p>)}
+          {data?.segments?.filter(s => `${s.speaker} ${s.text}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())).map(s => <p key={s.id}><strong>{timestamp(s.seconds)} · {s.speaker} · {t(`insights.${s.source}`)}</strong><br /><span>{s.text}</span></p>)}
         </div>}
       </section>}
       {id !== 'next' && <section ref={sourcePanel} tabIndex={-1}><h3>{t('insights.evidence')}</h3><p>{t('insights.evidenceHint')}</p>

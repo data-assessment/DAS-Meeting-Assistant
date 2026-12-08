@@ -470,7 +470,7 @@ class MixedSession(Session):
     @property
     def notice(self):
         """Live device-change note while the meeting continues."""
-        return getattr(self.capture, "notice", "")
+        return " ".join(v for v in (getattr(self.capture, "notice", ""), self.speech_notice) if v)
 
     def capture_warning(self):
         return self.capture.summary() if isinstance(self.capture, MixedCapture) else ""

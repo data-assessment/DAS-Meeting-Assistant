@@ -31,8 +31,15 @@ def validate(region, key, language, local_name):
         raise ValueError(t("speech.errors.key"))
     validate_input(language, local_name)
 
+def language_candidates(language):
+    values = [value.strip() for value in language.split(',')]
+    if not 1 <= len(values) <= 10 or len(set(v.split('-')[0] for v in values)) != len(values) or any(not re.fullmatch(r"[a-z]{2,3}-[A-Za-z]{2,4}", v) for v in values):
+        raise ValueError(t("speech.errors.language"))
+    return values
+
+
 def validate_input(language, local_name):
-    if not re.fullmatch(r"[a-z]{2,3}-[A-Za-z]{2,4}", language):
+    if not language_candidates(language):
         raise ValueError(t("speech.errors.language"))
     if not local_name.strip() or len(local_name) > 80 or any(ord(c) < 32 for c in local_name):
         raise ValueError(t("speech.errors.localName"))
@@ -81,6 +88,11 @@ class Session:
         self._refresh_at = 0
         self._token_credential = None
         self._endpoint = ""
+        self._reconnect = threading.Event()
+        self._closing_connection = False
+        self._generation = 0
+        self._connection_offset = 0.0
+        self.speech_notice = ""
 
     def start_entra(self, endpoint, language, selection, credential):
         if not re.fullmatch(r"https://[A-Za-z0-9-]+\.cognitiveservices\.azure\.com/?", endpoint):
@@ -166,7 +178,40 @@ class Session:
     def stop(self):
         self.cancel.set()
 
+    @property
+    def notice(self):
+        return self.speech_notice
+
+    def _request_reconnect(self):
+        if not self.cancel.is_set() and not self._closing_connection:
+            self._reconnect.set()
+            self.speech_notice = t("speech.notices.reconnecting")
+
     def _run(self, region, key, language, selection):
+        self._meeting_started = time.monotonic()
+        try:
+            for generation in range(6):
+                self._generation = generation
+                self._reconnect.clear()
+                self._closing_connection = False
+                active_key = self._credential.token if self._credential else key
+                self._run_connection(region, active_key, language, selection)
+                if self.cancel.is_set() or not self._reconnect.is_set():
+                    break
+                if generation == 5:
+                    self.fail(t("speech.errors.reconnectExhausted"))
+                    break
+                if self.cancel.wait(min(2 ** generation, 10)):
+                    break
+        finally:
+            self.cancel.set()
+            self.transcript.seal()
+            self._credential = self._credential_provider = None
+            self._token_credential = None
+            self.phase = "Beendet" if not self.error else "Beendet mit Hinweis"
+            self.finished.set()
+
+    def _run_connection(self, region, key, language, selection):
         recognizers, readers, callbacks, streams, ended, disconnect = [], [], [], [], [], []
         self.phase = "Verbindung wird aufgebaut"
         try:
@@ -205,25 +250,33 @@ class Session:
                     sdk.audio.AudioStreamFormat(samples_per_second=16000, bits_per_sample=16, channels=1))
                 streams.append(stream)
                 config = self._speech_config(sdk, region, key)
-                config.speech_recognition_language = language
+                locales = language_candidates(language)
+                recognition_options = {}
+                if len(locales) == 1:
+                    config.speech_recognition_language = locales[0]
+                else:
+                    config.set_property(sdk.PropertyId.SpeechServiceConnection_LanguageIdMode, "Continuous")
+                    recognition_options["auto_detect_source_language_config"] = sdk.languageconfig.AutoDetectSourceLanguageConfig(languages=locales)
                 config.set_property(sdk.PropertyId.SpeechServiceResponse_DiarizeIntermediateResults, "true")
                 config.set_property(sdk.PropertyId.SpeechServiceConnection_EnableAudioLogging, "false")
                 config.set_property(sdk.PropertyId.Speech_LogFilename, "")
                 audio_config = sdk.audio.AudioConfig(stream=stream)
                 if source == "loopback":
-                    recognizer = sdk.transcription.ConversationTranscriber(speech_config=config, audio_config=audio_config)
+                    recognizer = sdk.transcription.ConversationTranscriber(speech_config=config, audio_config=audio_config, **recognition_options)
                     final_signal, partial_signal = recognizer.transcribed, recognizer.transcribing
                 else:
-                    recognizer = sdk.SpeechRecognizer(speech_config=config, audio_config=audio_config)
+                    recognizer = sdk.SpeechRecognizer(speech_config=config, audio_config=audio_config, **recognition_options)
                     final_signal, partial_signal = recognizer.recognized, recognizer.recognizing
                 if not apply_phrase_list(sdk, recognizer):
                     self.dictionary_warning = t("speech.notices.dictionaryNotApplied")
-                def receive(event, src=source, final=True):
+                generation, base_seconds = self._generation, max(0, time.monotonic() - self._meeting_started) if self._generation else 0
+                def receive(event, src=source, final=True, generation=generation, base_seconds=base_seconds):
                     if event.result.reason not in (sdk.ResultReason.RecognizedSpeech, sdk.ResultReason.RecognizingSpeech):
                         return
                     try:
-                        self.transcript.add(self.transcript_source(src), getattr(event.result, "speaker_id", None),
-                            event.result.text, event.result.offset / 10_000_000, final)
+                        self.transcript.add(self.transcript_source(src),
+                            ((f"R{generation+1}:" if generation else "") + (getattr(event.result, "speaker_id", None) or "Unknown")),
+                            event.result.text, base_seconds + event.result.offset / 10_000_000, final)
                     except Exception:
                         self.fail(t("speech.errors.transcriptLimitOrProcessing"))
                 final_signal.connect(receive)
@@ -233,15 +286,19 @@ class Session:
                 def stopped(event, completed=completed):
                     completed.set()
                     if not self.cancel.is_set():
-                        self.fail(t("speech.errors.azureEndedEarly"))
+                        self._request_reconnect()
                 def canceled(event, src=source):
                     # EndOfStream during our normal stop is expected, not an error.
-                    if self.cancel.is_set() and event.reason != sdk.CancellationReason.Error:
+                    if self._closing_connection or (self.cancel.is_set() and event.reason != sdk.CancellationReason.Error):
                         return
                     # Never log raw event/error_details: they can contain service/request data.
                     device = t("speech.sources.microphone") if src == "mic" else t("speech.sources.playback")
-                    self.fail(t("speech.errors.azureSourceManaged", source=device) if self._token_credential
-                              else t("speech.errors.azureSourceKey", source=device))
+                    code = str(getattr(event, "error_code", ""))
+                    if not any(value in code for value in ("ConnectionFailure", "ServiceTimeout", "ServiceUnavailable")):
+                        self.fail(t("speech.errors.azureSourceManaged", source=device) if self._token_credential
+                                  else t("speech.errors.azureSourceKey", source=device))
+                    else:
+                        self._request_reconnect()
                 recognizer.session_stopped.connect(stopped)
                 recognizer.canceled.connect(canceled)
                 recognizers.append((source, recognizer))
@@ -256,33 +313,39 @@ class Session:
                 wait_future(future, 15, self.cancel)
             self.phase = "Läuft"
             started = time.monotonic()
+            if self._generation:
+                self.speech_notice = t("speech.notices.reconnected")
             while not self.cancel.wait(0.2):
+                if self._reconnect.is_set():
+                    break
                 self._refresh_credentials(recognizers)
                 if hasattr(self.capture, "healthy") and not self.capture.healthy():
                     self.fail(t("speech.errors.deviceInactive"))
-                if time.monotonic() - started > self.TEST_SECONDS:
+                if time.monotonic() - self._meeting_started > self.TEST_SECONDS:
                     self.fail(t("speech.errors.testLimit", minutes=self.TEST_SECONDS // 60))
         except Exception:
             if not self.cancel.is_set():
                 self.fail(t("speech.errors.startFailed"))
         finally:
             self.phase = "Wird beendet"
-            self.cancel.set()
+            self._closing_connection = True
+            if not self._reconnect.is_set():
+                self.cancel.set()
             if self.capture is not None:
                 try:
                     self.capture.close()
                 except Exception:
                     self.fail(t("speech.errors.devicesCloseFailed"))
             for buffer in self.buffers.values():
-                if self.error:
+                if self.error or self._reconnect.is_set():
                     buffer.discard()
                 else:
                     buffer.finish()
             # EOF first, then wait for final recognition events. No cancel-before-drain loss.
-            deadline = time.monotonic() + (0 if self.error else 8)
+            deadline = time.monotonic() + (0 if self.error or self._reconnect.is_set() else 8)
             for event in ended:
                 event.wait(max(0, deadline - time.monotonic()))
-            if ended and not self.error and not all(event.is_set() for event in ended):
+            if ended and not self.error and not self._reconnect.is_set() and not all(event.is_set() for event in ended):
                 self.fail(t("speech.errors.completionUnconfirmed"))
             for source, recognizer in recognizers:
                 try:
@@ -290,7 +353,8 @@ class Session:
                               else recognizer.stop_continuous_recognition_async())
                     wait_future(future, 3)
                 except Exception:
-                    self.fail(t("speech.errors.sessionEndTimeout"))
+                    if not self._reconnect.is_set():
+                        self.fail(t("speech.errors.sessionEndTimeout"))
             for reader in readers:
                 reader.close()
             for signal in disconnect:
@@ -301,11 +365,6 @@ class Session:
             recognizers.clear()
             streams.clear()
             callbacks.clear()
-            self.transcript.seal()
-            self._credential = self._credential_provider = None
-            self._token_credential = None
-            self.phase = "Beendet" if not self.error else "Beendet mit Hinweis"
-            self.finished.set()
 
     def snapshot(self):
         return {"phase": self.phase, "error": self.error,

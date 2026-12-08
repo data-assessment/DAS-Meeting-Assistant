@@ -100,7 +100,8 @@
       "summary": "Summary",
       "decisions": "Decisions",
       "openQuestions": "Open questions",
-      "tasks": "Tasks"
+      "tasks": "Tasks",
+      "transcript": "Transcript"
     },
     "labels": {
       "status": "Status",
@@ -282,14 +283,17 @@
       "sessionEndTimeout": "Azure session did not end in time.",
       "bufferFull": "Audio buffer full; the session is ending.",
       "invalidAudioFormat": "Invalid audio format; the session is ending.",
-      "transcriptLimit": "Transcript limit reached; the session is ending."
+      "transcriptLimit": "Transcript limit reached; the session is ending.",
+      "reconnectExhausted": "Speech could not reconnect after five retries."
     },
     "notices": {
       "captureLost": "Audio recording interrupted. It resumes as soon as a microphone and a playback device are available again.",
       "processingBlocked": "Processing was blocked for several seconds; part of the audio from that time is missing from the notes. Recording continues.",
       "deviceChanged": "Audio device changed. Recording continues with microphone “{{microphone}}” and playback “{{playback}}”.",
       "resumed": "Audio recording resumed after a short interruption.",
-      "dictionaryNotApplied": "The dictionary could not be passed to speech recognition. Recording continues without the important terms."
+      "dictionaryNotApplied": "The dictionary could not be passed to speech recognition. Recording continues without the important terms.",
+      "reconnecting": "Speech connection lost. Reconnecting; speech during the gap may be missing.",
+      "reconnected": "Speech reconnected. The transcript may have a gap; speaker labels start a new connection group."
     },
     "summary": {
       "lostUntilEnd": "Audio recording was interrupted during the meeting; afterwards no audio device was available. The notes only cover the meeting up to that point.",

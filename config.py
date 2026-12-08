@@ -134,6 +134,7 @@ if _EXPLICIT_PROFILE and not MANAGED_BUILD:
         os.environ.pop(_key, None)
 
 _GATEWAY_LOCKED_ENV_KEYS = [
+    "JIRA_AUTH_MODE", "JIRA_BROKER_ENDPOINT", "JIRA_BROKER_SCOPE",
     "SPEECH_ENDPOINT", "AI_ACCESS_MODE",
     # The public client and authority must match the APIM token policy.
     "GRAPH_TENANT_ID", "GRAPH_CLIENT_ID", "GRAPH_AUTH_MODE",
@@ -401,6 +402,7 @@ OWN_EMAIL_DOMAINS = _csv_env("OWN_EMAIL_DOMAINS")
 # than lingering. HOST/PORT are managed too but only take effect on restart (the
 # local web server is already bound).
 MANAGED_ENV_KEYS = [
+    "JIRA_ENABLED", "JIRA_AUTH_MODE", "JIRA_BROKER_ENDPOINT", "JIRA_BROKER_SCOPE", "JIRA_SITE", "JIRA_CLIENT_ID", "JIRA_CLIENT_SECRET", "JIRA_REDIRECT_URI", "JIRA_SCOPES", "JIRA_SERVICE_DESK_KEY", "JIRA_ISSUE_TYPE", "JIRA_ORG_FIELD", "JIRA_SUMMARY_PREFIX", "CRM_ENABLED", "CRM_URL", "CRM_SUBJECT_PREFIX",
     "SPEECH_ENDPOINT", "AI_ACCESS_MODE",
     "POLL_INTERVAL_SECONDS", "MAX_RECORDING_MINUTES", "HOST", "PORT",
     "GRAPH_TENANT_ID", "GRAPH_CLIENT_ID", "GRAPH_AUTH_MODE",
@@ -535,3 +537,41 @@ def realtime_endpoint() -> str:
 def chat_providers() -> list[dict]:
     """Providers for the chat model, primary-then-failover per model."""
     return _providers_for(SUMMARY_MODELS)
+
+
+# Optional, user-configured desktop export integrations.
+JIRA_ENABLED = os.getenv("JIRA_ENABLED", "false").lower() == "true"
+JIRA_AUTH_MODE = os.getenv("JIRA_AUTH_MODE", "local").lower()
+JIRA_BROKER_ENDPOINT = os.getenv(
+    "JIRA_BROKER_ENDPOINT", USAGE_SERVICE_ENDPOINT
+).rstrip("/")
+JIRA_BROKER_SCOPE = os.getenv("JIRA_BROKER_SCOPE", AI_GATEWAY_SCOPE).strip()
+JIRA_SITE = os.getenv("JIRA_SITE", "")  # matched against accessible-resources
+JIRA_CLIENT_ID = os.getenv("JIRA_CLIENT_ID", "")
+JIRA_CLIENT_SECRET = os.getenv("JIRA_CLIENT_SECRET", "")
+# Must match the callback registered on the OAuth app exactly. This is a local
+# loopback route served by the desktop app; the port is arbitrary but must match PORT.
+JIRA_REDIRECT_URI = os.getenv("JIRA_REDIRECT_URI", f"http://localhost:{PORT}/jira/callback")
+# Space-separated scopes; must all be enabled on the OAuth app. offline_access yields
+# the refresh token (silent renewal); the servicedesk-* scopes are for JSM.
+JIRA_SCOPES = os.getenv(
+    "JIRA_SCOPES",
+    "read:jira-work write:jira-work read:servicedesk-request "
+    "write:servicedesk-request manage:servicedesk-customer offline_access",
+)
+JIRA_SERVICE_DESK_KEY = os.getenv("JIRA_SERVICE_DESK_KEY", "")  # project key (the JSM desk)
+JIRA_ISSUE_TYPE = os.getenv("JIRA_ISSUE_TYPE", "Service Request")  # default issue type
+# Site-specific custom field id for the customer Organizations field (array of org ids).
+JIRA_ORG_FIELD = os.getenv("JIRA_ORG_FIELD", "")
+JIRA_SUMMARY_PREFIX = os.getenv("JIRA_SUMMARY_PREFIX", "DAS Meeting Assistant")
+
+# Dynamics 365 / Dataverse: user-triggered export of a completed phone-call
+# activity to a CRM timeline. Uses the existing public Entra desktop client and
+# delegated CRM permissions; there is no CRM client secret. These settings remain
+# user-configurable in managed builds because customers can opt in after install.
+CRM_ENABLED = os.getenv("CRM_ENABLED", "false").lower() == "true"
+CRM_URL = os.getenv("CRM_URL", "").rstrip("/")
+CRM_SUBJECT_PREFIX = os.getenv("CRM_SUBJECT_PREFIX", "DAS Meeting Assistant")
+
+if MANAGED_BUILD:
+    JIRA_AUTH_MODE = "central"

@@ -237,6 +237,7 @@ class Review:
     meeting_context: dict = field(default_factory=lambda: MeetingContext().model_dump())
     evidence: list = field(default_factory=list)
     diagnostic_summary: dict = field(default_factory=dict)
+    retained_transcript: list = field(default_factory=list)
 
     @property
     def id(self):
@@ -245,6 +246,10 @@ class Review:
     def clear_raw(self):
         if self.ended and not self.diagnostic_summary:
             self.diagnostic_summary = diagnostics(self)
+        if self.meeting_context.get("retainTranscript") and not self.discarded:
+            self.retained_transcript = segments(self)
+        else:
+            self.retained_transcript = []
         self.session.transcript.clear()
         if not self.meeting_context.get("retainEvidence") or self.discarded:
             self.evidence.clear()
@@ -379,8 +384,11 @@ class Notes:
                 continue  # Ignore old direct-service options during upgrades.
             if not key.endswith("Key") or value:
                 options[key] = value.strip()
-        if not re.fullmatch(r"[a-z]{2,3}-[A-Za-z]{2,4}", options["language"]):
-            raise ValueError(t("settings.errors.selectMeetingLanguage"))
+        from engine.speech.session import language_candidates
+        try:
+            language_candidates(options["language"])
+        except ValueError:
+            raise ValueError(t("settings.errors.selectMeetingLanguage")) from None
         if options["region"] != self.options["region"] and not data.get("speechKey"):
             options["speechKey"] = ""
         if options["endpoint"] != self.options["endpoint"] and not data.get("chatKey"):
@@ -437,6 +445,7 @@ class Notes:
         session.transcript.max_segments = 5000
         review = Review(session, title, started, provider, language=notes_i18n.app_language())
         review.meeting_context = self.next_context.copy()
+        review.language = review.meeting_context.get("outputLanguage") or review.language
         review.speech_language = o["language"]
         review.onenote.update(autoSave=True, selection="default")
         if config.AI_MODE == "entra":
@@ -550,7 +559,7 @@ class Notes:
         document = render_markdown(review).encode("utf-8") if write_document else None
         document_hash = hashlib.sha256(document).hexdigest() if document is not None else review.document_hash
         document_path = str(markdown) if write_document else review.document_path
-        payload = {"documentHash": document_hash, "documentPath": document_path, "schemaVersion": 10, "language": review.language, "onenote": review.onenote,"calendarSelected": review.calendar_selected,
+        payload = {"documentHash": document_hash, "documentPath": document_path, "schemaVersion": 11, "language": review.language, "onenote": review.onenote,"calendarSelected": review.calendar_selected,
                    "calendarCandidates": review.calendar_candidates, "calendarNote": review.calendar_note,
                    "calendarAccessNeeded": review.calendar_access_needed,
                    "documentName": review.document_name, "meetingId": review.id, "title": review.title,
@@ -560,6 +569,7 @@ class Notes:
                    "hasDraft": review.draft is not None,
                    "meetingContext": review.meeting_context, "speechLanguage": review.speech_language,
                    "diagnosticSummary": review.diagnostic_summary,
+                   "retainedTranscript": review.retained_transcript if review.meeting_context.get("retainTranscript") else [],
                    "evidence": review.evidence if review.meeting_context.get("retainEvidence") else [],
                    "calendarPeople": review.people, "peopleNote": review.people_note,
                    **(Draft.model_validate(review.draft).model_dump() if review.draft is not None else {})}
@@ -601,14 +611,20 @@ class Notes:
                     raise ValueError("Invalid notes file")
                 data = notes_i18n.restore(data, data.get("messages"))
                 meeting_id = str(uuid.UUID(data["meetingId"]))
-                if path.name != "Meeting-Notizen-" + meeting_id + ".json" or data.get("schemaVersion") not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10):
+                if path.name != "Meeting-Notizen-" + meeting_id + ".json" or data.get("schemaVersion") not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11):
                     raise ValueError("Invalid notes file")
                 draft = Draft.model_validate({k: data[k] for k in Draft.model_fields if k in data}).model_dump() if data.get("hasDraft", True) else None
                 session = SimpleNamespace(id=meeting_id, transcript=Transcript(meeting_id, ""), stop=lambda: None)
                 review = Review(session, str(data["title"]), str(data["startedAt"]), {},
                                 language=notes_i18n.normalize(data.get("language")))
                 review.meeting_context = MeetingContext.model_validate(data.get("meetingContext", {})).model_dump()
-                review.speech_language = str(data.get("speechLanguage", ""))[:20]
+                review.speech_language = str(data.get("speechLanguage", ""))[:100]
+                if review.meeting_context.get("retainTranscript"):
+                    from engine.notes_insights import RetainedSegment
+                    retained = data.get("retainedTranscript", [])
+                    if not isinstance(retained, list) or len(retained) > 5000 or sum(len(s.get("text", "")) for s in retained) > 200000:
+                        raise ValueError("Invalid retained transcript")
+                    review.retained_transcript = [RetainedSegment.model_validate(s).model_dump() for s in retained]
                 if data.get("diagnosticSummary"):
                     review.diagnostic_summary = DiagnosticSummary.model_validate(data["diagnosticSummary"]).model_dump()
                 if review.meeting_context["retainEvidence"] and isinstance(data.get("evidence"), list):

@@ -100,7 +100,8 @@
       "summary": "Zusammenfassung",
       "decisions": "Entscheidungen",
       "openQuestions": "Offene Fragen",
-      "tasks": "Aufgaben"
+      "tasks": "Aufgaben",
+      "transcript": "Transkript"
     },
     "labels": {
       "status": "Stand",
@@ -282,14 +283,17 @@
       "sessionEndTimeout": "Azure-Sitzung nicht rechtzeitig beendet.",
       "bufferFull": "Audiopuffer voll; Sitzung wird beendet.",
       "invalidAudioFormat": "Ungültiges Audioformat; Sitzung wird beendet.",
-      "transcriptLimit": "Transkriptlimit erreicht; Sitzung wird beendet."
+      "transcriptLimit": "Transkriptlimit erreicht; Sitzung wird beendet.",
+      "reconnectExhausted": "Spracherkennung konnte nach fünf Versuchen nicht wieder verbunden werden."
     },
     "notices": {
       "captureLost": "Audioaufnahme unterbrochen. Sie läuft weiter, sobald wieder ein Mikrofon und ein Wiedergabegerät verfügbar sind.",
       "processingBlocked": "Die Verarbeitung war mehrere Sekunden blockiert; ein Teil des Audios aus dieser Zeit fehlt in den Notizen. Die Aufnahme läuft weiter.",
       "deviceChanged": "Audiogerät gewechselt. Die Aufnahme läuft weiter mit Mikrofon „{{microphone}}“ und Wiedergabe „{{playback}}“.",
       "resumed": "Audioaufnahme nach kurzer Unterbrechung fortgesetzt.",
-      "dictionaryNotApplied": "Das Wörterbuch konnte der Spracherkennung nicht übergeben werden. Die Aufnahme läuft ohne die wichtigen Begriffe weiter."
+      "dictionaryNotApplied": "Das Wörterbuch konnte der Spracherkennung nicht übergeben werden. Die Aufnahme läuft ohne die wichtigen Begriffe weiter.",
+      "reconnecting": "Spracherkennung unterbrochen. Verbindung wird wiederhergestellt; Sprache während der Lücke kann fehlen.",
+      "reconnected": "Spracherkennung wieder verbunden. Das Transkript kann eine Lücke enthalten; Sprecherkennungen beginnen eine neue Verbindungsgruppe."
     },
     "summary": {
       "lostUntilEnd": "Audioaufnahme während des Meetings unterbrochen; danach war kein Audiogerät verfügbar. Die Notizen reichen nur bis zu dieser Stelle.",

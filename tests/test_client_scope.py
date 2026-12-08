@@ -1,4 +1,4 @@
-"""Retired exports cannot be re-enabled by old settings or direct API calls."""
+"""Export settings are available; writes require same-origin JSON and explicit user enablement."""
 import pytest
 from fastapi.testclient import TestClient
 
@@ -17,22 +17,22 @@ from test_deployment_profile import direct
     ("POST", "/api/jira/topics"), ("POST", "/api/jira/drafts"),
     ("POST", "/api/jira/create"), ("GET", "/jira/callback"),
 ])
-def test_retired_exports_have_no_http_routes(method, path):
-    assert path not in {route.path for route in app.api.routes}
-    # The static UI mount responds 405 to unsupported POSTs and 404 to GETs.
-    assert TestClient(app.api).request(method, path).status_code in (404, 405)
+def test_exports_are_explicit_and_protected(method, path):
+    assert path in {route.path for route in app.api.routes}
+    if method == "POST":
+        client = TestClient(app.api)
+        assert client.post(path, headers={"Origin": "https://foreign.example"}, json={}).status_code == 403
+        assert client.post(path, content="{}", headers={"Content-Type": "text/plain"}).status_code == 415
 
 
 @pytest.mark.parametrize("managed", [True, False])
-def test_old_switches_cannot_expose_retired_exports(monkeypatch, managed):
-    monkeypatch.setenv("JIRA_ENABLED", "true")
-    monkeypatch.setenv("CRM_ENABLED", "true")
+def test_exports_expose_settings_but_managed_hides_oauth_secrets(monkeypatch, managed):
     monkeypatch.setattr(settings_schema.config, "MANAGED_BUILD", managed)
     state = settings_schema.public_state()
     fields = {f["key"] for group in state["schema"] for f in group["fields"]}
-    assert not any(k.startswith(("JIRA_", "CRM_")) for k in fields | state["values"].keys())
-    payload = app.state_payload()
-    assert not any(k.startswith(("jira", "crm")) for k in payload)
+    assert {"JIRA_ENABLED", "CRM_ENABLED"} <= fields
+    if managed:
+        assert not {"JIRA_CLIENT_SECRET", "JIRA_BROKER_ENDPOINT", "JIRA_AUTH_MODE"} & fields
 
 
 def test_existing_disabled_profile_flags_are_discarded():
@@ -44,7 +44,7 @@ def test_existing_disabled_profile_flags_are_discarded():
 
 @pytest.mark.parametrize("setting", ["JIRA_ENABLED", "CRM_ENABLED"])
 @pytest.mark.parametrize("value", ["true", "", False])
-def test_profile_cannot_enable_or_misconfigure_retired_exports(setting, value):
+def test_public_profile_cannot_silently_enable_exports(setting, value):
     with pytest.raises(ProfileError, match="Unsupported profile setting"):
         validate_profile(direct(**{setting: value}))
 

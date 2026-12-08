@@ -16,6 +16,8 @@ import ctypes
 from ctypes import wintypes
 import datetime
 import json
+import secrets
+import html
 import os
 import re
 import sys
@@ -37,6 +39,7 @@ import config
 import paths
 from engine import choice_memory, graph_auth, settings_store, suggest
 from engine.meeting import write_transcript
+from engine.export_ledger import once as export_once
 from engine.meeting_notes import Notes
 from engine.local_ui import LocalUI, StartupError, INSTANCE_HEADER, validate_assets
 from engine import notes_i18n
@@ -113,6 +116,10 @@ class AppState:
         self.live_partial = ""                # in-progress realtime delta
         self.win_w = 360                      # popup window size, persisted across launches
         self.win_h = 300
+        self.jira_oauth_state = None
+        self.jira_oauth_started = 0.0
+        self.jira_choices = {"orgId":"", "issueType":"", "projectKey":"", "orgIds":{}, "issueTypes":{}}
+        self.crm_choices = {"targetType":"opportunity", "targetId":""}
         self.last_meeting: dict | None = None  # latest transcript for explicit export actions
         self.onenote_notebooks_cache: dict | None = None
         self.onenote_sections_cache: dict[str, dict] = {}
@@ -428,11 +435,15 @@ def _persistable_settings() -> dict:
         "win_w": STATE.win_w,
         "win_h": STATE.win_h,
         "onenote_choices": STATE.onenote_choices,
+        "jira_choices": STATE.jira_choices, "crm_choices": STATE.crm_choices,
     }
 
 
 def _apply_settings(data: dict) -> None:
     """Apply saved settings onto STATE at startup."""
+    for key in ("jira_choices", "crm_choices"):
+        if isinstance(data.get(key), dict):
+            setattr(STATE, key, data[key])
     NOTES.setup_complete = data.get("meeting_notes_setup_complete") is True
     if config.AI_MODE == "entra" and data.get("meeting_notes_access_mode") != "entra":
         NOTES.setup_complete = False
@@ -2069,7 +2080,7 @@ def _remember_choice(scope: str, transcript_id: str, value: str) -> None:
     """Attach a chosen target to the meeting it was chosen for."""
     if not value:
         return
-    record = _select_transcript(transcript_id)
+    record = _select_integration_record(transcript_id)
     if not record:
         return
     _CHOICE_MEMORY.remember(scope, _meeting_context(record).keys(), value)
@@ -2219,6 +2230,7 @@ def _select_transcript(transcript_id: str = "") -> dict | None:
         match = next((r for r in records if r["id"] == transcript_id), None)
         if match:
             return match
+        return None
     if STATE.last_meeting:
         path = STATE.last_meeting.get("path")
         record = next((r for r in records if r["path"] == path), None)
@@ -2311,6 +2323,8 @@ def _onenote_payload_for_transcript(record: dict) -> dict | None:
 
 
 ONENOTE_SCOPE = "onenote.target"
+JIRA_SPACE_SCOPE = "jira.space"
+CRM_SCOPE = "crm.target"
 
 
 def _onenote_section_scope(notebook_id: str) -> str:
@@ -2705,6 +2719,812 @@ async def onenote_upload(payload: dict) -> dict:
     STATE.onenote_sections_cache.clear()
     await broadcast()
     return {"ok": True, "url": page_url}
+
+
+
+
+def _integration_chat(record):
+    if not record.get("notesId"):
+        return None
+    from engine.notes_transform import chat
+    options = NOTES.options.copy()
+    return lambda messages: chat(options, messages)
+
+
+def _integration_records():
+    from engine.export_sources import records
+    return records(sys.modules[__name__])
+
+
+def _select_integration_record(identity=""):
+    from engine.export_sources import select
+    return select(sys.modules[__name__], identity)
+
+
+def _integration_text(record):
+    from engine.export_sources import text
+    return text(sys.modules[__name__], record)
+
+
+# Desktop integrations adapted from DAS Voice Transcriber; see SOURCE.md.
+_REMOTE_STEP_TIMEOUT = 90
+
+@api.get("/api/crm/status")
+async def crm_status() -> dict:
+    """Check cached delegated access to the configured Dataverse environment."""
+    configured = bool(config.GRAPH_CLIENT_ID and config.CRM_URL)
+    if not config.CRM_ENABLED:
+        return {
+            "enabled": False,
+            "configured": configured,
+            "connected": False,
+            "reason": "Enable CRM and save the settings first.",
+        }
+    if not configured:
+        return {
+            "enabled": True,
+            "configured": False,
+            "connected": False,
+            "reason": "CRM URL or Microsoft Client ID is not configured.",
+        }
+    from engine import crm
+    connected, reason = await asyncio.to_thread(crm.check_access, False)
+    return {
+        "enabled": True,
+        "configured": True,
+        "connected": connected,
+        "reason": reason,
+    }
+
+
+@api.post("/api/crm/connect")
+async def crm_connect() -> dict:
+    """Prompt for delegated Dataverse consent, then verify actual environment access."""
+    from engine import crm
+    connected, reason = await asyncio.to_thread(crm.check_access, True)
+    if not connected:
+        return {"ok": False, "error": reason or "CRM connection failed"}
+    return {"ok": True}
+
+
+@api.get("/api/jira/status")
+async def jira_status() -> dict:
+    """Whether Jira is configured and currently connected (may do a silent refresh)."""
+    from engine import jira_auth
+    ok, why = jira_auth.available()
+    connected = bool(ok and await asyncio.to_thread(jira_auth.connected))
+    return {"enabled": config.JIRA_ENABLED, "configured": ok,
+            "mode": config.JIRA_AUTH_MODE,
+            "connected": connected, "reason": why}
+
+
+@api.post("/api/jira/connect")
+async def jira_connect() -> dict:
+    """Open the Atlassian consent page in the browser to (re)connect Jira."""
+    from engine import jira_auth
+    ok, why = jira_auth.available()
+    if not ok:
+        return {"ok": False, "error": why}
+    STATE.jira_oauth_state = secrets.token_urlsafe(24)
+    STATE.jira_oauth_started = time.monotonic()
+    try:
+        url = await asyncio.to_thread(
+            jira_auth.authorize_url, STATE.jira_oauth_state
+        )
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+    try:
+        webbrowser.open(url)
+    except Exception as exc:
+        print("could not open browser for Jira consent:", exc)
+    return {"ok": True, "url": url}
+
+
+@api.post("/api/jira/disconnect")
+async def jira_disconnect() -> dict:
+    from engine import jira_auth
+    try:
+        await asyncio.to_thread(jira_auth.disconnect)
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+    await broadcast()
+    return {"ok": True}
+
+
+@api.get("/jira/callback")
+async def jira_callback(code: str = "", state: str = "", error: str = "") -> HTMLResponse:
+    """OAuth redirect target (must match the app's registered callback URL). Exchanges
+    the code for tokens and shows a small close-me page."""
+    def _page(msg: str) -> HTMLResponse:
+        return HTMLResponse(
+            "<body style='font-family:sans-serif;background:#1f1f1f;color:#eee;"
+            f"padding:2rem'>{html.escape(msg)}<p>You can close this tab and return to Meeting "
+            "Transcriber.</p></body>")
+
+    from engine import jira_auth
+    if config.JIRA_AUTH_MODE == "central":
+        return _page("❌ Central Jira authorization callbacks are handled in Azure.")
+    if error:
+        return _page(f"❌ Jira authorization failed: {error}.")
+    if not code or not state or not secrets.compare_digest(state.encode(), (STATE.jira_oauth_state or "").encode()) or time.monotonic() - STATE.jira_oauth_started > 600:
+        return _page("❌ Invalid or expired authorization response.")
+    STATE.jira_oauth_state = None
+    try:
+        await asyncio.to_thread(jira_auth.exchange_code, code)
+        await asyncio.to_thread(jira_auth.cloud_id)  # resolve + cache the site
+    except Exception as exc:
+        return _page(f"❌ Jira token exchange failed: {exc}")
+    await broadcast()
+    return _page("✅ Jira connected.")
+
+
+def _jira_title_for_transcript(record: dict) -> str:
+    source_title = record["title"]
+    if source_title in ("Teams-Meeting", "Recording", "Meeting"):
+        started = record.get("startedAt")
+        stamp = started.strftime("%Y-%m-%d %H:%M") if started else ""
+        source_title = f"Local recording {stamp}".strip()
+    return f"{config.JIRA_SUMMARY_PREFIX} {source_title}".strip()
+
+
+def _crm_subject_for_transcript(record: dict) -> str:
+    source_title = record["title"]
+    if source_title in ("Teams-Meeting", "Recording", "Meeting"):
+        started = record.get("startedAt")
+        stamp = started.strftime("%Y-%m-%d %H:%M") if started else ""
+        source_title = f"Call {stamp}".strip()
+    return f"{config.CRM_SUBJECT_PREFIX}: {source_title}".strip(": ")
+
+
+def _jira_project_choice(project_key: str, key: str) -> str:
+    choices = STATE.jira_choices if isinstance(STATE.jira_choices, dict) else {}
+    mapped = choices.get(key)
+    if isinstance(mapped, dict) and project_key in mapped:
+        return str(mapped.get(project_key) or "")
+    saved_project = str(choices.get("projectKey") or "")
+    fallback_key = "orgId" if key == "orgIds" else "issueType"
+    if saved_project in ("", project_key):
+        return str(choices.get(fallback_key) or "")
+    return ""
+
+
+def _remember_jira_choice(
+    project_key: str,
+    org_id: str | None = None,
+    issue_type: str | None = None,
+) -> None:
+    choices = STATE.jira_choices if isinstance(STATE.jira_choices, dict) else {}
+    org_ids = choices.get("orgIds") if isinstance(choices.get("orgIds"), dict) else {}
+    issue_types = (
+        choices.get("issueTypes")
+        if isinstance(choices.get("issueTypes"), dict) else {}
+    )
+    org_ids = {str(k): str(v or "") for k, v in org_ids.items()}
+    issue_types = {str(k): str(v or "") for k, v in issue_types.items()}
+    current_org = str(choices.get("orgId") or "")
+    current_type = str(choices.get("issueType") or "")
+    if org_id is not None:
+        current_org = org_id
+        if project_key:
+            org_ids[project_key] = org_id
+    if issue_type is not None:
+        current_type = issue_type
+        if project_key:
+            issue_types[project_key] = issue_type
+    STATE.jira_choices = {
+        "orgId": current_org,
+        "issueType": current_type,
+        "projectKey": project_key,
+        "orgIds": org_ids,
+        "issueTypes": issue_types,
+    }
+
+
+class _NotConnected(Exception):
+    """Configured but not signed in — a state that must never be cached."""
+
+
+class _CloudCache:
+    """Startup-warmed, refreshable store for one integration's cloud data.
+
+    Every dialog then behaves the same way: the cached copy is served straight
+    away, the remote is only walked on the first miss or an explicit Refresh,
+    and two callers asking at once share a single walk instead of duplicating
+    it (which is what made the OneNote scan run twice).
+    """
+
+    def __init__(self) -> None:
+        self._lock = asyncio.Lock()
+        self._key: object = object()
+        self._value = None
+        self._filled = False
+
+    def _hit(self, key) -> bool:
+        return self._filled and self._key == key
+
+    async def get(self, key, loader, refresh: bool = False):
+        async with self._lock:
+            # Resolve under the current account on every dialog load. An account
+            # switch or revoked grant must not expose another user's cached data.
+            value = await loader()
+            self._key = key
+            self._value = value
+            self._filled = True
+            return value
+
+    def clear(self) -> None:
+        self._filled = False
+        self._value = None
+
+
+def _jira_timeout_error() -> str:
+    return (
+        f"Jira did not respond within {_REMOTE_STEP_TIMEOUT}s. "
+        "Check the network, then try Refresh."
+    )
+
+
+def _clear_cloud_caches() -> None:
+    for cache in (_JIRA_SPACES, _JIRA_SPACE_DATA, _CRM_RECORDS):
+        cache.clear()
+
+
+@api.get("/api/jira/context")
+async def jira_context(
+    transcript: str = "", project: str = "", refresh: bool = False,
+) -> dict:
+    """Everything the Create-ticket dialog needs: prefilled title/description, the
+    organization list (+ a guessed default), and request types."""
+    from engine import jira, jira_auth
+    records = _integration_records()
+    selected = _select_integration_record(transcript)
+    if not selected:
+        return {"ok": False, "error": "no transcript to create a ticket from"}
+    ok, why = await asyncio.to_thread(jira.available)
+    if not ok:
+        # Configured (client id/secret set) but not signed in → the dialog offers an
+        # inline Connect; otherwise it's a dead-end config error.
+        configured, cfg_why = jira_auth.available()
+        return {"ok": False, "needsConnect": configured, "error": why if configured else cfg_why}
+    # A dropped connection must not be stored as "Jira has no spaces": the
+    # exception keeps it out of the cache so the next open retries.
+    try:
+        projects = await _JIRA_SPACES.get(
+            config.JIRA_SITE,
+            lambda: _timed_step("jira.list_projects", jira.list_projects),
+            refresh=refresh,
+        )
+    except jira.JiraUnavailable as exc:
+        return {"ok": False, "error": str(exc)}
+    except asyncio.TimeoutError:
+        return {"ok": False, "error": _jira_timeout_error()}
+    project_keys = {item.get("key") for item in projects}
+    saved_project = STATE.jira_choices.get("projectKey", "")
+    configured_project = config.JIRA_SERVICE_DESK_KEY
+    space_reason = ""
+    project_key = project if project in project_keys else ""
+    if not project_key:
+        # What the user chose for this meeting last time, before the generic
+        # "last space used anywhere".
+        remembered = suggest.learned(
+            _CHOICE_MEMORY.recall(JIRA_SPACE_SCOPE,
+                                  _meeting_context(selected).keys())
+        )
+        if remembered and remembered.value in project_keys:
+            project_key = remembered.value
+            space_reason = remembered.reason
+    if not project_key:
+        project_key = saved_project if saved_project in project_keys else ""
+    if not project_key:
+        project_key = configured_project
+    if not project_key:
+        # JIRA_SERVICE_DESK_KEY unset and nothing remembered yet: pick the
+        # first visible project so the dialog opens with real issue types
+        # instead of asking Jira about a blank project key.
+        project_key = next(
+            (item.get("key", "") for item in projects if item.get("key")),
+            "",
+        )
+    if project_key and project_key not in project_keys:
+        projects = [{
+            "id": project_key,
+            "key": project_key,
+            "name": project_key,
+            "type": "",
+        }, *projects]
+    async def load_space_data():
+        # Independent reads, so overlap them rather than paying both in turn.
+        return await asyncio.gather(
+            _timed_step("jira.list_organizations",
+                        jira.list_organizations, project_key),
+            _timed_step("jira.list_issue_types",
+                        jira.list_issue_types, project_key),
+        )
+
+    try:
+        orgs, types = await _JIRA_SPACE_DATA.get(
+            project_key, load_space_data, refresh=refresh,
+        )
+    except jira.JiraUnavailable as exc:
+        return {"ok": False, "error": str(exc)}
+    except asyncio.TimeoutError:
+        return {"ok": False, "error": _jira_timeout_error()}
+    saved_type = _jira_project_choice(project_key, "issueTypes")
+    default_type = saved_type if any(t["name"] == saved_type for t in types) else (
+        config.JIRA_ISSUE_TYPE if any(t["name"] == config.JIRA_ISSUE_TYPE for t in types)
+        else (types[0]["name"] if types else config.JIRA_ISSUE_TYPE)
+    )
+    default_org, org_reason = _suggest_jira_org(selected, project_key, orgs)
+    options = [{
+        "id": r["id"],
+        "title": r["title"],
+        "startedAt": r["startedAt"].isoformat() if r.get("startedAt") else None,
+    } for r in records]
+    title = _jira_title_for_transcript(selected)
+    return {"ok": True, "projectKey": project_key, "spaces": projects,
+            "title": title,
+            "description": selected["summary"], "organizations": orgs,
+            "defaultOrgId": default_org or "",
+            "orgReason": org_reason,
+            "spaceReason": space_reason,
+            "issueTypes": types, "defaultIssueType": default_type,
+            "transcripts": options, "selectedTranscriptId": selected["id"]}
+
+
+@api.post("/api/jira/choice")
+async def jira_choice(payload: dict) -> dict:
+    project_key = str(payload.get("projectKey") or "")
+    _remember_jira_choice(
+        project_key,
+        str(payload.get("orgId") or "") if "orgId" in payload else None,
+        str(payload.get("issueType") or "") if "issueType" in payload else None,
+    )
+    _save_settings()
+    # Also tie the choice to this meeting, so the next occurrence starts here.
+    transcript_id = str(payload.get("transcriptId") or "")
+    if project_key:
+        _remember_choice(JIRA_SPACE_SCOPE, transcript_id, project_key)
+    if payload.get("orgId"):
+        _remember_choice(
+            _jira_org_scope(project_key), transcript_id,
+            str(payload.get("orgId") or ""),
+        )
+    return {"ok": True}
+
+
+@api.post("/api/jira/topics")
+async def jira_topics(payload: dict) -> dict:
+    """Draft independent Jira ticket topics from the selected transcript."""
+    selected = _select_integration_record(payload.get("transcriptId", ""))
+    if not selected:
+        return {"ok": False, "error": "no transcript to analyze"}
+    text, read_error = _integration_text(selected)
+    if read_error:
+        return {"ok": False, "error": read_error}
+    transcript_text = _markdown_section(text, "Transcript") or text
+    from engine.summarize import jira_topics as extract_jira_topics
+    result = await asyncio.to_thread(
+        extract_jira_topics,
+        transcript_text,
+        selected.get("summary") or "",
+        _integration_chat(selected),
+    )
+    if result.error:
+        return {"ok": False, "error": result.error}
+    topics = result.topics or []
+    message = "" if topics else "No independent Jira topics were detected."
+    return {"ok": True, "topics": topics, "message": message}
+
+
+@api.post("/api/jira/drafts")
+async def jira_drafts(payload: dict) -> dict:
+    """Create Jira ticket drafts from confirmed topics and transcript."""
+    selected = _select_integration_record(payload.get("transcriptId", ""))
+    if not selected:
+        return {"ok": False, "error": "no transcript to analyze"}
+    text, read_error = _integration_text(selected)
+    if read_error:
+        return {"ok": False, "error": read_error}
+    topic_titles = [
+        str(item.get("title") if isinstance(item, dict) else item).strip()
+        for item in (payload.get("topics") or [])
+    ]
+    topic_titles = [title for title in topic_titles if title]
+    if not topic_titles:
+        return {"ok": False, "error": "no Jira topics supplied"}
+    transcript_text = _markdown_section(text, "Transcript") or text
+    from engine.summarize import jira_ticket_drafts
+    result = await asyncio.to_thread(
+        jira_ticket_drafts,
+        transcript_text,
+        topic_titles,
+        selected.get("summary") or "",
+        _integration_chat(selected),
+    )
+    if result.error:
+        return {"ok": False, "error": result.error}
+    return {"ok": True, "tickets": result.tickets or []}
+
+
+@api.post("/api/jira/create")
+@export_once("jira")
+async def jira_create(payload: dict) -> dict:
+    """Create the Jira issue, then append its key to the transcript."""
+    from engine import jira
+    if not config.JIRA_ENABLED or not _select_integration_record(payload.get("transcriptId", "")):
+        return {"ok": False, "notAttempted": True, "error": "Enable Jira and select an available source meeting."}
+    project = payload.get("projectKey") or config.JIRA_SERVICE_DESK_KEY
+    if not isinstance(project, str) or not re.fullmatch(r"[A-Z][A-Z0-9_]{0,99}", project) or not isinstance(payload.get("title"), str) or not payload["title"].strip() or len(payload["title"]) > 255 or not isinstance(payload.get("description", ""), str):
+        return {"ok": False, "notAttempted": True, "error": "Select a project and enter a title of at most 255 characters."}
+    connected, reason = await asyncio.to_thread(jira.available)
+    if not connected:
+        return {"ok": False, "notAttempted": True, "error": reason or "Connect Jira first."}
+    res, err = await asyncio.to_thread(
+        jira.create_issue, project, payload.get("issueType") or config.JIRA_ISSUE_TYPE,
+        payload.get("title", ""), payload.get("description", ""),
+        payload.get("orgId") or None)
+    if not res:
+        return {"ok": False, "error": err}
+    _remember_jira_choice(
+        str(project or ""),
+        str(payload.get("orgId") or ""),
+        str(payload.get("issueType") or ""),
+    )
+    _save_settings()
+    selected = _select_integration_record(payload.get("transcriptId", ""))
+    # Record the ticket in the transcript file (best-effort).
+    if selected and selected.get("path"):
+        try:
+            line = f"\nJira: {res['key']}" + (f" ({res['url']})" if res.get("url") else "") + "\n"
+            with open(selected["path"], "a", encoding="utf-8") as f:
+                f.write(line)
+        except Exception as exc:
+            print("could not append Jira key to transcript:", exc)
+    await broadcast()
+    return {"ok": True, "key": res["key"], "url": res.get("url"), "orgSet": res.get("orgSet")}
+
+
+async def _timed_step(label: str, function, *args):
+    """Run a blocking remote call off the loop, bounded and timed.
+
+    A dialog is always waiting on these, so an unbounded call shows up to the
+    user as a spinner that never stops. With VT_LOG_REQUESTS=1 each step also
+    reports how long it took, which is how a slow one gets identified.
+    """
+    started = time.monotonic()
+    try:
+        return await asyncio.wait_for(
+            asyncio.to_thread(function, *args),
+            timeout=_REMOTE_STEP_TIMEOUT,
+        )
+    except asyncio.TimeoutError:
+        print(f"{label} timed out after {_REMOTE_STEP_TIMEOUT}s")
+        raise
+    finally:
+        if _LOG_REQUESTS:
+            print(f"[timing] {label}: {time.monotonic() - started:.1f}s")
+
+
+def _jira_org_scope(project_key: str) -> str:
+    """Organizations belong to a space, so remember them per space."""
+    return f"jira.org:{project_key}"
+
+
+def _suggest_jira_org(
+    record: dict,
+    project_key: str,
+    orgs: list[dict],
+) -> tuple[str, str]:
+    """Customer organization for this meeting, and why.
+
+    Jira organizations carry only a name, so there is no address to match on:
+    the domain resemblance that `_guess_org` used is the best inference here,
+    with the user's own remembered choice ranked above it.
+    """
+    context = _meeting_context(record)
+    allowed = {str(org.get("id") or "") for org in orgs} - {""}
+    candidates = [
+        suggest.learned(
+            _CHOICE_MEMORY.recall(_jira_org_scope(project_key), context.keys())
+        ),
+        *suggest.by_domain(context, orgs),
+        suggest.last_choice(_jira_project_choice(project_key, "orgIds")),
+    ]
+    winner = suggest.best(candidates, allowed=allowed)
+    return (winner.value, winner.reason) if winner else ("", "")
+
+
+def _crm_suggestion_candidates(
+    context: suggest.MeetingContext,
+    targets: dict[str, list[dict]],
+) -> dict[str, list[suggest.Candidate]]:
+    """Score each CRM record type from the meeting's attendees.
+
+    An attendee address matching a contact is the anchor: from there the
+    contact's parent account, and that account's opportunities, are reached
+    without any name guessing. Domain resemblance is the weaker fallback.
+    """
+    contacts = targets.get("contact") or []
+    accounts = targets.get("account") or []
+    opportunities = targets.get("opportunity") or []
+    found: dict[str, list[suggest.Candidate]] = {
+        "contact": suggest.by_exact_email(context, contacts),
+        "account": suggest.by_domain(context, accounts),
+        "opportunity": [],
+    }
+    matched_contacts = {c.value for c in found["contact"]}
+    customer_ids = {
+        str(contact.get("customerId") or "")
+        for contact in contacts if contact["id"] in matched_contacts
+    } - {""}
+    for account in accounts:
+        if account["id"] in customer_ids:
+            candidate = suggest.related(
+                account["id"],
+                f"customer of {_crm_name(contacts, matched_contacts)}",
+            )
+            if candidate:
+                found["account"].insert(0, candidate)
+    for opportunity in opportunities:
+        why = ""
+        if str(opportunity.get("contactId") or "") in matched_contacts:
+            why = f"open deal with {_crm_name(contacts, matched_contacts)}"
+        elif str(opportunity.get("customerId") or "") in customer_ids:
+            customer = opportunity.get("customerName") or "this customer"
+            why = f"open deal for {customer}"
+        if why:
+            candidate = suggest.related(opportunity["id"], why)
+            if candidate:
+                found["opportunity"].append(candidate)
+    found["opportunity"].extend(suggest.by_domain(context, opportunities,
+                                                  name_key="customerName"))
+    return found
+
+
+def _crm_name(contacts: list[dict], ids: set[str]) -> str:
+    for contact in contacts:
+        if contact["id"] in ids:
+            return str(contact.get("name") or "the matched contact")
+    return "the matched contact"
+
+
+def _suggest_crm_target(
+    record: dict,
+    targets: dict[str, list[dict]],
+) -> tuple[str, str, str]:
+    """Pick the record type and record to pre-select, and say why.
+
+    Returns (target_type, target_id, reason). The reason is shown to the user:
+    a pre-selection the user cannot explain is one they cannot trust.
+    """
+    context = _meeting_context(record)
+    keys = context.keys()
+    scored = _crm_suggestion_candidates(context, targets)
+
+    remembered = suggest.learned(_CHOICE_MEMORY.recall(CRM_SCOPE, keys))
+    if remembered and ":" in remembered.value:
+        kind, _, value = remembered.value.partition(":")
+        if kind in targets and any(r["id"] == value for r in targets[kind]):
+            return kind, value, remembered.reason
+
+    ranked: list[tuple[int, str, suggest.Candidate]] = []
+    for kind, candidates in scored.items():
+        allowed = {record_["id"] for record_ in targets.get(kind) or []}
+        winner = suggest.best(candidates, allowed=allowed)
+        if winner:
+            ranked.append((winner.score, kind, winner))
+    if ranked:
+        # Highest score wins; a contact match and an account match can tie, and
+        # the contact is the more specific answer.
+        ranked.sort(key=lambda item: item[0], reverse=True)
+        _score, kind, winner = ranked[0]
+        return kind, winner.value, winner.reason
+
+    # Nothing inferred: keep the previous behaviour of the last used target.
+    fallback_type = str(STATE.crm_choices.get("targetType") or "opportunity")
+    if fallback_type not in targets or not targets[fallback_type]:
+        fallback_type = next(
+            (kind for kind, records in targets.items() if records),
+            "opportunity",
+        )
+    records = targets.get(fallback_type) or []
+    if not records:
+        return fallback_type, "", ""
+    saved = str(STATE.crm_choices.get("targetId") or "")
+    if any(record_["id"] == saved for record_ in records):
+        return fallback_type, saved, "your last choice"
+    return fallback_type, records[0]["id"], ""
+
+
+@api.get("/api/crm/context")
+async def crm_context(transcript: str = "", refresh: bool = False) -> dict:
+    """Load the selected transcript and open opportunities visible to the user."""
+    if not config.CRM_ENABLED:
+        return {"ok": False, "notAttempted": True, "error": "CRM is disabled"}
+    selected = _select_integration_record(transcript)
+    if not selected:
+        return {"ok": False, "notAttempted": True, "error": "no transcript to add to CRM"}
+    from engine import crm
+    ok, why = crm.available()
+    if not ok:
+        return {"ok": False, "error": why}
+    def load_targets():
+        loaded = {}
+        warnings = []
+        for target_type, label, loader in (
+            ("opportunity", "Opportunities", crm.list_opportunities),
+            ("account", "Accounts", crm.list_accounts),
+            ("contact", "Contacts", crm.list_contacts),
+        ):
+            started = time.monotonic()
+            try:
+                loaded[target_type] = loader(False)
+            except Exception as exc:
+                loaded[target_type] = []
+                warnings.append(f"{label} unavailable: {exc}")
+            if _LOG_REQUESTS:
+                print(
+                    f"[timing] crm.list_{target_type}: "
+                    f"{time.monotonic() - started:.1f}s"
+                )
+        return loaded, warnings
+
+    async def load_records():
+        # available() only proves CRM is configured, not that we hold a token,
+        # and listing must never start an interactive sign-in: the dialog is
+        # already waiting on this request and MSAL would block on a browser
+        # flow the user may never see. Raise instead, so "not signed in" is
+        # never cached and the dialog can offer an explicit Connect.
+        connected, access_why = await _timed_step(
+            "crm.check_access", crm.check_access, False
+        )
+        if not connected:
+            raise _NotConnected(access_why or "CRM sign-in required")
+        return await _timed_step("crm.load_targets", load_targets)
+
+    try:
+        targets, target_warnings = await _CRM_RECORDS.get(
+            config.CRM_URL, load_records, refresh=refresh,
+        )
+    except _NotConnected as exc:
+        return {"ok": False, "needsConnect": True, "error": str(exc)}
+    except asyncio.TimeoutError:
+        return {
+            "ok": False,
+            "error": (
+                "Dynamics 365 did not respond within "
+                f"{_REMOTE_STEP_TIMEOUT}s. Check the network, then try again."
+            ),
+        }
+    if not any(targets.values()):
+        return {
+            "ok": False,
+            "error": target_warnings[0] if target_warnings else (
+                "No active opportunities, accounts, or contacts are visible to the signed-in CRM user"
+            ),
+        }
+    opportunities = targets["opportunity"]
+    selected_type, selected_id, reason = _suggest_crm_target(selected, targets)
+    started = selected.get("startedAt")
+    ended = selected.get("endedAt")
+    if not started:
+        started = datetime.datetime.fromtimestamp(os.path.getmtime(selected["path"]))
+    if not ended or ended < started:
+        ended = started + datetime.timedelta(minutes=30)
+    options = [{
+        "id": record["id"],
+        "title": record["title"],
+        "startedAt": record["startedAt"].isoformat()
+        if record.get("startedAt") else None,
+    } for record in _integration_records()]
+    return {
+        "ok": True,
+        "crmUrl": config.CRM_URL,
+        "description": selected.get("summary") or "",
+        "sourceText": _integration_text(selected)[0],
+        "sourceHash": __import__("hashlib").sha256(_integration_text(selected)[0].encode()).hexdigest(),
+        "sourceKind": selected.get("sourceKind", "transcript"),
+        "targets": targets,
+        # Retained for older frontends during rolling upgrades.
+        "opportunities": opportunities,
+        "selectedOpportunityId": (
+            selected_id if selected_type == "opportunity" else ""
+        ),
+        "selectedTargetType": selected_type,
+        "selectedTargetId": selected_id,
+        "selectionReason": reason,
+        "targetWarnings": target_warnings,
+        "transcripts": options,
+        "selectedTranscriptId": selected["id"],
+        "subject": _crm_subject_for_transcript(selected),
+        "startedAt": started.isoformat(),
+        "endedAt": ended.isoformat(),
+        "durationMinutes": max(1, round((ended - started).total_seconds() / 60)),
+        "defaultDirection": "outgoing",
+    }
+
+
+@api.post("/api/crm/choice")
+async def crm_choice(payload: dict) -> dict:
+    target_type = str(payload.get("targetType") or "opportunity").lower()
+    if target_type not in {"opportunity", "account", "contact"}:
+        target_type = "opportunity"
+    target_id = str(
+        payload.get("targetId") or payload.get("opportunityId") or ""
+    )
+    STATE.crm_choices = {"targetType": target_type, "targetId": target_id}
+    _save_settings()
+    # Tie the choice to this meeting. This is also how a wrong suggestion gets
+    # corrected: a remembered choice outscores every inference next time.
+    _remember_choice(
+        CRM_SCOPE,
+        str(payload.get("transcriptId") or ""),
+        f"{target_type}:{target_id}" if target_id else "",
+    )
+    return {"ok": True}
+
+
+@api.post("/api/crm/create")
+@export_once("crm")
+async def crm_create(payload: dict) -> dict:
+    """Create a completed phone call, then append its URL to the transcript."""
+    if not config.CRM_ENABLED:
+        return {"ok": False, "notAttempted": True, "error": "CRM is disabled"}
+    selected = _select_integration_record(payload.get("transcriptId", ""))
+    if not selected:
+        return {"ok": False, "notAttempted": True, "error": "no transcript to add to CRM"}
+    started = selected.get("startedAt")
+    ended = selected.get("endedAt")
+    if not started:
+        started = datetime.datetime.fromtimestamp(os.path.getmtime(selected["path"]))
+    if not ended or ended < started:
+        duration = max(1, int(payload.get("durationMinutes") or 30))
+        ended = started + datetime.timedelta(minutes=duration)
+    from engine import crm
+    target_type = str(payload.get("targetType") or "opportunity").lower()
+    if target_type not in {"opportunity", "account", "contact"}:
+        return {"ok": False, "notAttempted": True, "error": "invalid CRM target type"}
+    target_id = str(payload.get("targetId") or payload.get("opportunityId") or "")
+    source_text, source_error = _integration_text(selected)
+    if source_error or payload.get("sourceHash") != __import__("hashlib").sha256(source_text.encode()).hexdigest():
+        return {"ok": False, "notAttempted": True, "error": "Source changed. Refresh and review the export again."}
+    if not str(payload.get("subject") or "").strip() or not target_id:
+        return {"ok": False, "notAttempted": True, "error": "Subject and destination are required."}
+    connected, reason = await asyncio.to_thread(crm.check_access, False)
+    if not connected:
+        return {"ok": False, "notAttempted": True, "error": reason or "Connect Dynamics first."}
+    result, error = await asyncio.to_thread(
+        crm.create_phone_call,
+        target_id,
+        str(payload.get("subject") or ""),
+        str(payload.get("description") or ""),
+        str(payload.get("direction") or "outgoing"),
+        started,
+        ended,
+        None,
+        target_type,
+        source_text if payload.get("attachSource") is True else None,
+        "Meeting notes" if selected.get("notesId") else "Transcript",
+    )
+    if not result:
+        return {"ok": False, "error": error or "CRM phone call creation failed"}
+    STATE.crm_choices = {
+        "targetType": target_type,
+        "targetId": target_id,
+    }
+    _save_settings()
+    try:
+        with open(selected["path"], "a", encoding="utf-8") as stream:
+            stream.write(f"\nCRM phone call: {result['url']}\n")
+    except Exception as exc:
+        print("could not append CRM phone-call URL to transcript:", exc)
+    await broadcast()
+    return {"ok": True, **result}
+
+
+_JIRA_SPACES = _CloudCache()
+_JIRA_SPACE_DATA = _CloudCache()
+_CRM_RECORDS = _CloudCache()
 
 
 @api.post("/api/open-transcripts")
