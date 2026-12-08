@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useId, useReducer, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import './meeting-notes.css'
+import { NotesInsights } from './NotesInsights'
 import { NotesOneNote, oneNoteSavedLabel, type OneNoteState } from './NotesOneNote'
 import { NotesCalendar, type CalendarContext, type CalendarCandidate } from './NotesCalendar'
 
@@ -240,6 +241,7 @@ function ReviewPanel({ review, visible, current, state, history, configure, refr
 }) {
   // Remains mounted across navigation. Stable task IDs preserve active editors.
   const edit = useDraft(review)
+  const [sourceRequest, setSourceRequest] = useState<{ taskId: string; sequence: number }>()
   const [expanded, setExpanded] = useState(false)
   const [copyState, setCopyState] = useState(''), [copyError, setCopyError] = useState(false)
   const [message, setMessage] = useState(''), [actionBusy, setActionBusy] = useState(false)
@@ -293,6 +295,7 @@ function ReviewPanel({ review, visible, current, state, history, configure, refr
       candidates={review.calendarCandidates} accessNeeded={review.calendarAccessNeeded} note={review.calendarNote}
       locked={['preparing', 'sending', 'uncertain', 'saved'].includes(oneNote.status)} refresh={refresh} />
     {notices}
+    <NotesInsights key={review.id} id={review.id} visible={visible} sourceRequest={sourceRequest} />
     <div>
       <section className="summary-card" aria-label={t('summary.title')}>
         <div className="summary-heading"><div className="summary-heading-copy"><h2>{live ? t('summary.live') : t('summary.title')}</h2>{d && (review.editable ? <span className={saveError ? 'notes-error inline-save' : 'inline-save'} role="status">{saveLabel}</span> : <span className="provisional">{published ? t('summary.inOneNote') : complete ? t('summary.transferring') : t('summary.preliminary')}</span>)}</div>
@@ -305,7 +308,8 @@ function ReviewPanel({ review, visible, current, state, history, configure, refr
       {!d?.tasks.length && <p className="quiet">{live || finalizing ? t('meeting.tasks.noneYet') : t('meeting.tasks.noFollowUp')}</p>}
       {!!d?.tasks.length && <p className="quiet tasks-help">{published ? t('meeting.tasks.helpPublished') : t('meeting.tasks.helpLocal')}</p>}
       {complete && count > 0 && <p className="task-attention">{t('meeting.tasks.missingDetails', { count })}</p>}
-      {d && <NotesTasks draft={d} people={review.people || []} peopleNote={review.peopleNote || ''} editable={review.tasksEditable ?? true} expanded change={edit.change} />}
+      {d && <NotesTasks draft={d} people={review.people || []} peopleNote={review.peopleNote || ''} editable={review.tasksEditable ?? true} expanded change={edit.change}
+        sources={taskId => setSourceRequest(old => ({ taskId, sequence: (old?.sequence || 0) + 1 }))} />}
       {!!d?.tasks.length && !published && <button disabled={actionBusy} onClick={() => void action(`/api/notes/${review.id}/people-refresh`)}>{t('meeting.tasks.reloadPeople')}</button>}
       {!!d?.tasks.length && !published && review.peopleAccessNeeded && <div className="notice"><p>{t('meeting.tasks.peopleAccessHint')}</p><button disabled={actionBusy} onClick={() => void action(`/api/notes/${review.id}/people-connect`)}>{t('meeting.tasks.connectPeople')}</button></div>}
       {d && <div className="notes-copy"><button disabled={edit.saving || edit.blocked || copyState === copying} onClick={() => void copyNotes()}>{t('meeting.copy.action')}</button>
@@ -559,6 +563,7 @@ export function MeetingNotes() {
     const heading = !state ? t('idle.connecting') : !state.enabled ? t('idle.setUpNotes') : missing ? managed ? t('idle.setUpDas') : t('idle.azureMissing') : !state.autoStart ? t('idle.autoStartOff') : health ? t('idle.teamsMissing') : state.autoStartSuppressed ? t('idle.paused') : t('idle.ready')
     return <Popup storage={state?.storagePath || ''} onHistory={history} saved={t('idle.fallbackDestination')} onFolder={() => void action('/api/notes/open-folder')} onClose={() => void action('/api/notes/close')}>
       <div className="notes-status"><span className="status-label"><span className="status-dot" />{heading}</span></div>
+      <NotesInsights id="next" />
       {connectionError || message || state?.error ? <p className="notice" role="alert">{connectionError || message || state?.error}</p> : <p className="quiet">{state?.enabled && !missing && state.autoStart && !health && !state.autoStartSuppressed ? t('idle.hintReady') : state && canStart(state) ? t('idle.hintManual') : t('idle.hintNotReady')}</p>}
       {state && (!state.enabled || missing) ? <button className="primary" onClick={configure}>{t('idle.setUpAccess')}</button>
         : state && <div className="notes-start-actions">

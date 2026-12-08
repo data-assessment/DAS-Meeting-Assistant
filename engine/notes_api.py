@@ -56,6 +56,53 @@ def install(app):
         except Exception:
             return {"ok": False, "error": t("api.errors.audioDevicesLoadFailed")}
 
+    @api.get("/api/notes/insights/{identity}")
+    async def insights(identity: str, transcript: bool = False):
+        from engine.notes_insights import diagnostics, segments
+        app.NOTES.sweep()
+        if identity == "next":
+            return {"ok": True, "context": app.NOTES.next_context, "editable": True}
+        review = app.NOTES.reviews.get(identity)
+        if not review or review.discarded:
+            return JSONResponse({"ok": False}, status_code=404)
+        return {"ok": True, "context": review.meeting_context,
+                "editable": not review.ended and not review.busy and review.live_task is None,
+                "diagnostics": localize(diagnostics(review)), "evidence": review.evidence,
+                "segments": segments(review) if transcript else []}
+
+    @api.post("/api/notes/insights/{identity}")
+    async def insight_context(identity: str, request: Request):
+        from engine.notes_insights import MeetingContext
+        try:
+            value = MeetingContext.model_validate(await body(request)).model_dump()
+        except Exception:
+            return JSONResponse({"ok": False, "error": t("api.errors.invalidSettings")}, status_code=422)
+        if identity == "next":
+            app.NOTES.next_context = value
+        else:
+            review = app.NOTES.reviews.get(identity)
+            if not review or review.discarded or review.ended or review.busy or review.live_task is not None:
+                return JSONResponse({"ok": False, "error": t("api.errors.changeAfterMeeting")}, status_code=409)
+            previous = review.meeting_context
+            review.meeting_context = value
+            if not app.NOTES.persist(review):
+                review.meeting_context = previous
+                return JSONResponse({"ok": False, "error": t("notes.errors.notSaved")}, status_code=500)
+        return {"ok": True}
+
+    @api.post("/api/notes/insights/{identity}/forget-evidence")
+    async def forget_evidence(identity: str):
+        review = app.NOTES.reviews.get(identity)
+        if not review or review.discarded or review.busy or review.live_task is not None:
+            return JSONResponse({"ok": False}, status_code=409)
+        previous, evidence = review.meeting_context.copy(), review.evidence
+        review.meeting_context = previous | {"retainEvidence": False}
+        review.evidence = []
+        if not app.NOTES.persist(review):
+            review.meeting_context, review.evidence = previous, evidence
+            return JSONResponse({"ok": False, "error": t("notes.errors.notSaved")}, status_code=500)
+        return {"ok": True}
+
     @api.post("/api/notes/ui-language")
     async def ui_language(request: Request):
         # App language only: allowed during a meeting, unlike device and access settings.

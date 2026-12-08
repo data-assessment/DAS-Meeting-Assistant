@@ -46,9 +46,10 @@ function InlineText({ value, label, editable, change, max = 1000, title = false 
   </div>
 }
 
-export function NotesTasks({ draft, people, peopleNote, editable, expanded, change }: {
+export function NotesTasks({ draft, people, peopleNote, editable, expanded, change, sources }: {
   draft: Draft; people: Person[]; peopleNote: string; editable: boolean; expanded: boolean;
   change: (update: (current: Draft) => Draft) => void
+  sources?: (id: string) => void
 }) {
   const [newFor, setNewFor] = useState<string | null>(null), [name, setName] = useState(''), [email, setEmail] = useState(''), [error, setError] = useState('')
   const input = useRef<HTMLInputElement>(null)
@@ -101,6 +102,7 @@ export function NotesTasks({ draft, people, peopleNote, editable, expanded, chan
         {expanded && <details className="task-details"><summary>{t('tasks.task.moreDetails')}</summary><label>{t('tasks.task.recipientField')}<input aria-label={t('tasks.task.recipient')} disabled={!editable} value={task.recipient} maxLength={300} onChange={e => patch(task.id, { recipient: e.target.value })} /></label>
           <label>{t('tasks.task.dueField')}<input aria-label={t('tasks.task.due')} disabled={!editable} value={task.due} maxLength={100} onChange={e => patch(task.id, { due: e.target.value })} /></label>
 </details>}
+        {sources && <button onClick={() => sources(task.id)}>{t('insights.sources')}</button>}
       </section>
     })}
   </>

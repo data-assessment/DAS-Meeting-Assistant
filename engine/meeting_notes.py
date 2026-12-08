@@ -34,6 +34,8 @@ from engine.notes_schema import Draft, TaskDraft, Person
 from engine.notes_edits import merge_generated, apply_edit
 from engine.notes_credentials import CredentialStore, CredentialError
 from engine.notes_markdown import document_name, render as render_markdown
+from engine.notes_insights import MeetingContext, Evidence, TEMPLATES, EVIDENCE_RULES, segments, verify_evidence, bind_evidence
+from engine.notes_insights import DiagnosticSummary, diagnostics
 
 def direct_endpoint(value):
     parsed = urlsplit(value)
@@ -148,14 +150,18 @@ def generate_draft(transcript, provider, language="de"):
                 http_client=httpx.Client(trust_env=False, follow_redirects=False))
     with client_context as client:
         result = client.chat.completions.create(model=notes_cloud.summary_model() if managed else provider["model"],
-            messages=[{"role": "system", "content": system_prompt(language)}, {"role": "user", "content": transcript}],
+            messages=[{"role": "system", "content": system_prompt(language) + EVIDENCE_RULES +
+                       "\nSummary structure: " + TEMPLATES[provider.get("_context", {}).get("template", "general")]},
+                      {"role": "user", "content": transcript}],
             response_format={"type": "json_object"}, max_completion_tokens=12000, store=False)
     if not result.choices or result.choices[0].finish_reason != "stop":
         raise ValueError("Unvollständige Antwort")
     text = result.choices[0].message.content or ""
     if len(text) > 100000:
         raise ValueError("Antwort zu groß")
-    draft = Draft.model_validate(json.loads(text))
+    payload = json.loads(text)
+    evidence = payload.pop("evidence", [])
+    draft = Draft.model_validate(payload)
     draft.people = []
     for task in draft.tasks:
         task.included, task.suggested = True, True
@@ -166,10 +172,22 @@ def generate_draft(transcript, provider, language="de"):
             if re.search(r"(?i)\b(guest|gast)[- ]?\d+\b|\bunknown\b", getattr(task, name)):
                 setattr(task, name, "")
                 task.uncertainty = ""
+    # Keep the existing public draft contract for standalone callers.
+    if "_evidence_sink" in provider:
+        provider["_evidence_sink"].extend(evidence if isinstance(evidence, list) else [])
     return draft.model_dump()
 
 async def review_draft(review, text):
-    return await asyncio.to_thread(generate_draft, text, review.provider.copy(), review.language)
+    context = getattr(review, "meeting_context", MeetingContext().model_dump()).copy()
+    source = segments(review) if hasattr(review, "session") else []
+    if any(context.get(k) for k in ("project", "background", "agenda", "vocabulary")):
+        text = "Meeting background (not transcript):\n" + json.dumps(context, ensure_ascii=False) + "\n" + text
+    evidence = []
+    result = await asyncio.to_thread(generate_draft, text, review.provider | {"_context": context, "_evidence_sink": evidence}, review.language)
+    draft = Draft.model_validate(result).model_dump()
+    if not getattr(review, "discarded", False):
+        review.evidence = verify_evidence(evidence, source, draft)
+    return draft
 
 @dataclass
 class Review:
@@ -215,19 +233,27 @@ class Review:
     onenote: dict = field(default_factory=lambda: {"mode": "local", "status": "ready"})
     # Notes language, fixed when the meeting starts; saved meetings from older releases are German.
     language: str = "de"
+    speech_language: str = ""
+    meeting_context: dict = field(default_factory=lambda: MeetingContext().model_dump())
+    evidence: list = field(default_factory=list)
+    diagnostic_summary: dict = field(default_factory=dict)
 
     @property
     def id(self):
         return self.session.id
 
     def clear_raw(self):
+        if self.ended and not self.diagnostic_summary:
+            self.diagnostic_summary = diagnostics(self)
         self.session.transcript.clear()
+        if not self.meeting_context.get("retainEvidence") or self.discarded:
+            self.evidence.clear()
         self.provider.clear()
         self.raw_deadline = 0
 
     def source_text(self):
         _, segments, _ = self.session.transcript.snapshot()
-        return "\n".join(f"[{s.audio_offset:.1f}s {s.speaker}] {s.text}" for s in segments)
+        return "\n".join(f"[S{i+1} {s.audio_offset:.1f}s {s.speaker}] {s.text}" for i, s in enumerate(segments))
 
     def public(self):
         """UI state: stored messages are translated again into the current app language."""
@@ -279,6 +305,7 @@ class Notes:
         self.error = ""
         self.closed = False
         self.jobs = set()
+        self.next_context = MeetingContext().model_dump()
         from engine.notes_onenote import Publisher
         self.onenote = Publisher(self)
         self.load_history()
@@ -409,6 +436,8 @@ class Notes:
         session.TEST_SECONDS = 120 * 60
         session.transcript.max_segments = 5000
         review = Review(session, title, started, provider, language=notes_i18n.app_language())
+        review.meeting_context = self.next_context.copy()
+        review.speech_language = o["language"]
         review.onenote.update(autoSave=True, selection="default")
         if config.AI_MODE == "entra":
             from engine.ai_auth import UserTokenCredential
@@ -421,6 +450,7 @@ class Notes:
             session.stop()
             raise ValueError(t("notes.errors.shuttingDown"))
         self.current = review
+        self.next_context = MeetingContext().model_dump()
         self.reviews[review.id] = review
         self.error = ""
         self.persist(review)
@@ -466,6 +496,7 @@ class Notes:
             draft = Draft.model_validate(await review_draft(review, text)).model_dump()
             if not review.discarded and not self.closed:
                 merge_generated(review, draft)
+                bind_evidence(review)
                 review.status, review.phase = "Gespräch beendet", "complete"
                 review.revision += 1
                 review.clear_raw()
@@ -507,7 +538,7 @@ class Notes:
         review.clear_raw()
 
     def persist(self, review):
-        """Only derived, schema-validated notes and operational metadata go to disk."""
+        """Save notes, context and metadata; quotations require explicit retention."""
         if review.discarded or self.closed:
             return None
         from engine.notes_people import reconcile_owners
@@ -519,7 +550,7 @@ class Notes:
         document = render_markdown(review).encode("utf-8") if write_document else None
         document_hash = hashlib.sha256(document).hexdigest() if document is not None else review.document_hash
         document_path = str(markdown) if write_document else review.document_path
-        payload = {"documentHash": document_hash, "documentPath": document_path, "schemaVersion": 9, "language": review.language, "onenote": review.onenote,"calendarSelected": review.calendar_selected,
+        payload = {"documentHash": document_hash, "documentPath": document_path, "schemaVersion": 10, "language": review.language, "onenote": review.onenote,"calendarSelected": review.calendar_selected,
                    "calendarCandidates": review.calendar_candidates, "calendarNote": review.calendar_note,
                    "calendarAccessNeeded": review.calendar_access_needed,
                    "documentName": review.document_name, "meetingId": review.id, "title": review.title,
@@ -527,6 +558,9 @@ class Notes:
                    "reviewed": False, "edited": review.edited, "phase": review.phase,
                    "revision": review.revision, "savedAt": saved_at, "error": review.error,
                    "hasDraft": review.draft is not None,
+                   "meetingContext": review.meeting_context, "speechLanguage": review.speech_language,
+                   "diagnosticSummary": review.diagnostic_summary,
+                   "evidence": review.evidence if review.meeting_context.get("retainEvidence") else [],
                    "calendarPeople": review.people, "peopleNote": review.people_note,
                    **(Draft.model_validate(review.draft).model_dump() if review.draft is not None else {})}
         target = self.state_folder / ("Meeting-Notizen-" + str(uuid.UUID(review.id)) + ".json")
@@ -567,12 +601,18 @@ class Notes:
                     raise ValueError("Invalid notes file")
                 data = notes_i18n.restore(data, data.get("messages"))
                 meeting_id = str(uuid.UUID(data["meetingId"]))
-                if path.name != "Meeting-Notizen-" + meeting_id + ".json" or data.get("schemaVersion") not in (1, 2, 3, 4, 5, 6, 7, 8, 9):
+                if path.name != "Meeting-Notizen-" + meeting_id + ".json" or data.get("schemaVersion") not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10):
                     raise ValueError("Invalid notes file")
                 draft = Draft.model_validate({k: data[k] for k in Draft.model_fields if k in data}).model_dump() if data.get("hasDraft", True) else None
                 session = SimpleNamespace(id=meeting_id, transcript=Transcript(meeting_id, ""), stop=lambda: None)
                 review = Review(session, str(data["title"]), str(data["startedAt"]), {},
                                 language=notes_i18n.normalize(data.get("language")))
+                review.meeting_context = MeetingContext.model_validate(data.get("meetingContext", {})).model_dump()
+                review.speech_language = str(data.get("speechLanguage", ""))[:20]
+                if data.get("diagnosticSummary"):
+                    review.diagnostic_summary = DiagnosticSummary.model_validate(data["diagnosticSummary"]).model_dump()
+                if review.meeting_context["retainEvidence"] and isinstance(data.get("evidence"), list):
+                    review.evidence = [Evidence.model_validate(e).model_dump() for e in data["evidence"][:80]]
                 if isinstance(data.get("onenote"), dict):
                     review.onenote = data["onenote"]
                     if review.onenote.get("taskSync", {}).get("status") == "sending":
@@ -683,13 +723,14 @@ class Notes:
         _, segments, _ = review.session.transcript.snapshot()
         end = len(segments)
         fresh = segments[review.live_segments:]
-        text = "Neue Gesprächsabschnitte:\n" + "\n".join(f"[{s.audio_offset:.1f}s {s.speaker}] {s.text}" for s in fresh)
+        text = "Neue Gesprächsabschnitte:\n" + "\n".join(f"[S{i+1} {s.audio_offset:.1f}s {s.speaker}] {s.text}" for i, s in enumerate(fresh, review.live_segments))
         if review.draft:
             text = "Bisheriger Notizenstand:\n" + json.dumps(review.draft, ensure_ascii=False) + "\n" + text
         try:
             draft = Draft.model_validate(await review_draft(review, text)).model_dump()
             if not review.discarded and not self.closed:
                 merge_generated(review, draft)
+                bind_evidence(review)
                 review.live_segments = end
                 review.revision += 1
                 review.error = ""

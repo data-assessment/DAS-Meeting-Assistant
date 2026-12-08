@@ -55,6 +55,20 @@ available in German and English; pick the app language with the flag in the top 
   Speech recognition is biased towards the terms; the notes use both to name things
   correctly. The text is sent with each summary request to your text model.
 - **Review the result:** edit the summary, select action items and assign owners.
+- **Inspect recognition:** open Context, diagnostics and sources to see per-device
+  audio levels, recent audio-frame activity, the configured recognition language and
+  recognized segment count. An optional live transcript shows timestamps and speaker
+  labels. Meeting Notes recognizes mixed audio; speaker labels do not identify which
+  physical device supplied the speech.
+  A final diagnostic snapshot retains device names, levels and segment counts without
+  transcript text, so recognition coverage can also be inspected after the meeting.
+- **Prepare a meeting:** supply project/customer background, an agenda and vocabulary
+  for the notes, and choose a general, project-status, customer or decisions template.
+  The idle screen prepares the next meeting only; live changes affect later summaries.
+  Meeting vocabulary supplements the summarization prompt, not the Speech phrase list.
+- **Check sources:** inspect model-selected quotations for tasks and decisions. Quotes
+  must match a transcript segment exactly. This verifies their origin, not whether
+  the model interpreted them correctly. Local quotation retention is off by default.
 - **Use Outlook context:** match a calendar invitation to recover the title and
   invited people. An invitation is not proof of attendance.
 - **Keep notes where you work:** save locally or select a OneNote notebook and
@@ -208,6 +222,13 @@ can be synchronized to that page. Markdown is not an additional normal destinati
 for a successfully published OneNote meeting.
 
 The separately selectable legacy recording flow can persist audio and transcripts.
+The optional live transcript view does not save the transcript. It becomes unavailable
+after successful final summarization or retry-buffer expiry. Enabling **Keep supporting
+quotations locally after the meeting** stores only verified excerpts in local meeting
+state; these excerpts are not published to OneNote. The sources panel can delete the
+retained excerpts and disable further retention. Project context is stored with the
+meeting and sent with each summary request. Preparing the next meeting is RAM-only
+until it starts and is consumed once; restarting the app clears that preparation.
 Outlook invitation participants are not an attendance record. Optional delegated
 `Chat.Read` access is requested explicitly; chat bodies are not evaluated or sent to
 the text model. The client can operate independently of a platform backend.
