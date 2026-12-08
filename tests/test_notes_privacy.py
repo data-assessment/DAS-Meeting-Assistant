@@ -55,7 +55,7 @@ def test_disk_sweep_covers_unloaded_and_legacy_records(tmp_path, monkeypatch):
         path = tmp_path / 'old' / f'Meeting-Notizen-{i}.json'
         path.parent.mkdir(exist_ok=True)
         path.write_text(json.dumps({'meetingContext': {'retainTranscript': True},
-            'retentionDeadline': deadline, 'retainedTranscript': [{'text': 'synthetic'}], 'summary': 'keep'}))
+            'retentionDeadline': deadline, 'retentionStartedAt':time.time(), 'retainedTranscript': [{'text': 'synthetic'}], 'summary': 'keep'}))
     assert notes_privacy.sweep_files(tmp_path)
     for i in range(3):
         value = json.loads((tmp_path / 'old' / f'Meeting-Notizen-{i}.json').read_text())

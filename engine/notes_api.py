@@ -90,6 +90,8 @@ def install(app):
             review = app.NOTES.reviews.get(identity)
             if not review or review.discarded or review.ended or review.busy or review.live_task is not None:
                 return JSONResponse({"ok": False, "error": t("api.errors.changeAfterMeeting")}, status_code=409)
+            if (value["retainTranscript"] and "transcript" in review.erased_content) or (value["retainEvidence"] and "evidence" in review.erased_content):
+                return JSONResponse({"ok": False, "error": t("api.errors.transcriptExpired")}, status_code=409)
             previous, old_language = review.meeting_context, review.language
             review.meeting_context = value
             if value.get("outputLanguage"):
@@ -104,11 +106,10 @@ def install(app):
         review = app.NOTES.reviews.get(identity)
         if not review or review.discarded or review.busy or review.live_task is not None:
             return JSONResponse({"ok": False}, status_code=409)
-        previous, evidence = review.meeting_context.copy(), review.evidence
-        review.meeting_context = previous | {"retainEvidence": False}
+        review.erased_content.add("evidence")
+        review.meeting_context = review.meeting_context | {"retainEvidence": False}
         review.evidence = []
         if not app.NOTES.persist(review):
-            review.meeting_context, review.evidence = previous, evidence
             return JSONResponse({"ok": False, "error": t("notes.errors.notSaved")}, status_code=500)
         return {"ok": True}
 
@@ -129,8 +130,8 @@ def install(app):
         review = app.NOTES.reviews.get(identity)
         if not review or not review.ended or review.busy:
             return JSONResponse({"ok": False}, status_code=409)
-        previous = review.meeting_context.copy()
-        review.meeting_context = previous | {"retainTranscript": False, "includeTranscriptInOneNote": False}
+        review.erased_content.add("transcript")
+        review.meeting_context = review.meeting_context | {"retainTranscript": False, "includeTranscriptInOneNote": False}
         review.privacy_epoch += 1
         review.retained_transcript = []
         review.clear_raw()

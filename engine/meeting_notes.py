@@ -240,6 +240,8 @@ class Review:
     diagnostic_summary: dict = field(default_factory=dict)
     retained_transcript: list = field(default_factory=list)
     retention_deadline: float = 0
+    retention_started: float = 0
+    erased_content: set = field(default_factory=set)
     privacy_epoch: int = 0
     processing_stopped: bool = False
 
@@ -250,8 +252,7 @@ class Review:
     def clear_raw(self):
         self.privacy_epoch += 1
         notes_privacy.enforce(self)
-        if not self.retention_deadline and (self.meeting_context.get("retainTranscript") or self.meeting_context.get("retainEvidence")):
-            self.retention_deadline = time.time() + notes_privacy.policy()["retentionDays"] * 86400
+        notes_privacy.begin(self)
         if self.ended and not self.diagnostic_summary:
             self.diagnostic_summary = diagnostics(self)
         if self.meeting_context.get("retainTranscript") and not self.discarded:
@@ -475,6 +476,7 @@ class Notes:
         return review
 
     def stop_processing(self, review):
+        review.erased_content.update(notes_privacy.KINDS)
         review.processing_stopped = True
         review.status, review.phase = "Unvollständig", "incomplete"
         review.error = t("notes.errors.processingStopped")
@@ -584,8 +586,7 @@ class Notes:
         if review.discarded or self.closed:
             return None
         notes_privacy.enforce(review)
-        if not review.retention_deadline and (review.meeting_context.get("retainTranscript") or review.meeting_context.get("retainEvidence")):
-            review.retention_deadline = time.time() + notes_privacy.policy()["retentionDays"] * 86400
+        notes_privacy.begin(review)
         from engine.notes_people import reconcile_owners
         if reconcile_owners(review): review.revision += 1
         saved_at = dt.datetime.now().isoformat()
@@ -603,7 +604,7 @@ class Notes:
                    "reviewed": False, "edited": review.edited, "phase": review.phase,
                    "revision": review.revision, "savedAt": saved_at, "error": review.error,
                    "hasDraft": review.draft is not None,
-                   "retentionDeadline": review.retention_deadline, "meetingContext": review.meeting_context, "speechLanguage": review.speech_language,
+                   "erasedContent": sorted(review.erased_content), "retentionStartedAt": review.retention_started, "retentionDeadline": review.retention_deadline, "meetingContext": review.meeting_context, "speechLanguage": review.speech_language,
                    "diagnosticSummary": review.diagnostic_summary,
                    "retainedTranscript": review.retained_transcript if review.meeting_context.get("retainTranscript") else [],
                    "evidence": review.evidence if review.meeting_context.get("retainEvidence") else [],
@@ -618,6 +619,8 @@ class Notes:
             temp = target.with_suffix(".tmp")
             temp.write_bytes(content.encode("utf-8"))
             temp.replace(target)
+            if review.erased_content and not notes_privacy.sweep_files(self.folder, (review.id, review.erased_content)):
+                raise OSError("Optional content cleanup incomplete")
             if write_document:
                 temp_md = markdown.with_suffix(".md.tmp")
                 temp_md.write_bytes(document)
@@ -655,6 +658,8 @@ class Notes:
                 session = SimpleNamespace(id=meeting_id, transcript=Transcript(meeting_id, ""), stop=lambda: None)
                 review = Review(session, str(data["title"]), str(data["startedAt"]), {},
                                 language=notes_i18n.normalize(data.get("language")))
+                review.erased_content = notes_privacy._erased(data)
+                review.retention_started = notes_privacy.retention_start(data.get("retentionStartedAt"), data.get("startedAt", ""))
                 deadline = data.get("retentionDeadline", 0)
                 review.retention_deadline = float(deadline) if isinstance(deadline, (int, float)) and 0 < deadline < float("inf") else 1
                 review.meeting_context = MeetingContext.model_validate(data.get("meetingContext", {})).model_dump()

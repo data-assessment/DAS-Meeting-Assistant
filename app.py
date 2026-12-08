@@ -3499,6 +3499,24 @@ async def crm_create(payload: dict) -> dict:
     refreshed_text, refreshed_error = _integration_text(selected)
     if refreshed_error or refreshed_text != source_text:
         return {"ok": False, "notAttempted": True, "error": "Source changed. Refresh and review the export again."}
+    loop = asyncio.get_running_loop()
+    source_review = NOTES.reviews.get(selected.get("notesId"))
+    source_epoch = source_review.privacy_epoch if source_review else None
+    async def attachment_is_current():
+        current = _select_integration_record(selected["id"])
+        if current is None:
+            return False
+        text, error = _integration_text(current)
+        return (not error and text == source_text and
+                (source_review is None or (not source_review.processing_stopped and source_review.privacy_epoch == source_epoch)))
+    def validate_attachment():
+        # Execute state/expiry checks on the application loop, not the HTTP worker.
+        future = asyncio.run_coroutine_threadsafe(attachment_is_current(), loop)
+        try:
+            return future.result(timeout=10)
+        except Exception:
+            future.cancel()
+            return False
     result, error = await asyncio.to_thread(
         crm.create_phone_call,
         target_id,
@@ -3510,7 +3528,8 @@ async def crm_create(payload: dict) -> dict:
         None,
         target_type,
         source_text if payload.get("attachSource") is True else None,
-        "Meeting notes" if selected.get("notesId") else "Transcript",
+        "Meeting notes" if selected.get("notesId") and selected.get("sourceKind") != "transcript" else "Transcript",
+        validate_attachment if payload.get("attachSource") is True else None,
     )
     if not result:
         return {"ok": False, "error": error or "CRM phone call creation failed"}

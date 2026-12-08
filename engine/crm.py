@@ -141,8 +141,10 @@ class RejectedRequest(RuntimeError):
     pass
 
 
-def _request(method: str, path: str, *, params=None, payload=None, interactive=True):
+def _request(method: str, path: str, *, params=None, payload=None, interactive=True, before_send=None):
     base, headers = _context(interactive)
+    if before_send is not None:
+        before_send()
     try:
         response = requests.request(
             method,
@@ -383,8 +385,13 @@ def _create_transcript_note(
     subject: str,
     source_text: str | None = None,
     source_label: str = "Transcript",
+    source_validator=None,
 ) -> str | None:
     try:
+        def validate_source():
+            if source_validator is not None and not source_validator():
+                raise ValueError("Source deleted, expired or changed. The attachment was not sent.")
+        validate_source()
         if source_text is not None:
             document = source_text.encode("utf-8")
         else:
@@ -413,6 +420,7 @@ def _create_transcript_note(
             "POST",
             "/annotations",
             payload=payload,
+            **({"before_send": validate_source} if source_validator is not None else {}),
         )
         return None
     except Exception as exc:
@@ -431,6 +439,7 @@ def create_phone_call(
     target_type: str = "opportunity",
     source_text: str | None = None,
     source_label: str = "Transcript",
+    source_validator=None,
 ) -> tuple[dict | None, str | None]:
     """Create and complete a phone-call activity regarding a CRM record."""
     subject = (subject or "").strip()
@@ -473,7 +482,7 @@ def create_phone_call(
         )
         activity_id = _activity_id(create_response)
         attachment_warning = (
-            _create_transcript_note(activity_id, transcript_path or source_label + ".md", subject, source_text, source_label)
+            _create_transcript_note(activity_id, transcript_path or source_label + ".md", subject, source_text, source_label, source_validator)
             if transcript_path or source_text is not None else None
         )
         completion_payload = {
