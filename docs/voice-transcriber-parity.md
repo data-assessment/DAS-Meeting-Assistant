@@ -1,6 +1,7 @@
 # Voice Transcriber features in DAS Meeting Assistant
 
-This change builds on PR #6. It ports the optional desktop integrations from DAS
+This change includes meeting diagnostics, source-backed review and per-meeting
+context alongside the optional desktop integrations from DAS
 Voice Transcriber (`dataassessment/das-solutions/teams-transcriber`), while keeping
 Meeting Notes' explicit review and optional transcript retention.
 
@@ -21,7 +22,7 @@ Meeting Notes' explicit review and optional transcript retention.
 | Separate output language | Per-meeting German/English notes language, independent of recognition and app language |
 | Business vocabulary correction | Explicit dictionary-anchored correction suggestions beside the unchanged original; model suggestions never overwrite evidence |
 | Full transcript history | Optional local retention, disabled by default; separate deletion |
-| Company context, source quotations, diagnostics | PR #6 features preserved |
+| Company context, source quotations, diagnostics | Included in this change |
 
 Private backend deployments and organization configuration are not desktop features
 and are not copied into this repository. No production service access is required
