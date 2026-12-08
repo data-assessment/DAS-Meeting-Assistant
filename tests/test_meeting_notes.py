@@ -543,6 +543,52 @@ def test_notes_fit_is_bounded_and_preserves_hidden_window(notes, monkeypatch):
     assert calls[-1] == (680, 400)
 
 
+def test_compact_layout_preserves_workspace_width_and_hidden_state(notes, monkeypatch):
+    state = app.AppState()
+    monkeypatch.setattr(app, 'STATE', state)
+    from engine import notes_window
+    sizes = []
+    state.notes_window = object()
+    state.notes_width = 820
+    monkeypatch.setattr(notes_window, 'resize', lambda window, *size: sizes.append(size))
+    app._fit_notes_window(320, compact=True)
+    assert not sizes and state.notes_width == 400
+    state.notes_visible = True
+    app._fit_notes_window(320, compact=True)
+    app._fit_notes_window(320, compact=True)
+    assert sizes == [(400, 368)]
+    app._fit_notes_window(9000, compact=True, expanded=True)
+    assert sizes[-1] == (400, 440) and not state.notes_expanded
+    app._fit_notes_window(700, compact=False)
+    assert sizes[-1] == (820, 750)
+    app._fit_notes_window(960, expanded=True)
+    assert sizes[-1] == (980, 1000)
+    app._fit_notes_window(320, compact=True)
+    app._fit_notes_window(700, compact=False)
+    assert sizes[-1] == (820, 750)
+
+
+def test_compact_preference_changes_only_layout(notes, monkeypatch):
+    state = app.AppState()
+    monkeypatch.setattr(app, 'STATE', state)
+    snapshots = []
+    monkeypatch.setattr(app, '_save_settings', lambda: snapshots.append(app._persistable_settings()))
+    client = TestClient(app.api)
+    assert client.get('/api/notes').json()['compact'] is True
+    before = app._persistable_settings()
+    assert client.post('/api/notes/layout', json={'compact': False}).json()['ok']
+    assert snapshots[-1] == {**before, 'notes_mini': False}
+    for bad in (None, 'true', 1, [], {}):
+        assert not client.post('/api/notes/layout', json={'compact': bad}).json()['ok']
+        assert not client.post('/api/notes/fit', json={'height': 320, 'compact': bad}).json()['ok']
+    assert len(snapshots) == 1 and not state.notes_mini
+    def failed_save():
+        raise OSError('synthetic disk error')
+    monkeypatch.setattr(app, '_save_settings', failed_save)
+    assert not client.post('/api/notes/layout', json={'compact': True}).json()['ok']
+    assert not state.notes_mini
+
+
 def test_notes_api_current_meeting_and_explicit_view(notes, monkeypatch):
     monkeypatch.setattr(app, 'STATE', app.AppState())
     review = start(notes)

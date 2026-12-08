@@ -76,7 +76,7 @@ export function DocsDialog({ onClose }: { onClose: () => void }) {
   }, [selected])
 
   return (
-    <div className="settings docs-dialog">
+    <div className="settings workspace-panel docs-dialog">
       <div className="settings-head"><span>Documentation</span></div>
       <div className="settings-body docs-body">
         {err && <div className="dialog-error"><pre className="dialog-error-text">{err}</pre></div>}

@@ -217,7 +217,7 @@ export function OneNoteDialog({ onClose }: { onClose: () => void }) {
 
   if (savedUrl) {
     return (
-      <div className="settings onenote-dialog">
+      <div className="settings workspace-panel onenote-dialog">
         <div className="settings-head"><span>Saved to OneNote</span></div>
         <div className="settings-body">
           <div className="onenote-default">
@@ -238,7 +238,7 @@ export function OneNoteDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="settings onenote-dialog">
+    <div className="settings workspace-panel onenote-dialog">
       <div className="settings-head"><span>Save transcript to OneNote</span></div>
       <div className="settings-body">
         {loadingLabel && (

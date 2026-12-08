@@ -38,7 +38,9 @@ def install(app):
         notes.sweep()
         current = notes.current
         return {"ok": True, "enabled": notes.enabled, "options": notes.public_options(),
-                "active": app.STATE.active, "autoStart": app.STATE.auto_start, "error": localize(notes.error),
+                "active": app.STATE.active, "autoStart": app.STATE.auto_start,
+                "compact": app.STATE.notes_mini,
+                "usageEnabled": bool(app.config.AI_MODE == "gateway" and app.config.USAGE_SERVICE_ENDPOINT), "error": localize(notes.error),
                 "health": app.STATE.health, "autoStartSuppressed": app.STATE.autostart_suppressed,
                 "capture": current.session.snapshot() if current else None,
                 "currentId": current.id if current else None,
@@ -311,6 +313,20 @@ def install(app):
         app._show_notes_window()
         return {"ok": True}
 
+    @api.post("/api/notes/layout")
+    async def layout(request: Request):
+        previous = app.STATE.notes_mini
+        try:
+            data = await body(request)
+            if type(data.get("compact")) is not bool:
+                raise ValueError("Invalid compact state")
+            app.STATE.notes_mini = data["compact"]
+            app._save_settings()
+            return {"ok": True, "compact": app.STATE.notes_mini}
+        except Exception:
+            app.STATE.notes_mini = previous
+            return {"ok": False, "error": t("api.errors.windowResizeFailed")}
+
     @api.post("/api/notes/fit")
     async def fit(request: Request):
         try:
@@ -321,7 +337,12 @@ def install(app):
             expanded = data.get("expanded")
             if "expanded" in data and type(expanded) is not bool:
                 raise ValueError("Invalid expansion state")
-            if expanded is None:
+            compact = data.get("compact")
+            if "compact" in data and type(compact) is not bool:
+                raise ValueError("Invalid compact state")
+            if compact is not None:
+                app._fit_notes_window(height, expanded=expanded, compact=compact)
+            elif expanded is None:
                 app._fit_notes_window(height)
             else:
                 app._fit_notes_window(height, expanded=expanded)

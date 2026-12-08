@@ -70,7 +70,7 @@ export function UsageDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="settings usage-dialog">
+    <div className="settings workspace-panel usage-dialog">
       <div className="settings-head"><span>Usage</span></div>
       <div className="settings-body usage-body">
         {loading && !data ? (

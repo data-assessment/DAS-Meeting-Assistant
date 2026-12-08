@@ -96,6 +96,9 @@ class AppState:
         self.notes_visible = False
         self.notes_view = "meeting"
         self.notes_view_request = 0
+        self.notes_mini = True
+        self.notes_layout_compact = False
+        self.notes_workspace_width = 680
         self.notes_width = 680
         self.notes_compact_width = 680
         self.notes_expanded = False
@@ -430,6 +433,7 @@ def _persistable_settings() -> dict:
         "meeting_notes_access_mode": config.AI_MODE,
         "meeting_notes_options": {k: v for k, v in NOTES.options.items() if not k.endswith("Key")},
         "ui_language": notes_i18n.app_language(),
+        "notes_mini": STATE.notes_mini,
         "live_on": STATE.live_on,
         "auto_start": STATE.auto_start,
         "win_w": STATE.win_w,
@@ -456,6 +460,8 @@ def _apply_settings(data: dict) -> None:
             NOTES.configure({**options, "enabled": data["meeting_notes_enabled"]})
         except Exception:
             NOTES.enabled = data["meeting_notes_enabled"]  # never fall back to file recording
+    if type(data.get("notes_mini")) is bool:
+        STATE.notes_mini = data["notes_mini"]
     NOTES.set_ui_language(_ui_language(data))
     NOTES.load_credentials()
     if isinstance(data.get("live_on"), bool):
@@ -3763,7 +3769,7 @@ def _show_notes_window(view: str = "meeting", activate: bool = True) -> None:
         try:
             window = webview.create_window(APP_DISPLAY_NAME,
                 url=_ui_url("?view=notes&lang=" + notes_i18n.app_language()),
-                width=680, height=750, min_size=(360, 400), resizable=True,
+                width=680, height=750, min_size=(340, 300), resizable=True,
                 hidden=True, on_top=False, focus=False, text_select=True)
             STATE.notes_window = window
             def loaded():
@@ -3779,8 +3785,9 @@ def _show_notes_window(view: str = "meeting", activate: bool = True) -> None:
             def resized(width, height):
                 STATE.notes_width = max(360, int(width))
                 STATE.notes_size = (STATE.notes_width, int(height))
-                if not STATE.notes_expanded:
+                if not STATE.notes_expanded and not STATE.notes_layout_compact:
                     STATE.notes_compact_width = STATE.notes_width
+                    STATE.notes_workspace_width = STATE.notes_width
             window.events.loaded += loaded
             window.events.closing += closing
             window.events.closed += closed
@@ -3795,8 +3802,19 @@ def _hide_notes_window() -> None:
     STATE.notes_visible = False
 
 
-def _fit_notes_window(content_height: int, expanded: bool | None = None) -> None:
+def _fit_notes_window(content_height: int, expanded: bool | None = None, compact: bool | None = None) -> None:
     STATE.notes_content_height = content_height
+    if compact is not None and compact != STATE.notes_layout_compact:
+        if compact:
+            STATE.notes_workspace_width = STATE.notes_compact_width if STATE.notes_expanded else STATE.notes_width
+            STATE.notes_width = 400
+        else:
+            STATE.notes_width = STATE.notes_workspace_width
+            STATE.notes_compact_width = STATE.notes_width
+        STATE.notes_expanded = False
+        STATE.notes_layout_compact = compact
+    if STATE.notes_layout_compact:
+        expanded = False
     if expanded is not None and expanded != STATE.notes_expanded:
         if expanded:
             STATE.notes_compact_width = STATE.notes_width
@@ -3807,7 +3825,8 @@ def _fit_notes_window(content_height: int, expanded: bool | None = None) -> None
     window = STATE.notes_window
     if not window or not STATE.notes_visible:
         return
-    height = min(1000 if STATE.notes_expanded else 750, max(400, ((content_height + 48 + 7) // 8) * 8))
+    minimum, maximum = (300, 440) if STATE.notes_layout_compact else (400, 1000 if STATE.notes_expanded else 750)
+    height = min(maximum, max(minimum, ((content_height + 48 + 7) // 8) * 8))
     size = (STATE.notes_width, height)
     if size == STATE.notes_size:
         return

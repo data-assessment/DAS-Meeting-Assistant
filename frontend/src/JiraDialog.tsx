@@ -204,7 +204,7 @@ export function JiraDialog({ onClose, initialTranscriptId = "" }: { onClose: () 
   }
 
   return (
-    <div className="settings integration-dialog">
+    <div className="settings workspace-panel integration-dialog">
       <div className="settings-head"><span>Create Jira ticket</span></div>
       <div className="settings-body">
         {err && (

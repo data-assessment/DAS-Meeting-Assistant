@@ -59,7 +59,7 @@ export function RetryTranscriptionDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="settings retry-dialog">
+    <div className="settings workspace-panel retry-dialog">
       <div className="settings-head"><span>Retry transcription</span></div>
       <div className="settings-body">
         {err && <div className="dialog-error"><pre className="dialog-error-text">{err}</pre></div>}

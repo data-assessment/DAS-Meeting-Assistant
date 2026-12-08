@@ -1,6 +1,6 @@
 import { JiraDialog } from './JiraDialog'
 import { CrmDialog } from './CrmDialog'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, useReducer, type ReactNode } from 'react'
 import { useMeetingState, useElapsedSeconds, type JobInfo, type MeetingCandidate } from './hooks'
 import { SettingsPanel } from './Settings'
 import { MeetingNotes } from './MeetingNotes'
@@ -8,6 +8,7 @@ import { OneNoteDialog } from './OneNoteDialog'
 import { RetryTranscriptionDialog } from './RetryTranscriptionDialog'
 import { DocsDialog } from './DocsDialog'
 import { UsageDialog } from './UsageDialog'
+import { subscribeAppLanguage } from './i18n'
 
 const LANGS = [
   ['auto', 'Auto'], ['de', 'DE'], ['en', 'EN'], ['fr', 'FR'], ['es', 'ES'], ['it', 'IT'],
@@ -100,6 +101,8 @@ function measureVisibleHeight(el: HTMLElement): number {
 }
 
 export default function App() {
+  const [, languageRender] = useReducer((n: number) => n + 1, 0)
+  useEffect(() => subscribeAppLanguage(languageRender), [])
   const routeView = new URLSearchParams(window.location.search).get('view')
   const popupRef = useRef<HTMLDivElement>(null)
   const { active, title, startedAt, jobs, backgroundTranscriptionStatus, liveTranscript,

@@ -192,7 +192,7 @@ export function CrmDialog({ onClose, initialTranscriptId = "" }: { onClose: () =
 
   if (result) {
     return (
-      <div className="settings crm-dialog integration-dialog">
+      <div className="settings workspace-panel crm-dialog integration-dialog">
         <div className="settings-head"><span>CRM phone call created</span></div>
         <div className="settings-body">
           <div className="onenote-default">
@@ -219,7 +219,7 @@ export function CrmDialog({ onClose, initialTranscriptId = "" }: { onClose: () =
   }
 
   return (
-    <div className="settings crm-dialog integration-dialog">
+    <div className="settings workspace-panel crm-dialog integration-dialog">
       <div className="settings-head"><span>Add phone call to Dynamics 365</span></div>
       <div className="settings-body">
         {loading && (
