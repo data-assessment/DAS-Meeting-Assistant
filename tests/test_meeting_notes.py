@@ -222,7 +222,7 @@ def test_api_never_leaks_keys_or_raw_by_default(notes, monkeypatch):
     invalid = client.post('/api/notes/configure', json={'enabled': True, 'chatKey': ['SECRET']})
     assert 'SECRET' not in invalid.text
     assert '/api/notes/{review_id}/preview' not in client.get('/openapi.json').json()['paths']
-    assert response.json()['autoStart'] is True
+    assert response.json()['autoStart'] is False
 
 
 def test_settings_payload_does_not_persist_keys(notes):

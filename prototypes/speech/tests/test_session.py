@@ -119,7 +119,7 @@ def test_live_cancellation_stops_both_sources_and_clear_blocks_late_results():
     session=Session("Alex",sdk,Capture)
     session.start("westeurope","synthetic-test-key","de-DE",SELECTION)
     wait_running(session)
-    recognizers[0].canceled.emit(NS(reason="error",error_details="DO-NOT-LOG"))
+    recognizers[0].canceled.emit(NS(cancellation_details=NS(reason="error",error_code="AuthenticationFailure",error_details="DO-NOT-LOG")))
     session.transcript.clear()
     assert session.finished.wait(3)
     assert session.error and "DO-NOT-LOG" not in session.error

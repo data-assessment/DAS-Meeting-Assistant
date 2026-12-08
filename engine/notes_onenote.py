@@ -190,6 +190,8 @@ def page_html(review, author):
     parts.extend(["<h2>" + t("document.headings.summary") + "</h2>", mdfmt.to_html(draft["summary"])])
     for heading, key in ((t("document.headings.decisions"), "decisions"), (t("document.headings.openQuestions"), "openQuestions")):
         if draft[key]: parts.extend([f"<h2>{heading}</h2>", mdfmt.to_html(draft[key])])
+    from engine.notes_privacy import enforce
+    enforce(review)
     context = getattr(review, "meeting_context", {})
     if context.get("retainTranscript") and context.get("includeTranscriptInOneNote"):
         parts.append("<h2>" + t("document.headings.transcript") + "</h2>")
@@ -277,7 +279,7 @@ class Publisher:
                 if await self.resolve_default(review, own_domains) is False:
                     return
             self.checked[review.id] = key
-            if not self.complete(review) or review.discarded or self.notes.closed:
+            if not self.complete(review) or review.discarded or review.processing_stopped or self.notes.closed:
                 return
             state = review.onenote
             if not state.get("finalized"):
@@ -285,6 +287,10 @@ class Publisher:
                 if not self.notes.persist(review):
                     state["finalized"] = False
                     return
+            if state.get("mode") == "onenote" and review.meeting_context.get("includeTranscriptInOneNote") and state.get("status") == "ready":
+                state.update(autoSave=False, awaitingReview=True)
+                self.notes.persist(review)
+                return
             if state.get("mode") == "onenote" and state.get("status") != "saved":
                 await self.publish(review, review.revision)
         except Exception as exc:
@@ -330,7 +336,7 @@ class Publisher:
         except Exception:
             notice = t("oneNote.notices.checkFailed")
         # People and manual choices may change while Graph is loading.
-        if review.onenote is not state or review.people != people or self.preferences != preferences or review.discarded or self.notes.closed:
+        if review.onenote is not state or review.people != people or self.preferences != preferences or review.discarded or review.processing_stopped or self.notes.closed:
             return False
         old = state.copy()
         state.update(mode="onenote" if target else "local", target=target, selection="customer" if target else "default", reason=reason, notice=notice)
@@ -446,7 +452,7 @@ class Publisher:
         async with lock:
             state = review.onenote
             if state.get("status") == "saved": return
-            if review.discarded or self.notes.closed: raise ValueError(t("oneNote.errors.meetingUnavailable"))
+            if review.discarded or review.processing_stopped or self.notes.closed: raise ValueError(t("oneNote.errors.meetingUnavailable"))
             if not review.ended or review.busy or review.phase != "complete" or review.raw_deadline or review.draft is None:
                 raise ValueError(t("oneNote.errors.notFinalized"))
             if type(revision) is not int or revision != review.revision:
@@ -470,7 +476,7 @@ class Publisher:
                 self.notes.persist(review)
                 raise ValueError(t("oneNote.errors.uncertain"))
             # Recheck after sign-in yielded: edits or destination changes may have arrived.
-            if review.revision != revision or review.onenote is not state or review.discarded or self.notes.closed:
+            if review.revision != revision or review.onenote is not state or review.discarded or review.processing_stopped or self.notes.closed:
                 raise ValueError(t("oneNote.errors.notesOrLocationChanged"))
             # Validate the actual remembered section before writing, even when
             # it was selected earlier in the meeting or restored after a restart.
@@ -478,7 +484,7 @@ class Publisher:
             section = next((s for s in sections if s["id"] == target["sectionId"]), None)
             if not section:
                 raise ValueError(t("oneNote.errors.sectionUnavailable"))
-            if review.discarded or self.notes.closed:
+            if review.discarded or review.processing_stopped or self.notes.closed:
                 raise ValueError(t("oneNote.errors.meetingUnavailable"))
             target["pagesUrl"] = section["pagesUrl"]
             content = page_html(review, graph.user.get("displayName") or graph.user.get("userPrincipalName", ""))
@@ -539,7 +545,7 @@ class Publisher:
             await asyncio.sleep(0.8)
         async with self.locks.setdefault(review.id, asyncio.Lock()):
             state = review.onenote
-            if review.discarded or self.notes.closed or state.get("status") != "saved" or review.store_error:
+            if review.discarded or review.processing_stopped or self.notes.closed or state.get("status") != "saved" or review.store_error:
                 return
             sync = state.get("taskSync", {})
             if sync.get("status") == "saved":
@@ -555,7 +561,7 @@ class Publisher:
                 response = await asyncio.to_thread(graph.get, url + "?includeIDs=true")
                 commands = task_sync.plan(response.text, review.id, before, after, reconcile=uncertain,
                                           heading=task_heading(review))
-                if review.discarded or self.notes.closed:
+                if review.discarded or review.processing_stopped or self.notes.closed:
                     return
                 if commands:
                     state["taskSync"] = {"status": "sending", "attempt": after}
@@ -566,7 +572,7 @@ class Publisher:
                     # blind retry (insert operations might otherwise duplicate).
                     uncertain = True
                     response = await asyncio.to_thread(graph.update_tasks, url, commands)
-                    if review.discarded or self.notes.closed:
+                    if review.discarded or review.processing_stopped or self.notes.closed:
                         return  # The durable sending record is reconciled on restart.
                     if response.status_code != 204:
                         if response.status_code in (401, 403, 404, 429):

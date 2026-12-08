@@ -178,7 +178,9 @@ def create_issue(project_key: str, issue_type: str, summary: str, description: s
     if resp.status_code >= 300:
         detail = resp.text[:600]
         _log(f"create issue -> {resp.status_code} {detail}")
-        return None, f"HTTP {resp.status_code}: {detail}"
+        from engine.export_ledger import RejectedExport
+        message = f"HTTP {resp.status_code}: {detail}"
+        return None, RejectedExport(message) if resp.status_code in (400, 401, 403, 404, 422, 429) else message
 
     key = resp.json().get("key")
     _log(f"created {key}")

@@ -360,6 +360,12 @@
     }
   },
   "insights": {
+    "stopProcessing": "Stop and erase transcript",
+    "publishReviewed": "Publish reviewed content",
+    "reviewExport": "Review the retained transcript under Context, diagnostics and sources before publishing. Notebook readers will receive a separate copy.",
+    "participantNotice": "Inform everyone before capture starts: speech is sent to the configured cloud services to prepare minutes and tasks. Confirm that your organization permits this use. If someone objects, use Stop and erase transcript: capture stops, local source text is deleted, and pending model results are discarded. Requests already sent to a provider cannot be recalled. This notice is not participant consent.",
+    "retentionLimit": "Optional transcripts and quotations expire automatically while the app runs, or when it next starts. Maximum days from opt-in:",
+    "retentionDisabled": "Transcript and quotation retention are disabled by deployment policy. Minutes and tasks remain available.",
     "next": "Prepare the next meeting",
     "title": "Context, diagnostics and sources",
     "context": "Meeting context",
@@ -377,7 +383,7 @@
       "decisions": "Decisions"
     },
     "retain": "Keep supporting quotations locally after the meeting",
-    "privacy": "Both retention options are off by default. Quotations and full transcripts are stored locally only when selected. Sharing the transcript to OneNote requires its separate checkbox. Copies already exported are not deleted here.",
+    "privacy": "Minutes and tasks are the default. Transcript and quotation retention require deployment permission and a separate choice for each meeting. OneNote transcript sharing requires its own checkbox. Review every external export; local deletion cannot remove copies already shared.",
     "save": "Save meeting context",
     "saved": "Saved",
     "unsaved": "Unsaved changes",
@@ -405,7 +411,7 @@
     "outputLanguage": "Notes language",
     "appLanguage": "App language",
     "retainTranscript": "Keep the full transcript locally after the meeting (optional)",
-    "retained": "This transcript is stored locally until you delete it. Exports already shared are not deleted.",
+    "retained": "This transcript is stored temporarily under deployment policy. It expires automatically or can be deleted now. Already exported copies are not deleted.",
     "search": "Search transcript",
     "copy": "Copy transcript",
     "copyFailed": "Could not copy the transcript.",

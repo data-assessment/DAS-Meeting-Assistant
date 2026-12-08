@@ -127,3 +127,9 @@ def test_evidence_links_to_reconciled_task_id_but_never_an_ambiguous_title(notes
     review.task_titles["another"] = ["Renamed"]
     bind_evidence(review)
     assert review.evidence[0]["taskId"] == ""
+
+
+@pytest.fixture(autouse=True)
+def permitted_retention(monkeypatch):
+    from engine import notes_privacy
+    monkeypatch.setattr(notes_privacy, "policy", lambda: {"retentionAllowed": True, "retentionDays": 7})

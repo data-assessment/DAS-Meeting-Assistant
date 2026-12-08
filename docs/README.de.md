@@ -138,3 +138,11 @@ lokale Transkriptspeicherung mit Löschfunktion, getrennte Notizensprache und
 mehrsprachige Erkennung. Die Weitergabe eines Transkripts an OneNote erfordert ein
 eigenes Häkchen. Details und verbleibende Tests mit echten Diensten stehen in der
 [Funktionsübersicht](voice-transcriber-parity.md).
+
+## Datenschutz bei Besprechungen
+
+Protokolle und Aufgaben sind die standardmäßig gespeicherten Ergebnisse. Transkripte
+und Zitate werden nur mit Freigabe der Bereitstellungsrichtlinie und ausdrücklicher
+Auswahl je Besprechung gespeichert und laufen automatisch ab. Details zu Hinweisen
+für Teilnehmende, Verarbeitungsstopp, Löschung und Exportkopien stehen in
+[den Datenschutzhinweisen](meeting-privacy.md).

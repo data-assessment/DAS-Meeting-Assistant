@@ -203,7 +203,7 @@ def test_speech_reconnect_preserves_text_with_new_speaker_identity(notes, monkey
     try:
         wait(lambda: review.session.phase == "Läuft")
         recognizers[0].say("Before disconnection", 0)
-        recognizers[0].canceled.emit(NS(reason="error", error_code="ConnectionFailure"))
+        recognizers[0].canceled.emit(NS(cancellation_details=NS(reason="error", error_code="ConnectionFailure")))
         wait(lambda: len(recognizers) == 2 and review.session.phase == "Läuft", seconds=10)
         recognizers[1].say("After reconnection", 0)
         values = segments(review)
@@ -214,3 +214,9 @@ def test_speech_reconnect_preserves_text_with_new_speaker_identity(notes, monkey
     finally:
         review.session.stop()
         assert review.session.finished.wait(10)
+
+
+@pytest.fixture(autouse=True)
+def permitted_retention(monkeypatch):
+    from engine import notes_privacy
+    monkeypatch.setattr(notes_privacy, "policy", lambda: {"retentionAllowed": True, "retentionDays": 7})

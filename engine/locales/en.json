@@ -1,6 +1,8 @@
 {
   "api": {
     "errors": {
+      "transcriptExpired": "The transcript has expired or was deleted.",
+      "retentionDisabled": "Retention is disabled by deployment policy.",
       "foreignOrigin": "Foreign origin not allowed.",
       "jsonRequired": "JSON required.",
       "inputTooLarge": "Input too large.",
@@ -142,6 +144,7 @@
       "noCalendarData": "No calendar data for this saved meeting."
     },
     "errors": {
+      "processingStopped": "Processing stopped; transcript and quotations erased. Existing minutes remain.",
       "alreadyActive": "Meeting notes are already active or shutting down.",
       "rawDiscarded": "Raw transcript discarded; the existing interim notes are kept.",
       "shuttingDown": "Meeting notes are shutting down.",

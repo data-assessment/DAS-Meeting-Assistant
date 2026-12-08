@@ -8,6 +8,10 @@ import paths
 import config
 
 
+class RejectedExport(str):
+    """The destination confirmed that no object was created."""
+
+
 def once(service):
     def decorate(function):
         @functools.wraps(function)
@@ -33,7 +37,7 @@ def once(service):
             except Exception:
                 return {"ok": False, "uncertain": True, "error": "Export outcome is uncertain. Check the destination before trying again."}
             # A failed HTTP call may have created the object. Never automatically repeat it.
-            if result.pop("notAttempted", False):
+            if result.pop("notAttempted", False) or isinstance(result.get("error"), RejectedExport):
                 with sqlite3.connect(path) as database:
                     database.execute("DELETE FROM operations WHERE id=?", (identity,))
             elif result.get("ok"):

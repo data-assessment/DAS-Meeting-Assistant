@@ -137,6 +137,10 @@ def _error(response: requests.Response) -> str:
     return detail or response.text[:600] or getattr(response, "reason", "")
 
 
+class RejectedRequest(RuntimeError):
+    pass
+
+
 def _request(method: str, path: str, *, params=None, payload=None, interactive=True):
     base, headers = _context(interactive)
     try:
@@ -152,7 +156,8 @@ def _request(method: str, path: str, *, params=None, payload=None, interactive=T
     except requests.RequestException as exc:
         raise RuntimeError(f"CRM request failed: {exc}") from exc
     if response.status_code >= 300:
-        raise RuntimeError(f"CRM HTTP {response.status_code}: {_error(response)}")
+        error_type = RejectedRequest if response.status_code in (400, 401, 403, 404, 422, 429) else RuntimeError
+        raise error_type(f"CRM HTTP {response.status_code}: {_error(response)}")
     return response
 
 
@@ -431,6 +436,7 @@ def create_phone_call(
     subject = (subject or "").strip()
     if not subject:
         return None, "Subject is required"
+    attempted = False
     outgoing = direction != "incoming"
     duration = max(1, round((ended_at - started_at).total_seconds() / 60))
     try:
@@ -448,6 +454,7 @@ def create_phone_call(
             "contact": "contacts",
         }
         regarding_property = f"regardingobjectid_{target_type}_phonecall@odata.bind"
+        attempted = True
         create_response = _request(
             "POST",
             "/phonecalls",
@@ -499,4 +506,5 @@ def create_phone_call(
         }, None
     except Exception as exc:
         _log(f"create phone call failed: {exc}")
-        return None, str(exc)
+        from engine.export_ledger import RejectedExport
+        return None, RejectedExport(str(exc)) if not attempted or isinstance(exc, RejectedRequest) else str(exc)

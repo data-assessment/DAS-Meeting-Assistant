@@ -1,6 +1,8 @@
 {
   "api": {
     "errors": {
+      "transcriptExpired": "Das Transkript ist abgelaufen oder wurde gelöscht.",
+      "retentionDisabled": "Die Bereitstellungsrichtlinie deaktiviert die Aufbewahrung.",
       "foreignOrigin": "Fremder Ursprung nicht erlaubt.",
       "jsonRequired": "JSON erforderlich.",
       "inputTooLarge": "Eingabe zu groß.",
@@ -142,6 +144,7 @@
       "noCalendarData": "Keine Kalenderdaten für dieses gespeicherte Meeting."
     },
     "errors": {
+      "processingStopped": "Verarbeitung gestoppt; Transkript und Zitate gelöscht. Vorhandene Notizen bleiben erhalten.",
       "alreadyActive": "Meeting-Notizen sind bereits aktiv oder werden beendet.",
       "rawDiscarded": "Rohtext verworfen; vorhandener Zwischenstand bleibt erhalten.",
       "shuttingDown": "Meeting-Notizen werden beendet.",

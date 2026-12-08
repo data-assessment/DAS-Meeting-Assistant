@@ -4,7 +4,7 @@ import { t } from './i18n'
 
 export type OneNoteState = { mode: 'local' | 'onenote'; status: 'ready' | 'preparing' | 'sending' | 'uncertain' | 'saved';
   taskSync?: { status: 'saved' | 'pending' | 'sending' | 'uncertain' | 'error' | 'conflict'; error?: string };
-  autoSave?: boolean; reason?: string; notice?: string; localNotice?: string;
+  awaitingReview?: boolean; autoSave?: boolean; reason?: string; notice?: string; localNotice?: string;
   error?: string; url?: string; target?: { book: string; bookName: string; sectionId: string; sectionName: string; account: string } }
 type Book = { id: string; label: string; sectionsUrl: string }
 type Section = { id: string; name: string }
@@ -180,9 +180,9 @@ export function NotesOneNote({ id, value, complete, ended, savedLocally, revisio
         </>
         : ['preparing', 'sending'].includes(value.status) || busy ? <p className="destination-loading" role="status"><span className="notes-spinner" />{value.status === 'uncertain' ? t('oneNote.status.checkingTransfer') : t('oneNote.status.saving')}</p>
         : value.status === 'uncertain' ? <p className="notice" role="status">{t('oneNote.status.unconfirmed')}</p>
-        : <p className="quiet">{value.error ? t('oneNote.status.notYetSaved') : !value.target ? t('oneNote.status.chooseTarget') : complete ? t('oneNote.status.autoSaveStarting') : t('oneNote.status.savedAfterMeeting')}</p>}
+        : <p className="quiet">{value.error ? t('oneNote.status.notYetSaved') : !value.target ? t('oneNote.status.chooseTarget') : value.awaitingReview ? t('insights.reviewExport') : complete ? t('oneNote.status.autoSaveStarting') : t('oneNote.status.savedAfterMeeting')}</p>}
       {value.reason && !locked && <p className="quiet">{value.reason}</p>}
-      {!locked && value.target && value.error && <button className="primary" disabled={busy || disabled || !complete} onClick={() => void publish()}>{t('oneNote.status.retry')}</button>}
+      {!locked && value.target && (value.error || value.awaitingReview) && <button className="primary" disabled={busy || disabled || !complete} onClick={() => void publish()}>{t(value.awaitingReview ? 'insights.publishReviewed' : 'oneNote.status.retry')}</button>}
       {value.status === 'uncertain' && <button disabled={busy} onClick={() => void publish()}>{t('oneNote.status.checkStatus')}</button>}
       {value.status === 'uncertain' && <button disabled={busy} onClick={() => void post(base + '/open').catch(e => setError(message(e)))}>{t('oneNote.storage.openOneNote')}</button>}
       {ended && !locked && <button disabled={busy || disabled} onClick={() => void local()}>{t('oneNote.status.keepOnPc')}</button>}

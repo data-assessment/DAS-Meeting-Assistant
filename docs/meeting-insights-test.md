@@ -28,8 +28,8 @@ protection, persistence opt-in, reload, erasure and rejection of invented quotat
    but never appear in OneNote. Delete retained quotations in the sources panel and
    restart again; they should be gone. Saved context remains with the meeting.
 
-New meeting state uses schema version 10. Existing versions 1–9 remain readable;
-older application builds reject version 10 rather than silently dropping consent
+New meeting state uses schema version 11. Existing versions 1–10 remain readable;
+older application builds reject version 11 rather than silently dropping consent
 and quotation metadata. Keep the newer application when reviewing these meetings.
 
 ## Synthetic model quality evaluation (explicit opt-in)
@@ -52,3 +52,13 @@ facts, semantic ownership and usefulness. `automaticChecksPassed` is not a quali
 approval; the report always says `human_review_required`. This evaluator targets
 Meeting Notes; it does not certify the separate legacy Markdown summarizer or prove
 that Azure Speech applies phrase bias. No live-model result is claimed by offline tests.
+
+## Privacy policy and expiry acceptance
+
+See [meeting-privacy.md](meeting-privacy.md) before enabling retention. Optional
+retention tests require a deployment profile permitting retention. Also run
+`frontend/tests/notes-privacy.cjs` after the frontend build. Check the disabled-policy
+state, expiry across restart, expiry of old records outside the visible history,
+translations/corrections disappearing, and Stop and erase transcript during an
+outstanding synthetic model request. Full-transcript OneNote sharing must wait for
+explicit publication after review. Local deletion must never claim to delete exports.

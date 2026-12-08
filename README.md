@@ -245,3 +245,10 @@ for language detection, transcript tools, integration setup and remaining live c
 See [release checks](docs/open-source-release.md). Installer availability and signing
 status are documented per release; building from source does not imply a signed binary.
 An isolated [Speech prototype](prototypes/speech/README.md) is available for audio testing.
+
+## Meeting privacy
+
+Minutes and tasks are the default retained output. Full transcript and quotation
+retention are off for every new meeting and require deployment permission. Optional
+retained content has a fixed expiry. See [privacy controls and deployment policy](docs/meeting-privacy.md)
+for participant notices, stopping processing, deletion, external copies and rollout checks.

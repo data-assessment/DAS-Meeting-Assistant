@@ -4,7 +4,7 @@ import { t } from './i18n'
 type Context = { project: string; background: string; agenda: string; vocabulary: string; template: string; retainEvidence: boolean; retainTranscript?: boolean; outputLanguage?: string; includeTranscriptInOneNote?: boolean }
 type Segment = { id: string; source: string; speaker: string; seconds: number; text: string }
 type Evidence = { target: string; segmentId: string; quote: string; seconds: number; source: string; taskId?: string }
-type Insights = { context: Context; editable: boolean; segments?: Segment[]; evidence?: Evidence[];
+type Insights = { privacyPolicy?: {retentionAllowed: boolean; retentionDays: number}; privacyEpoch?: number; retentionDeadline?: number; context: Context; editable: boolean; segments?: Segment[]; evidence?: Evidence[];
   diagnostics?: { recognitionLanguage: string; phase: string; segmentCount: number; lastSpeechSeconds: number | null; warning: string;
     devices: { source: string; device: string; dbfs: number; receiving: boolean }[] } }
 const timestamp = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
@@ -12,6 +12,9 @@ const timestamp = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Mat
 export function NotesInsights({ id, visible = true, sourceRequest }: { id: string; visible?: boolean; sourceRequest?: { taskId: string; sequence: number } }) {
   const root = useRef<HTMLDetailsElement>(null)
   const sourcePanel = useRef<HTMLElement>(null)
+  const generation = useRef(0)
+  const epoch = useRef<number | undefined>(undefined)
+  function clearCopies() { generation.current++; setTransformed(''); setCorrected('') }
   const [target, setTarget] = useState('')
   const [search, setSearch] = useState('')
   const [transformed, setTransformed] = useState('')
@@ -30,21 +33,28 @@ export function NotesInsights({ id, visible = true, sourceRequest }: { id: strin
   }, [sourceRequest, open, !!data])
   useEffect(() => {
     if (!visible || !open) return
-    let active = true
+    let active = true, polling = false
     async function poll() {
+      if (polling) return
+      polling = true
       try {
         const response = await fetch(`/api/notes/insights/${id}?transcript=${transcript}`, { cache: 'no-store' })
         if (!response.ok) throw new Error(t('insights.loadFailed'))
         const value = await response.json()
         if (!value.ok || !value.context) throw new Error(t('insights.loadFailed'))
-        if (active) { setData(value); setForm(old => old ?? value.context); setLoadError('') }
-      } catch (e) { if (active) { setData(null); setLoadError(e instanceof Error ? e.message : t('insights.loadFailed')) } }
+        if (active) {
+          if (epoch.current !== value.privacyEpoch || (transcript && !value.segments?.length)) clearCopies()
+          epoch.current = value.privacyEpoch
+          setData(value); setForm(old => old ?? value.context); setLoadError('') }
+      } catch (e) { if (active) { clearCopies(); setData(null); setLoadError(e instanceof Error ? e.message : t('insights.loadFailed')) } }
+      finally { polling = false }
     }
     void poll()
     const timer = window.setInterval(poll, 2000)
     return () => { active = false; window.clearInterval(timer) }
   }, [id, open, transcript, visible])
-  useEffect(() => { if (!visible) { setData(null); setTranscript(false); setOpen(false) } }, [visible])
+  useEffect(() => { if (!visible) { clearCopies(); setData(null); setTranscript(false); setOpen(false) } }, [visible])
+  useEffect(() => () => { generation.current++ }, [id])
   async function save() {
     setBusy(true); setError(''); setSaved(false)
     try {
@@ -67,11 +77,13 @@ export function NotesInsights({ id, visible = true, sourceRequest }: { id: strin
     finally { setBusy(false) }
   }
   async function transform(operation: string, language = 'en') {
-    setBusy(true); setError(''); setTransformed(''); setCorrected('')
+    clearCopies(); const requestGeneration = generation.current
+    setBusy(true); setError('')
     try {
       const response = await fetch(`/api/notes/insights/${id}/transform`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ operation, language }) })
       const value = await response.json()
       if (!response.ok || !value.ok) throw new Error(value.error || t('insights.saveFailed'))
+      if (requestGeneration !== generation.current) return
       setCorrected(value.correctedText || '')
       setTransformed(value.text || value.corrections.map((c: {segmentId: string; from: string; to: string}) => `${c.segmentId}: ${c.from} → ${c.to}`).join('\n') || t('insights.noCorrections'))
     } catch (e) { setError(e instanceof Error ? e.message : t('insights.saveFailed')) }
@@ -83,13 +95,14 @@ export function NotesInsights({ id, visible = true, sourceRequest }: { id: strin
       const response = await fetch(`/api/notes/insights/${id}/forget-transcript`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'})
       if (!response.ok || !(await response.json()).ok) throw new Error(t('insights.saveFailed'))
       setData(old => old ? {...old, segments: [], context: {...old.context, retainTranscript: false}} : old)
-      setTransformed(''); setCorrected('')
+      clearCopies()
+      setForm(old => old ? {...old, retainTranscript: false, includeTranscriptInOneNote: false} : old)
     } catch (e) {setError(e instanceof Error ? e.message : t('insights.saveFailed'))}
     finally {setBusy(false)}
   }
   const d = data?.diagnostics
   const evidence = data?.evidence?.filter(e => !target || e.taskId === target) || []
-  return <details ref={root} className="notes-insights" open={open} onToggle={e => { setOpen(e.currentTarget.open); if (!e.currentTarget.open) { setData(null); setTranscript(false) } }}>
+  return <details ref={root} className="notes-insights" open={open} onToggle={e => { setOpen(e.currentTarget.open); if (!e.currentTarget.open) { clearCopies(); setData(null); setTranscript(false) } }}>
     <summary>{t(id === 'next' ? 'insights.next' : 'insights.title')}</summary>
     {open && <>
       {error && <p role="alert">{error}</p>}
@@ -103,11 +116,12 @@ export function NotesInsights({ id, visible = true, sourceRequest }: { id: strin
         <label>{t('insights.template')}<select aria-label={t('insights.template')} value={form.template} onChange={e => change({ template: e.target.value })}>
           {['general', 'project', 'customer', 'decisions'].map(value => <option key={value} value={value}>{t(`insights.templates.${value}`)}</option>)}
         </select></label>
-        <label className="insights-check"><input type="checkbox" checked={form.retainEvidence} onChange={e => change({ retainEvidence: e.target.checked })} />{t('insights.retain')}</label>
+        <label className="insights-check"><input type="checkbox" disabled={!data?.privacyPolicy?.retentionAllowed} checked={form.retainEvidence} onChange={e => change({ retainEvidence: e.target.checked })} />{t('insights.retain')}</label>
         <label>{t('insights.outputLanguage')}<select value={form.outputLanguage || ''} onChange={e => change({outputLanguage: e.target.value})}><option value="">{t('insights.appLanguage')}</option><option value="de">Deutsch</option><option value="en">English</option></select></label>
-        <label className="insights-check"><input type="checkbox" checked={!!form.retainTranscript} onChange={e => change({retainTranscript: e.target.checked})} />{t('insights.retainTranscript')}</label>
+        <label className="insights-check"><input type="checkbox" disabled={!data?.privacyPolicy?.retentionAllowed} checked={!!form.retainTranscript} onChange={e => change({retainTranscript: e.target.checked})} />{t('insights.retainTranscript')}</label>
         <label className="insights-check"><input type="checkbox" disabled={!form.retainTranscript} checked={!!form.includeTranscriptInOneNote} onChange={e => change({includeTranscriptInOneNote: e.target.checked})} />{t('insights.oneNoteTranscript')}</label>
         <p>{t('insights.privacy')}</p>
+        <p>{t(data?.privacyPolicy?.retentionAllowed ? 'insights.retentionLimit' : 'insights.retentionDisabled')} {data?.privacyPolicy?.retentionAllowed && data.privacyPolicy.retentionDays}</p>
         <button disabled={!dirty} onClick={() => void save()}>{t('insights.save')}</button>
         {dirty && <span role="status">{t('insights.unsaved')}</span>}
         {saved && <span role="status">{t('insights.saved')}</span>}
@@ -122,7 +136,7 @@ export function NotesInsights({ id, visible = true, sourceRequest }: { id: strin
         <p>{t('insights.recognized')}: {d.segmentCount} · {t('insights.lastSpeech')}: {d.lastSpeechSeconds === null ? '—' : timestamp(d.lastSpeechSeconds)}</p>
         <p>{t('insights.mixExplanation')}</p>
         {d.warning && <p role="alert">{d.warning}</p>}
-        <label className="insights-check"><input type="checkbox" checked={transcript} onChange={e => { setTranscript(e.target.checked); setData(old => old ? { ...old, segments: [] } : old) }} />{t('insights.showTranscript')}</label>
+        <label className="insights-check"><input type="checkbox" checked={transcript} onChange={e => { clearCopies(); setTranscript(e.target.checked); setData(old => old ? { ...old, segments: [] } : old) }} />{t('insights.showTranscript')}</label>
         {transcript && <div className="insights-transcript" aria-label={t('insights.showTranscript')}>
           <p>{t(data?.context.retainTranscript ? 'insights.retained' : 'insights.transient')}</p>
           <input aria-label={t('insights.search')} placeholder={t('insights.search')} value={search} onChange={e => setSearch(e.target.value)} />

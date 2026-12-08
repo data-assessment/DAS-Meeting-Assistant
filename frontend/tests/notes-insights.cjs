@@ -26,7 +26,7 @@ const serveDist = require('./serve-dist.cjs');
           context=route.request().postDataJSON(); saved=true; return route.fulfill({json:{ok:true}});
         }
         requests.push(url.searchParams.get('transcript'));
-        return route.fulfill({json:{ok:true,context,editable:true,
+        return route.fulfill({json:{ok:true,privacyPolicy:{retentionAllowed:true,retentionDays:7},context,editable:true,
           diagnostics:{recognitionLanguage:'de-DE',segmentCount:1,lastSpeechSeconds:12,warning:'',devices:[{source:'mic',device:'Synthetic mic',dbfs:-30,receiving:true},{source:'loopback',device:'Synthetic playback',dbfs:-100,receiving:false}]},
           segments:url.searchParams.get('transcript')==='true'?[{id:'S1',source:'mixed',speaker:'Guest-1',seconds:12,text:'SYNTHETIC TRANSCRIPT ONLY'}]:[],
           evidence:context.retainEvidence?[

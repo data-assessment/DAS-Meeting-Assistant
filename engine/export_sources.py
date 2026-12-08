@@ -4,6 +4,7 @@ from engine.notes_markdown import render
 
 
 def records(app):
+    app.NOTES.sweep()
     values = app._list_transcripts()
     for review in app.NOTES.reviews.values():
         if review.discarded or not review.ended or not review.draft or review.busy:
@@ -27,6 +28,7 @@ def select(app, identity):
 
 
 def text(app, record):
+    app.NOTES.sweep()
     if record.get("notesId"):
         review = app.NOTES.reviews.get(record["notesId"])
         if not review or review.discarded or not review.draft:

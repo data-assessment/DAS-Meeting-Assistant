@@ -13,6 +13,7 @@ interface CrmTarget {
 }
 interface Context {
   description: string
+  privacyReviewId?: string; privacyEpoch?: number; retentionDeadline?: number
   sourceText: string
   sourceHash: string
   sourceKind: string
@@ -74,6 +75,23 @@ export function CrmDialog({ onClose, initialTranscriptId = "" }: { onClose: () =
   const [needsConnect, setNeedsConnect] = useState(false)
   const [connectMsg, setConnectMsg] = useState('')
   const createInFlight = useRef(false)
+  useEffect(() => {
+    if (!ctx?.privacyReviewId) return
+    let active = true
+    const expire = () => { if (active) { setCtx(null); setDescription(''); setAttachSource(false); onClose() } }
+    async function check() {
+      try {
+        if (ctx?.retentionDeadline && Date.now() >= ctx.retentionDeadline * 1000) { expire(); return }
+        const response = await fetch(`/api/notes/insights/${ctx?.privacyReviewId}`, {cache:'no-store'})
+        if (!response.ok) { expire(); return }
+        const value = await response.json()
+        if (value.privacyEpoch !== ctx?.privacyEpoch || !value.context?.retainTranscript) expire()
+      } catch { expire() }
+    }
+    void check()
+    const timer = window.setInterval(check, 2000)
+    return () => { active = false; window.clearInterval(timer) }
+  }, [ctx?.privacyReviewId, ctx?.privacyEpoch, ctx?.retentionDeadline, onClose])
 
   const load = (selectedTranscriptId = '', refresh = false) => {
     setLoading(true); setErr(''); setCtx(null); setResult(null); setNeedsConnect(false)

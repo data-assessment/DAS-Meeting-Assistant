@@ -289,11 +289,11 @@ class Session:
                         self._request_reconnect()
                 def canceled(event, src=source):
                     # EndOfStream during our normal stop is expected, not an error.
-                    if self._closing_connection or (self.cancel.is_set() and event.reason != sdk.CancellationReason.Error):
+                    if self._closing_connection or (self.cancel.is_set() and getattr(event.cancellation_details, "reason", None) != sdk.CancellationReason.Error):
                         return
                     # Never log raw event/error_details: they can contain service/request data.
                     device = t("speech.sources.microphone") if src == "mic" else t("speech.sources.playback")
-                    code = str(getattr(event, "error_code", ""))
+                    code = str(getattr(event.cancellation_details, "error_code", ""))
                     if not any(value in code for value in ("ConnectionFailure", "ServiceTimeout", "ServiceUnavailable")):
                         self.fail(t("speech.errors.azureSourceManaged", source=device) if self._token_credential
                                   else t("speech.errors.azureSourceKey", source=device))

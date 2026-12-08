@@ -21,11 +21,11 @@ _URLS = {"AOAI_ENDPOINT", "AOAI_ENDPOINT_2", "AI_GATEWAY_ENDPOINT", "SPEECH_ENDP
 _MODELS = {"TRANSCRIBE_MODELS", "LIVE_MODELS", "SUMMARY_MODELS"}
 _VERSIONS = {"AOAI_API_VERSION", "AOAI_API_VERSION_2", "STT_REALTIME_API_VERSION"}
 _BOOLS = {"FETCH_ATTENDEES", "USE_TEAMS_TRANSCRIPT", "SUMMARIZE",
-          "CLEAN_TRANSCRIPT", "ONENOTE_ENABLED"}
+          "CLEAN_TRANSCRIPT", "ONENOTE_ENABLED", "NOTES_RETENTION_ALLOWED"}
 _LANGS = {"STT_LANGUAGE", "SUMMARY_LANGUAGE"}
 ALLOWED_SETTINGS = frozenset().union(
     _ENUMS, _UUIDS, _TENANTS, _URLS, _MODELS, _VERSIONS, _BOOLS, _LANGS,
-    {"AI_GATEWAY_SCOPE", "JIRA_BROKER_SCOPE"})
+    {"AI_GATEWAY_SCOPE", "JIRA_BROKER_SCOPE", "NOTES_RETENTION_DAYS"})
 _MANAGED_ONLY = {"JIRA_BROKER_SCOPE", "JIRA_AUTH_MODE", "JIRA_BROKER_ENDPOINT", "AI_ACCESS_MODE", "SPEECH_ENDPOINT", "AI_CLIENT_ID", "AI_TENANT_ID", "AI_GATEWAY_ENDPOINT",
                  "AI_GATEWAY_SCOPE", "USAGE_SERVICE_ENDPOINT"}
 
@@ -101,7 +101,9 @@ def validate_profile(document) -> DeploymentProfile:
         if not value:
             continue
         valid = True
-        if name in _ENUMS:
+        if name == "NOTES_RETENTION_DAYS":
+            valid = value.isdigit() and 1 <= int(value) <= 30
+        elif name in _ENUMS:
             valid = value in _ENUMS[name]
         elif name in _UUIDS:
             valid = _guid(value)

@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 import httpx
 from openai import OpenAI
 import config
+from engine import notes_privacy
 from engine.speech.mixed import MixedSession
 from engine.speech.session import validate
 from engine.stt_context import summary_background
@@ -185,7 +186,7 @@ async def review_draft(review, text):
     evidence = []
     result = await asyncio.to_thread(generate_draft, text, review.provider | {"_context": context, "_evidence_sink": evidence}, review.language)
     draft = Draft.model_validate(result).model_dump()
-    if not getattr(review, "discarded", False):
+    if not getattr(review, "discarded", False) and not getattr(review, "processing_stopped", False):
         review.evidence = verify_evidence(evidence, source, draft)
     return draft
 
@@ -238,12 +239,19 @@ class Review:
     evidence: list = field(default_factory=list)
     diagnostic_summary: dict = field(default_factory=dict)
     retained_transcript: list = field(default_factory=list)
+    retention_deadline: float = 0
+    privacy_epoch: int = 0
+    processing_stopped: bool = False
 
     @property
     def id(self):
         return self.session.id
 
     def clear_raw(self):
+        self.privacy_epoch += 1
+        notes_privacy.enforce(self)
+        if not self.retention_deadline and (self.meeting_context.get("retainTranscript") or self.meeting_context.get("retainEvidence")):
+            self.retention_deadline = time.time() + notes_privacy.policy()["retentionDays"] * 86400
         if self.ended and not self.diagnostic_summary:
             self.diagnostic_summary = diagnostics(self)
         if self.meeting_context.get("retainTranscript") and not self.discarded:
@@ -445,6 +453,7 @@ class Notes:
         session.transcript.max_segments = 5000
         review = Review(session, title, started, provider, language=notes_i18n.app_language())
         review.meeting_context = self.next_context.copy()
+        notes_privacy.enforce(review)
         review.language = review.meeting_context.get("outputLanguage") or review.language
         review.speech_language = o["language"]
         review.onenote.update(autoSave=True, selection="default")
@@ -465,6 +474,17 @@ class Notes:
         self.persist(review)
         return review
 
+    def stop_processing(self, review):
+        review.processing_stopped = True
+        review.status, review.phase = "Unvollständig", "incomplete"
+        review.error = t("notes.errors.processingStopped")
+        review.meeting_context.update(retainTranscript=False, retainEvidence=False, includeTranscriptInOneNote=False)
+        review.onenote.update(autoSave=False)
+        review.retry_at = 0
+        review.session.stop()
+        review.clear_raw()
+        self.persist(review)
+
     async def finish(self, review):
         review.status, review.busy = "Azure-Abschluss", True
         review.ended = dt.datetime.now().isoformat()
@@ -475,12 +495,19 @@ class Notes:
         capture_warning = getattr(review.session, "capture_warning", None)
         review.warning = (review.session.error or (capture_warning() if capture_warning else "")
                           or getattr(review.session, "dictionary_warning", ""))
+        if review.processing_stopped:
+            review.clear_raw()
+            review.status, review.phase, review.busy = "Unvollständig", "incomplete", False
+            review.error = t("notes.errors.processingStopped")
+            self.persist(review)
+            return
         review.status = "Zusammenfassung wird erstellt"
         if review.live_task:
             await asyncio.shield(review.live_task)
         review.busy = False
-        if review.discarded or self.closed:
+        if review.discarded or self.closed or review.processing_stopped:
             review.clear_raw()
+            self.persist(review)
             return
         if not done or not review.session.transcript.characters:
             review.error = t("notes.errors.noCompleteRecording")
@@ -492,7 +519,7 @@ class Notes:
 
     async def summarize(self, review):
         self.sweep()
-        if review.discarded or review.busy or self.closed or not review.raw_deadline:
+        if review.discarded or review.processing_stopped or review.busy or self.closed or not review.raw_deadline:
             raise ValueError(t("notes.errors.rawUnavailable"))
         text = review.source_text()
         if review.draft:
@@ -503,7 +530,7 @@ class Notes:
         review.status = "Zusammenfassung wird erstellt"
         try:
             draft = Draft.model_validate(await review_draft(review, text)).model_dump()
-            if not review.discarded and not self.closed:
+            if not review.discarded and not self.closed and not review.processing_stopped:
                 merge_generated(review, draft)
                 bind_evidence(review)
                 review.status, review.phase = "Gespräch beendet", "complete"
@@ -511,7 +538,7 @@ class Notes:
                 review.clear_raw()
                 self.persist(review)
         except Exception:
-            if not review.discarded:
+            if not review.discarded and not review.processing_stopped:
                 review.status = "Erneuter Versuch nötig"
                 review.error = t("notes.errors.summaryIncomplete")
                 review.phase = "incomplete"
@@ -525,7 +552,13 @@ class Notes:
 
     def sweep(self):
         now = time.monotonic()
+        if now >= getattr(self, "privacy_sweep_at", 0):
+            self.privacy_sweep_at = now + 60
+            if not notes_privacy.sweep_files(self.folder):
+                self.error = t("notes.errors.notSaved")
         for review in list(self.reviews.values()):
+            if notes_privacy.enforce(review):
+                self.persist(review)
             if review.raw_deadline and now >= review.raw_deadline:
                 review.clear_raw()
                 review.retry_at = 0
@@ -550,6 +583,9 @@ class Notes:
         """Save notes, context and metadata; quotations require explicit retention."""
         if review.discarded or self.closed:
             return None
+        notes_privacy.enforce(review)
+        if not review.retention_deadline and (review.meeting_context.get("retainTranscript") or review.meeting_context.get("retainEvidence")):
+            review.retention_deadline = time.time() + notes_privacy.policy()["retentionDays"] * 86400
         from engine.notes_people import reconcile_owners
         if reconcile_owners(review): review.revision += 1
         saved_at = dt.datetime.now().isoformat()
@@ -567,7 +603,7 @@ class Notes:
                    "reviewed": False, "edited": review.edited, "phase": review.phase,
                    "revision": review.revision, "savedAt": saved_at, "error": review.error,
                    "hasDraft": review.draft is not None,
-                   "meetingContext": review.meeting_context, "speechLanguage": review.speech_language,
+                   "retentionDeadline": review.retention_deadline, "meetingContext": review.meeting_context, "speechLanguage": review.speech_language,
                    "diagnosticSummary": review.diagnostic_summary,
                    "retainedTranscript": review.retained_transcript if review.meeting_context.get("retainTranscript") else [],
                    "evidence": review.evidence if review.meeting_context.get("retainEvidence") else [],
@@ -595,6 +631,8 @@ class Notes:
         return {"path": str(target), "text": content, "revision": review.revision, "savedAt": saved_at}
 
     def load_history(self):
+        if not notes_privacy.sweep_files(self.folder):
+            self.error = t("notes.errors.notSaved")
         if not self.folder.exists():
             return
         try:
@@ -617,6 +655,8 @@ class Notes:
                 session = SimpleNamespace(id=meeting_id, transcript=Transcript(meeting_id, ""), stop=lambda: None)
                 review = Review(session, str(data["title"]), str(data["startedAt"]), {},
                                 language=notes_i18n.normalize(data.get("language")))
+                deadline = data.get("retentionDeadline", 0)
+                review.retention_deadline = float(deadline) if isinstance(deadline, (int, float)) and 0 < deadline < float("inf") else 1
                 review.meeting_context = MeetingContext.model_validate(data.get("meetingContext", {})).model_dump()
                 review.speech_language = str(data.get("speechLanguage", ""))[:100]
                 if review.meeting_context.get("retainTranscript"):
@@ -744,7 +784,7 @@ class Notes:
             text = "Bisheriger Notizenstand:\n" + json.dumps(review.draft, ensure_ascii=False) + "\n" + text
         try:
             draft = Draft.model_validate(await review_draft(review, text)).model_dump()
-            if not review.discarded and not self.closed:
+            if not review.discarded and not self.closed and not review.processing_stopped:
                 merge_generated(review, draft)
                 bind_evidence(review)
                 review.live_segments = end
@@ -752,7 +792,7 @@ class Notes:
                 review.error = ""
                 self.persist(review)
         except Exception:
-            if not review.discarded and not self.closed:
+            if not review.discarded and not self.closed and not review.processing_stopped:
                 review.error = t("notes.errors.interimDelayed")
         finally:
             text = ""
@@ -765,7 +805,7 @@ class Notes:
             return
         now = time.monotonic()
         review = self.current
-        if review and not review.busy and not review.live_task and now >= review.next_live:
+        if review and not review.processing_stopped and not review.busy and not review.live_task and now >= review.next_live:
             _, segments, _ = review.session.transcript.snapshot()
             if sum(len(s.text) for s in segments[review.live_segments:]) >= 200:
                 review.live_task = asyncio.create_task(self.live_preview(review))

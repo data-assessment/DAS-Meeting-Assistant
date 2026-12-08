@@ -360,6 +360,12 @@
     }
   },
   "insights": {
+    "stopProcessing": "Stoppen und Transkript löschen",
+    "publishReviewed": "Geprüfte Inhalte veröffentlichen",
+    "reviewExport": "Prüfen Sie das gespeicherte Transkript unter Kontext, Diagnose und Quellen vor dem Veröffentlichen. Leseberechtigte des Notizbuchs erhalten eine separate Kopie.",
+    "participantNotice": "Informieren Sie alle vor Beginn: Sprache wird zur Erstellung von Protokollen und Aufgaben an die konfigurierten Cloud-Dienste gesendet. Prüfen Sie die Zulässigkeit in Ihrer Organisation. Nutzen Sie bei Widerspruch Stoppen und Transkript löschen: Die Erfassung endet, lokale Quelldaten werden gelöscht und ausstehende Modellergebnisse verworfen. Bereits an Anbieter gesendete Anfragen können nicht zurückgerufen werden. Dieser Hinweis ist keine Einwilligung der Teilnehmenden.",
+    "retentionLimit": "Optionale Transkripte und Zitate werden bei laufender App oder beim nächsten Start automatisch gelöscht. Maximale Tage ab Auswahl:",
+    "retentionDisabled": "Die Bereitstellungsrichtlinie deaktiviert das Speichern von Transkripten und Zitaten. Protokolle und Aufgaben bleiben verfügbar.",
     "next": "Nächstes Meeting vorbereiten",
     "title": "Kontext, Diagnose und Quellen",
     "context": "Meeting-Kontext",
@@ -377,7 +383,7 @@
       "decisions": "Entscheidungen"
     },
     "retain": "Belegzitate nach dem Meeting lokal aufbewahren",
-    "privacy": "Beide Speicheroptionen sind standardmäßig aus. Zitate und vollständige Transkripte werden nur auf Wunsch lokal gespeichert. Die Weitergabe des Transkripts an OneNote erfordert das separate Häkchen. Bereits exportierte Kopien werden hier nicht gelöscht.",
+    "privacy": "Protokolle und Aufgaben sind der Standard. Das Speichern von Transkripten und Zitaten erfordert eine Freigabe der Bereitstellungsrichtlinie und eine separate Auswahl je Besprechung. Die Weitergabe an OneNote erfordert eine eigene Auswahl. Prüfen Sie jeden Export; lokales Löschen entfernt keine bereits geteilten Kopien.",
     "save": "Meeting-Kontext speichern",
     "saved": "Gespeichert",
     "unsaved": "Ungespeicherte Änderungen",
@@ -405,7 +411,7 @@
     "outputLanguage": "Sprache der Notizen",
     "appLanguage": "App-Sprache",
     "retainTranscript": "Vollständiges Transkript nach dem Gespräch lokal behalten (optional)",
-    "retained": "Dieses Transkript bleibt lokal gespeichert, bis Sie es löschen. Bereits geteilte Exporte werden nicht gelöscht.",
+    "retained": "Dieses Transkript wird gemäß Bereitstellungsrichtlinie vorübergehend gespeichert. Es läuft automatisch ab oder kann jetzt gelöscht werden. Bereits exportierte Kopien werden nicht gelöscht.",
     "search": "Transkript durchsuchen",
     "copy": "Transkript kopieren",
     "copyFailed": "Transkript konnte nicht kopiert werden.",

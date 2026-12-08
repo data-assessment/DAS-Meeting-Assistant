@@ -72,7 +72,7 @@ class AppState:
         # Live transcript is an optional overlay (toggleable any time, incl. mid-meeting);
         # the batch recording/transcript runs regardless. Seeded from STT_MODE.
         self.live_on = config.STT_MODE == "realtime"
-        self.auto_start = True
+        self.auto_start = False
         self.language = config.STT_LANGUAGE  # "" = auto-detect; set to force (e.g. "de")
         self.stt_engine = config.default_stt_engine()  # active batch STT engine
         self.realtime_engine = config.default_realtime_engine()  # active live (realtime) model
@@ -3421,6 +3421,9 @@ async def crm_context(transcript: str = "", refresh: bool = False) -> dict:
         "ok": True,
         "crmUrl": config.CRM_URL,
         "description": selected.get("summary") or "",
+        "privacyReviewId": selected.get("notesId") if selected.get("sourceKind") == "transcript" else None,
+        "privacyEpoch": NOTES.reviews[selected["notesId"]].privacy_epoch if selected.get("notesId") else None,
+        "retentionDeadline": NOTES.reviews[selected["notesId"]].retention_deadline if selected.get("notesId") else None,
         "sourceText": _integration_text(selected)[0],
         "sourceHash": __import__("hashlib").sha256(_integration_text(selected)[0].encode()).hexdigest(),
         "sourceKind": selected.get("sourceKind", "transcript"),
@@ -3493,6 +3496,9 @@ async def crm_create(payload: dict) -> dict:
     connected, reason = await asyncio.to_thread(crm.check_access, False)
     if not connected:
         return {"ok": False, "notAttempted": True, "error": reason or "Connect Dynamics first."}
+    refreshed_text, refreshed_error = _integration_text(selected)
+    if refreshed_error or refreshed_text != source_text:
+        return {"ok": False, "notAttempted": True, "error": "Source changed. Refresh and review the export again."}
     result, error = await asyncio.to_thread(
         crm.create_phone_call,
         target_id,
