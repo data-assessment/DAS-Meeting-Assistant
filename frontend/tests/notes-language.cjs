@@ -119,7 +119,7 @@ const serveDist = require('./serve-dist.cjs');
     // Keyboard: Enter opens with the checked item focused, arrows move, Escape returns to the toggle,
     // Tab leaves and closes, choosing keeps focus on the toggle.
     const englishToggle = page.getByRole('button', {name:'App language: English', exact:true});
-    const focused = () => page.evaluate(() => document.activeElement?.textContent || document.activeElement?.getAttribute('aria-label'));
+    const focused = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') || document.activeElement?.textContent);
     await englishToggle.focus();
     await page.keyboard.press('Enter');
     assert.equal(await focused(), 'English');

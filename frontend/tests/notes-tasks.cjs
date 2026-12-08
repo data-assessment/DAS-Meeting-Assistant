@@ -1,8 +1,12 @@
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
+const serveDist = require('./serve-dist.cjs');
 const clone = value => JSON.parse(JSON.stringify(value));
 (async () => {
- const browser = await chromium.launch({ channel: 'msedge', headless: true });
+ const server = await serveDist();
+ let browser;
+ try {
+ browser = await chromium.launch({ channel: 'msedge', headless: true });
  const page = await browser.newPage({ viewport: { width: 680, height: 750 } });
  const errors = []; page.on('pageerror', error => errors.push(error.message));
  const task = (id, title, owner='') => ({ included:true,suggested:true,id,title,owner,ownerId:'',recipient:'',due:'',uncertainty:'',questions:[] });
@@ -33,7 +37,7 @@ const clone = value => JSON.parse(JSON.stringify(value));
    return route.fulfill({json:{ok:true}});
  });
  const finalDraft=clone(review.draft); review.draft=null; review.ended=''; review.editable=false;review.tasksEditable=true;review.phase='live';state.active=true;state.currentId=review.id;
- await page.goto('http://127.0.0.1:8877/?view=notes');
+ await page.goto(`http://127.0.0.1:${server.address().port}/?view=notes`);
  await page.getByText('Gespräch wird verarbeitet …',{exact:true}).waitFor();
  assert.equal(await page.locator('.notes-spinner').count(),1);
  assert.equal(await page.getByRole('checkbox').count(),0);
@@ -182,4 +186,5 @@ const clone = value => JSON.parse(JSON.stringify(value));
  if(process.env.NOTES_SCREENSHOT) await page.screenshot({path:process.env.NOTES_SCREENSHOT,fullPage:true});
  console.log('PASS: Markdown copy success/failure, visible searchable meeting history, direct summary editor, explicit save receipt, green completion despite warning, four phases, fixed summary, task edits through finalization without focus loss, selection, long full-document editor,  inline/blur-click, persistent choices, person selection/add, optional fields collapsed, Escape, delayed save queue, reload, retry, narrow layout.');
  await browser.close();
+ } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }
 })().catch(error=>{console.error(error);process.exit(1)});

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { t } from './i18n'
 
 interface Field {
   key: string
@@ -29,9 +30,9 @@ function ListEditor({ field, items, onChange }: {
   const [draft, setDraft] = useState('')
   const isModelList = field.key.endsWith('_MODELS')
   const placeholder = field.key === 'ONENOTE_SITE_PATHS'
-    ? 'add SharePoint site URL…'
-    : field.key === 'STT_DICTIONARY' ? 'add business term…'
-    : isModelList ? 'add model…' : 'add item…'
+    ? t('advancedText.addSharePointsiteURL')
+    : field.key === 'STT_DICTIONARY' ? t('advancedText.addbusinessterm')
+    : isModelList ? t('advancedText.addmodel') : t('advancedText.additem')
   const move = (i: number, d: number) => {
     const next = items.slice()
     const j = i + d
@@ -56,16 +57,16 @@ function ListEditor({ field, items, onChange }: {
             {isModelList && i === 0 && <em className="list-default"> · default</em>}
           </span>
           <span className="list-actions">
-            <button className="mini" disabled={i === 0} onClick={() => move(i, -1)} title="Move up">↑</button>
-            <button className="mini" disabled={i === items.length - 1} onClick={() => move(i, 1)} title="Move down">↓</button>
-            <button className="mini" onClick={() => remove(i)} title="Remove">✕</button>
+            <button className="mini" disabled={i === 0} onClick={() => move(i, -1)} title={t('advancedText.moveup')}>↑</button>
+            <button className="mini" disabled={i === items.length - 1} onClick={() => move(i, 1)} title={t('advancedText.movedown')}>↓</button>
+            <button className="mini" onClick={() => remove(i)} title={t('advancedText.remove')}>✕</button>
           </span>
         </div>
       ))}
       <div className="list-add">
         <input type="text" value={draft} placeholder={placeholder} onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} />
-        <button className="mini" onClick={add} disabled={!draft.trim()}>Add</button>
+        <button className="mini" onClick={add} disabled={!draft.trim()}>{t('advancedText.add')}</button>
       </div>
     </div>
   )
@@ -124,44 +125,44 @@ function GraphConnect() {
   const [busy, setBusy] = useState<'refresh' | 'signin' | ''>('')
   const refresh = () => {
     setBusy('refresh')
-    setMsg('Checking Microsoft Graph sign-in…')
+    setMsg(t('advancedText.checkingMicrosoftGraphsignin'))
     fetch('/api/graph/status')
       .then((r) => r.json())
       .then((s) => {
         setSt(s)
-        if (!s.connected) setMsg(s.reason || 'Sign in again to grant current Graph permissions.')
+        if (!s.connected) setMsg(s.reason || t('advancedText.signinagaintograntcurrentGraphpermissions'))
         else if (['gateway', 'entra'].includes(s.aiMode || '') && !s.cloudConnected) {
-          setMsg(s.cloudReason || 'Cloud AI access needs Microsoft consent.')
+          setMsg(s.cloudReason || t('advancedText.cloudAIaccessneedsMicrosoftconsent'))
         } else if (s.sharePointSitesConfigured && !s.sharePointConnected) {
-          setMsg('Microsoft Graph is connected. SharePoint site notebooks need admin-approved site access.')
-        } else setMsg('Microsoft Graph sign-in is current.')
+          setMsg(t('advancedText.microsoftGraphisconnectedSharePointsitenotebooksneedadminapprovedsiteaccess'))
+        } else setMsg(t('advancedText.microsoftGraphsigniniscurrent'))
       })
-      .catch(() => setMsg('Could not check Microsoft Graph sign-in.'))
+      .catch(() => setMsg(t('advancedText.couldnotcheckMicrosoftGraphsignin')))
       .finally(() => setBusy(''))
   }
   useEffect(refresh, [])
   const signIn = () => {
     setBusy('signin')
-    setMsg('Opening browser — complete Microsoft consent…')
+    setMsg(t('advancedText.openingbrowsercompleteMicrosoftconsent'))
     fetch('/api/sign-in', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
       .then((r) => r.json())
       .then((d) => {
-        if (!d.ok) { setMsg(d.error || 'Microsoft sign-in failed.'); return }
-        setMsg('Connected.'); refresh()
+        if (!d.ok) { setMsg(d.error || t('advancedText.microsoftsigninfailed')); return }
+        setMsg(t('advancedText.connected')); refresh()
       })
-      .catch(() => setMsg('Microsoft sign-in failed.'))
+      .catch(() => setMsg(t('advancedText.microsoftsigninfailed')))
       .finally(() => setBusy(''))
   }
   const grantSharePoint = () => {
     setBusy('signin')
-    setMsg('Opening browser — SharePoint site access may require admin approval…')
+    setMsg(t('advancedText.openingbrowserSharePointsiteaccessmayrequireadminapproval'))
     fetch('/api/graph/sharepoint-sign-in', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
       .then((r) => r.json())
       .then((d) => {
-        if (!d.ok) { setMsg(d.error || 'SharePoint site access was not granted.'); return }
-        setMsg('SharePoint site access granted.'); refresh()
+        if (!d.ok) { setMsg(d.error || t('advancedText.sharePointsiteaccesswasnotgranted')); return }
+        setMsg(t('advancedText.sharePointsiteaccessgranted')); refresh()
       })
-      .catch(() => setMsg('SharePoint site access was not granted.'))
+      .catch(() => setMsg(t('advancedText.sharePointsiteaccesswasnotgranted')))
       .finally(() => setBusy(''))
   }
   const busyNow = Boolean(busy)
@@ -169,19 +170,32 @@ function GraphConnect() {
     <div className="connection-row">
       <span className="connection-status">
         {st.connected && (!['gateway', 'entra'].includes(st.aiMode || '') || st.cloudConnected)
-          ? '● Connected'
-          : st.configured ? '○ Sign-in refresh needed' : '○ Save Graph Client ID first'}
+          ? t('advancedText.connectedStatus')
+          : st.configured ? t('advancedText.signinrefreshneeded') : t('advancedText.saveGraphClientIDfirst')}
       </span>
       <span className="settings-buttons">
-        <button className="ghost" onClick={refresh} disabled={busyNow}>{busy === 'refresh' ? 'Refreshing…' : 'Refresh'}</button>
-        <button className="primary" onClick={signIn} disabled={!st.configured || busyNow}>{busy === 'signin' ? 'Opening…' : 'Sign in again'}</button>
+        <button className="ghost" onClick={refresh} disabled={busyNow}>{busy === 'refresh' ? t('advancedText.refreshing') : t('advancedText.refresh')}</button>
+        <button className="primary" onClick={signIn} disabled={!st.configured || busyNow}>{busy === 'signin' ? t('advancedText.opening') : t('advancedText.signinagain')}</button>
         {st.sharePointSitesConfigured && !st.sharePointConnected && (
-          <button className="ghost" onClick={grantSharePoint} disabled={!st.configured || busyNow}>Grant SharePoint sites</button>
+          <button className="ghost" onClick={grantSharePoint} disabled={!st.configured || busyNow}>{t('advancedText.grantSharePointsites')}</button>
         )}
       </span>
       {msg && <div className="status-message">{msg}</div>}
     </div>
   )
+}
+
+function fieldLabel(field: Field) {
+  const key = `settingsFields.${field.key}`, label = t(key)
+  return label === key ? field.label : label
+}
+function groupLabel(group: string) {
+  const key = `settingsGroups.${group.replace(/[^a-zA-Z0-9]/g, '')}`, label = t(key)
+  return label === key ? group : label
+}
+function matchesGroup(group: Group, query: string) {
+  const text = [groupLabel(group.group), ...group.fields.map(f => `${fieldLabel(f)} ${f.key}`)].join(' ').toLocaleLowerCase()
+  return text.includes(query.trim().toLocaleLowerCase())
 }
 
 function isVisible(field: Field, values: Values): boolean {
@@ -204,30 +218,30 @@ function CrmConnect() {
   const [busy, setBusy] = useState<'refresh' | 'connect' | ''>('')
   const refresh = () => {
     setBusy('refresh')
-    setMsg('Checking Dynamics 365 CRM access…')
+    setMsg(t('advancedText.checkingDynamics365CRMaccess'))
     fetch('/api/crm/status')
       .then((response) => response.json())
       .then((status) => {
         setSt(status)
         setMsg(status.connected
-          ? 'Dynamics 365 CRM access is available.'
-          : status.reason || 'CRM is not connected.')
+          ? t('advancedText.dynamics365CRMaccessisavailable')
+          : status.reason || t('advancedText.cRMisnotconnected'))
       })
-      .catch(() => setMsg('Could not check Dynamics 365 CRM access.'))
+      .catch(() => setMsg(t('advancedText.couldnotcheckDynamics365CRMaccess')))
       .finally(() => setBusy(''))
   }
   useEffect(refresh, [])
   const connect = () => {
     setBusy('connect')
-    setMsg('Opening Microsoft sign-in for Dynamics 365 CRM…')
+    setMsg(t('advancedText.openingMicrosoftsigninforDynamics365CRM'))
     fetch('/api/crm/connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
       .then((response) => response.json())
       .then((result) => {
-        if (!result.ok) { setMsg(result.error || 'CRM connection failed.'); return }
-        setMsg('Dynamics 365 CRM access is available.')
+        if (!result.ok) { setMsg(result.error || t('advancedText.cRMconnectionfailed')); return }
+        setMsg(t('advancedText.dynamics365CRMaccessisavailable'))
         refresh()
       })
-      .catch(() => setMsg('CRM connection failed.'))
+      .catch(() => setMsg(t('advancedText.cRMconnectionfailed')))
       .finally(() => setBusy(''))
   }
   const busyNow = Boolean(busy)
@@ -235,18 +249,18 @@ function CrmConnect() {
     <div className="jira-connect">
       <span className="jira-status">
         {st.connected
-          ? '● Connected'
+          ? t('advancedText.connectedStatus')
           : !st.enabled
-            ? '○ Enable and save CRM first'
-            : st.configured ? '○ Not connected' : '○ Save the CRM URL first'}
+            ? t('advancedText.enableandsaveCRMfirst')
+            : st.configured ? t('advancedText.notconnected') : t('advancedText.savetheCRMURLfirst')}
       </span>
       <span className="settings-buttons">
         <button className="ghost" onClick={refresh} disabled={busyNow}>
-          {busy === 'refresh' ? 'Checking…' : 'Refresh'}
+          {busy === 'refresh' ? t('advancedText.checking') : t('advancedText.refresh')}
         </button>
         {!st.connected && (
           <button className="primary" onClick={connect} disabled={!st.enabled || !st.configured || busyNow}>
-            {busy === 'connect' ? 'Connecting…' : 'Connect CRM'}
+            {busy === 'connect' ? t('advancedText.connecting') : t('advancedText.connectCRM')}
           </button>
         )}
       </span>
@@ -262,18 +276,18 @@ function JiraConnect() {
   const poll = useRef<number | undefined>(undefined)
   const refresh = () => {
     setBusy('refresh')
-    setMsg('Checking Jira connection…')
+    setMsg(t('advancedText.checkingJiraconnection'))
     fetch('/api/jira/status')
       .then((r) => r.json())
       .then((s) => {
         setSt(s)
         setMsg(s.connected
-          ? 'Jira is connected.'
+          ? t('advancedText.jiraisconnected')
           : s.configured
-            ? 'Jira is configured, but not connected.'
-            : s.reason || (s.mode === 'central' ? 'Configure the central Jira broker first.' : 'Save Jira Client ID and Secret first.'))
+            ? t('advancedText.jiraisconfiguredbutnotconnected')
+            : s.reason || (s.mode === 'central' ? t('advancedText.configurethecentralJirabrokerfirst') : t('advancedText.saveJiraClientIDandSecretfirst')))
       })
-      .catch(() => setMsg('Could not check Jira connection.'))
+      .catch(() => setMsg(t('advancedText.couldnotcheckJiraconnection')))
       .finally(() => setBusy(''))
   }
   useEffect(() => {
@@ -282,33 +296,33 @@ function JiraConnect() {
   }, [])
   const connect = () => {
     setBusy('connect')
-    setMsg('Opening browser — complete the Atlassian consent…')
+    setMsg(t('advancedText.openingbrowsercompletetheAtlassianconsent'))
     fetch('/api/jira/connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then((r) => r.json()).then((d) => {
-      if (!d.ok) { setMsg(d.error || 'Connect failed.'); setBusy(''); return }
+      if (!d.ok) { setMsg(d.error || t('advancedText.connectfailed')); setBusy(''); return }
       // Poll until the callback lands, so the status flips without a manual refresh.
       if (poll.current) window.clearInterval(poll.current)
       let tries = 0
       poll.current = window.setInterval(() => {
         tries += 1
-        setMsg('Waiting for the Atlassian callback…')
+        setMsg(t('advancedText.waitingfortheAtlassiancallback'))
         fetch('/api/jira/status').then((r) => r.json()).then((s) => {
           setSt(s)
           if (s.connected || tries > 40) {
             window.clearInterval(poll.current); poll.current = undefined
-            if (s.connected) setMsg('Connected.')
-            else setMsg('Still not connected. Complete the browser consent, then refresh.')
+            if (s.connected) setMsg(t('advancedText.connected'))
+            else setMsg(t('advancedText.stillnotconnectedCompletethebrowserconsentthenrefresh'))
             setBusy('')
           }
-        }).catch(() => setMsg('Could not check Jira callback status.'))
+        }).catch(() => setMsg(t('advancedText.couldnotcheckJiracallbackstatus')))
       }, 3000)
-    }).catch(() => { setMsg('Connect failed.'); setBusy('') })
+    }).catch(() => { setMsg(t('advancedText.connectfailed')); setBusy('') })
   }
   const disconnect = () => {
     setBusy('disconnect')
-    setMsg('Disconnecting Jira…')
+    setMsg(t('advancedText.disconnectingJira'))
     fetch('/api/jira/disconnect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
-      .then(() => { setMsg('Disconnected.'); refresh() })
-      .catch(() => setMsg('Disconnect failed.'))
+      .then(() => { setMsg(t('advancedText.disconnected')); refresh() })
+      .catch(() => setMsg(t('advancedText.disconnectfailed')))
       .finally(() => setBusy(''))
   }
   const busyNow = Boolean(busy)
@@ -324,10 +338,10 @@ function JiraConnect() {
               : '○ Save Client ID + Secret first, then reopen'}
       </span>
       <span className="settings-buttons">
-        <button className="ghost" onClick={refresh} disabled={busyNow}>{busy === 'refresh' ? 'Refreshing…' : 'Refresh'}</button>
+        <button className="ghost" onClick={refresh} disabled={busyNow}>{busy === 'refresh' ? t('advancedText.refreshing') : t('advancedText.refresh')}</button>
         {st.connected
-          ? <button className="ghost" onClick={disconnect} disabled={busyNow}>{busy === 'disconnect' ? 'Disconnecting…' : 'Disconnect'}</button>
-          : <button className="primary" onClick={connect} disabled={!st.configured || busyNow}>{busy === 'connect' ? 'Connecting…' : 'Connect'}</button>}
+          ? <button className="ghost" onClick={disconnect} disabled={busyNow}>{busy === 'disconnect' ? t('advancedText.disconnecting') : t('advancedText.disconnect')}</button>
+          : <button className="primary" onClick={connect} disabled={!st.configured || busyNow}>{busy === 'connect' ? t('advancedText.connecting') : t('advancedText.connect')}</button>}
       </span>
       {msg && <div className="jira-msg">{msg}</div>}
     </div>
@@ -342,6 +356,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const [envInfo, setEnvInfo] = useState<EnvInfo>({})
   const [status, setStatus] = useState('')
   const [loaded, setLoaded] = useState(false)
+  const [query, setQuery] = useState('')
 
   useEffect(() => {
     fetch('/api/settings').then((r) => r.json()).then((d) => {
@@ -350,45 +365,47 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
       setSecretsSet(d.secretsSet || {})
       setEnvInfo(d.envInfo || {})
       setLoaded(true)
-    }).catch(() => setStatus('Failed to load settings'))
+    }).catch(() => setStatus(t('advancedText.failedtoloadsettings')))
   }, [])
 
   const set = (k: string, v: Val) => setValues((s) => ({ ...s, [k]: v }))
 
   const save = () => {
-    setStatus('Saving…')
+    setStatus(t('advancedText.saving'))
     fetch('/api/settings', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ values }),
     })
       .then((r) => r.json())
       .then((d) => {
-        if (!d.ok) { setStatus(d.error || 'Save failed'); return }
+        if (!d.ok) { setStatus(d.error || t('advancedText.savefailed')); return }
         if (d.restartNeeded) setStatus(`Saved. Restart to apply: ${(d.restartKeys || []).join(', ')}`)
         else onClose()  // applied live — close
       })
-      .catch(() => setStatus('Save failed'))
+      .catch(() => setStatus(t('advancedText.savefailed')))
   }
 
   return (
-    <div className="settings">
-      <div className="settings-head"><span>Settings</span></div>
+    <div className="settings preferences-panel">
+      <header className="settings-head"><div><p className="settings-eyebrow">DAS Meeting Assistant</p><h1>{t('settingsDesign.title')}</h1><p className="settings-description">{t('settingsDesign.description')}</p></div></header>
+      <div className="settings-search"><input type="search" aria-label={t('settingsDesign.search')} placeholder={t('settingsDesign.search')} value={query} onChange={e => setQuery(e.target.value)} /></div>
       <div className="settings-body">
-        {!loaded && <div className="muted">Loading…</div>}
+        {!loaded && <div className="muted">{t('advancedText.loading')}</div>}
         {loaded && envInfo.userEnvPath && !envInfo.managedBuild && (
           <div className="status-message">
             User settings override: {envInfo.userEnvPath}
             {envInfo.bundledEnvExists ? ' · bundled defaults loaded' : ''}
           </div>
         )}
-        {schema.map((g) => (
+        {loaded && !schema.some(g => matchesGroup(g, query)) && <p className="muted" role="status">{t('settingsDesign.noResults')}</p>}
+        {schema.filter(g => matchesGroup(g, query)).map((g) => (
           <fieldset key={g.group} className="settings-group">
-            <legend>{g.group}</legend>
+            <legend>{groupLabel(g.group)}</legend>
             {g.fields.filter((f) => isVisible(f, values)).map((f) => (
-              <label key={f.key} className={`settings-field${f.type === 'list' ? ' field-block' : ''}`}
+              <label key={f.key} className={`settings-field${['list', 'textarea'].includes(f.type) ? ' field-block' : ''}${f.type === 'bool' ? ' field-toggle' : ''}`}
                 title={f.help || ''}>
                 <span className="settings-flabel">
-                  {f.label}{f.restart && <em className="restart-tag"> · restart</em>}
+                  {fieldLabel(f)}{f.restart && <em className="restart-tag"> · restart</em>}
                 </span>
                 <FieldInput field={f} value={values[f.key]} secretSet={!!secretsSet[f.key]}
                   onChange={(v) => set(f.key, v)} />
@@ -399,8 +416,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
             {g.group === 'Dynamics 365 CRM' && <CrmConnect />}
             {g.group === 'Managed service' && (
               <div className="status-message">
-                Cloud AI identity, routing, API versions, and available models are managed by
-                your organization and cannot be changed on this device.
+                {t('settingsDesign.managedHint')}
                 {envInfo.version ? ` · App ${envInfo.version}` : ''}
               </div>
             )}
@@ -408,10 +424,10 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         ))}
       </div>
       <div className="settings-foot">
-        <span className="settings-status">{status}</span>
+        <span className="settings-status" role="status">{status}</span>
         <span className="settings-buttons">
-          <button className="ghost" onClick={onClose}>Cancel</button>
-          <button className="primary" onClick={save} disabled={!loaded}>Save</button>
+          <button className="ghost" onClick={onClose}>{t('common.cancel')}</button>
+          <button className="primary" onClick={save} disabled={!loaded}>{t('common.save')}</button>
         </span>
       </div>
     </div>

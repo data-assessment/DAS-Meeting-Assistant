@@ -110,23 +110,24 @@ export function NotesInsights({ id, visible = true, sourceRequest }: { id: strin
       {form && <fieldset disabled={busy || !data?.editable}>
         <legend>{t('insights.context')}</legend>
         <p>{t(id === 'next' ? 'insights.nextHint' : 'insights.contextHint')}</p>
-        {(['project', 'background', 'agenda', 'vocabulary'] as const).map(key => <label key={key}>{t(`insights.${key}`)}
+        <div className="insights-context-grid">{(['project', 'background', 'agenda', 'vocabulary'] as const).map(key => <label key={key}>{t(`insights.${key}`)}
           <textarea value={form[key]} maxLength={{ project: 200, background: 4000, agenda: 2000, vocabulary: 2000 }[key]} onChange={e => change({ [key]: e.target.value })} />
         </label>)}
-        <label>{t('insights.template')}<select aria-label={t('insights.template')} value={form.template} onChange={e => change({ template: e.target.value })}>
+        </div><label>{t('insights.template')}<select aria-label={t('insights.template')} value={form.template} onChange={e => change({ template: e.target.value })}>
           {['general', 'project', 'customer', 'decisions'].map(value => <option key={value} value={value}>{t(`insights.templates.${value}`)}</option>)}
         </select></label>
-        <label className="insights-check"><input type="checkbox" disabled={!data?.privacyPolicy?.retentionAllowed} checked={form.retainEvidence} onChange={e => change({ retainEvidence: e.target.checked })} />{t('insights.retain')}</label>
         <label>{t('insights.outputLanguage')}<select value={form.outputLanguage || ''} onChange={e => change({outputLanguage: e.target.value})}><option value="">{t('insights.appLanguage')}</option><option value="de">Deutsch</option><option value="en">English</option></select></label>
+        <div className="insights-privacy"><h3>{t('workspace.privacy')}</h3>
+        <label className="insights-check"><input type="checkbox" disabled={!data?.privacyPolicy?.retentionAllowed} checked={form.retainEvidence} onChange={e => change({ retainEvidence: e.target.checked })} />{t('insights.retain')}</label>
         <label className="insights-check"><input type="checkbox" disabled={!data?.privacyPolicy?.retentionAllowed} checked={!!form.retainTranscript} onChange={e => change({retainTranscript: e.target.checked})} />{t('insights.retainTranscript')}</label>
         <label className="insights-check"><input type="checkbox" disabled={!form.retainTranscript} checked={!!form.includeTranscriptInOneNote} onChange={e => change({includeTranscriptInOneNote: e.target.checked})} />{t('insights.oneNoteTranscript')}</label>
         <p>{t('insights.privacy')}</p>
         <p>{t(data?.privacyPolicy?.retentionAllowed ? 'insights.retentionLimit' : 'insights.retentionDisabled')} {data?.privacyPolicy?.retentionAllowed && data.privacyPolicy.retentionDays}</p>
-        <button disabled={!dirty} onClick={() => void save()}>{t('insights.save')}</button>
+        </div><button disabled={!dirty} onClick={() => void save()}>{t('insights.save')}</button>
         {dirty && <span role="status">{t('insights.unsaved')}</span>}
         {saved && <span role="status">{t('insights.saved')}</span>}
       </fieldset>}
-      {d && <section aria-label={t('insights.diagnostics')}>
+      {d && <section className="insights-diagnostics" aria-label={t('insights.diagnostics')}>
         <h3>{t('insights.diagnostics')}</h3>
         <p>{t('insights.language')}: {d.recognitionLanguage || '—'}</p>
         {d.devices.map(device => <div key={device.source}>

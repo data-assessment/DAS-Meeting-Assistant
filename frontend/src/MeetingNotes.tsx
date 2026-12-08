@@ -185,7 +185,7 @@ function LanguageSwitch() {
       {/* aria-disabled instead of disabled while saving, so keyboard focus stays on the toggle. */}
       <button ref={toggle} className="language-toggle" title={`${label}: ${currentLabel}`} aria-label={`${label}: ${currentLabel}`} aria-haspopup="menu" aria-expanded={open} aria-disabled={busy}
         onClick={() => { if (busy) return; setError(''); setOpen(value => !value) }}>
-        <CurrentFlag /><svg className="language-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6" /></svg>
+        <CurrentFlag /><span>{currentLabel}</span><svg className="language-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6" /></svg>
       </button>
       {open && <div className="language-menu" role="menu" aria-label={label}>
         {LANGUAGES.map(([value, name, Flag]) => <button key={value} role="menuitemradio" tabIndex={-1} aria-checked={appLanguage() === value} onClick={() => void choose(value)}><Flag /><span>{name}</span></button>)}
@@ -196,8 +196,8 @@ function LanguageSwitch() {
   </>
 }
 
-function Popup({ children, storage, saved, error, onFolder, onHistory, documentName, oneNote, onOneNote, footer, onClose, closeDisabled, expanded = false }: {
-  footer?: ReactNode; expanded?: boolean;
+function Popup({ children, storage, saved, error, onFolder, onHistory, documentName, oneNote, onOneNote, footer, onClose, closeDisabled, expanded = false, settings = false }: {
+  footer?: ReactNode; expanded?: boolean; settings?: boolean;
   onClose?: () => void; closeDisabled?: boolean;
   oneNote?: OneNoteState; onOneNote?: () => void; children: ReactNode; storage: string; saved: string; error?: boolean; onFolder: () => void; onHistory?: () => void; documentName?: string
 }) {
@@ -205,8 +205,8 @@ function Popup({ children, storage, saved, error, onFolder, onHistory, documentN
     windowFit = windowFit.then(() => post('/api/notes/fit', { height: expanded ? 960 : 700, expanded })).then(() => {}, () => {})
   }, [expanded])
   const folder = storage.split(/[\\/]/).filter(Boolean).pop() || 'Meeting-Notizen'
-  return <main className={'meeting-notes' + (expanded ? ' summary-expanded' : '')}>
-    <nav className="notes-navigation" aria-label={t('navigation.label')}><LanguageSwitch />{onHistory && <button onClick={onHistory}>{t('navigation.allMeetings')}</button>}<SettingsButton /></nav>
+  return <main className={'meeting-notes' + (expanded ? ' summary-expanded' : '') + (settings ? ' notes-settings-page' : '')}>
+    <nav className="notes-navigation" aria-label={t('navigation.label')}><span className="notes-brand">DAS <span>Meeting Assistant</span></span><LanguageSwitch />{onHistory && <button onClick={onHistory}>{t('navigation.allMeetings')}</button>}<SettingsButton /></nav>
     <div className="notes-scroll"><div className="notes-content">{children}</div></div>
     <footer className="notes-footer">{footer !== undefined ? footer : <>
       <div className="storage-copy"><div className={error ? 'notes-error' : 'storage-status'} role="status">{saved}</div>
@@ -294,7 +294,7 @@ function ReviewPanel({ review, visible, current, state, history, configure, refr
       {live && <><span className="notes-time">{elapsed(review.started)}</span><button disabled={actionBusy} onClick={() => void action('/api/stop')}>{t('meeting.stop')}</button><button disabled={actionBusy} onClick={() => void action(`/api/notes/insights/${review.id}/stop-processing`)}>{t('insights.stopProcessing')}</button></>}
       {current && !live && canStart(state) && <button className="notes-start" disabled={actionBusy} onClick={() => void action('/api/start')}>{t('meeting.startNew')}</button>}
     </div>
-    <p role="note">{t('insights.participantNotice')}</p>
+    <p className="participant-notice" role="note">{t('insights.participantNotice')}</p>
     <h1>{review.displayTitle || review.title}</h1><div className="meeting-date">{t('meeting.recording')} {new Date(review.started).toLocaleString(uiLocale(), { dateStyle: 'medium', timeStyle: 'short' })}</div>
     <NotesOneNote id={review.id} value={oneNote} complete={complete} ended={!!review.ended} savedLocally={!!review.savedPath && !saveError} revision={review.revision} disabled={edit.saving || edit.blocked || !!saveError || !!connectionError} refresh={refresh}
       storage={state.storagePath} documentName={review.documentName} onFolder={() => void action('/api/notes/open-folder')} />
@@ -385,14 +385,15 @@ function CompanyContext() {
   return <section className="company-context" aria-labelledby="company-context-title">
     <h2 id="company-context-title">{t('settings.context.title')}</h2>
     <p className="quiet">{t('settings.context.intro')}</p>
-    <label>{t('settings.context.dictionary')}
+    <div className="context-fields"><label>{t('settings.context.dictionary')}
       <textarea rows={5} aria-label={t('settings.context.dictionary')} value={terms} disabled={!loaded || busy} placeholder={t('settings.context.dictionaryPlaceholder')} onChange={e => setTerms(e.target.value)} />
       <span className="quiet">{t('settings.context.dictionaryHint')}</span></label>
     <label>{t('settings.context.text')}
-      <textarea rows={7} maxLength={4000} aria-label={t('settings.context.text')} value={context} disabled={!loaded || busy} placeholder={t('settings.context.textPlaceholder')} onChange={e => setContext(e.target.value)} />
+      <textarea rows={5} maxLength={4000} aria-label={t('settings.context.text')} value={context} disabled={!loaded || busy} placeholder={t('settings.context.textPlaceholder')} onChange={e => setContext(e.target.value)} />
       <span className="quiet">{t('settings.context.textHint', { used: context.length, max: 4000 })}</span></label>
+    </div>
     {message && <p className={failed ? 'notes-error' : 'copy-success'} role={failed ? 'alert' : 'status'}>{message}</p>}
-    <button disabled={!loaded || busy} onClick={() => void save()}>{busy ? t('common.pleaseWait') : t('settings.context.save')}</button>
+    <button className="context-save" disabled={!loaded || busy} onClick={() => void save()}>{busy ? t('common.pleaseWait') : t('settings.context.save')}</button>
   </section>
 }
 
@@ -426,7 +427,7 @@ function ManagedSettings({ state, back, backTo, refresh, history }: SettingsProp
     } catch (e) { setError(errorText(e)) }
     finally { setPending(null) }
   }
-  return <Popup storage={state.storagePath} saved="" onFolder={() => {}}
+  return <Popup settings storage={state.storagePath} saved="" onFolder={() => {}}
     onHistory={finished && signedIn && !busy ? history : undefined}
     footer={<>
       <p className="quiet setup-footer-copy">{signedIn
@@ -477,7 +478,7 @@ function ManagedSettings({ state, back, backTo, refresh, history }: SettingsProp
 
 function IntegrationSettings() {
   const [open, setOpen] = useState(false)
-  return open ? <div className="integration-settings"><SettingsPanel onClose={() => setOpen(false)} /></div> : <button onClick={() => setOpen(true)}>Jira / Dynamics 365 / Advanced settings</button>
+  return open ? <div className="integration-settings"><SettingsPanel onClose={() => setOpen(false)} /></div> : <button className="integration-launch" onClick={() => setOpen(true)}><span><strong>{t('settingsDesign.integrations')}</strong><small>{t('settingsDesign.integrationsHint')}</small></span><span aria-hidden="true">↗</span></button>
 }
 
 function CommunitySettings({ state, back, backTo, refresh, history }: SettingsProps) {
@@ -494,7 +495,7 @@ function CommunitySettings({ state, back, backTo, refresh, history }: SettingsPr
     try { await post('/api/notes/configure', { enabled, ...form }); refresh(); back() }
     catch (e) { setMessage(errorText(e)) } finally { setBusy(false) }
   }
-  return <Popup storage={state.storagePath} onHistory={history} saved={t('settings.storageLocation')} onFolder={() => void post('/api/notes/open-folder').catch(e => setMessage(errorText(e)))}>
+  return <Popup settings storage={state.storagePath} onHistory={history} saved={t('settings.storageLocation')} onFolder={() => void post('/api/notes/open-folder').catch(e => setMessage(errorText(e)))}>
     <BackButton back={back} backTo={backTo} /><h1>{t('navigation.settings')}</h1>
     {(message || state.options.credentialError) && <p className="notice" role="alert">{message || state.options.credentialError}</p>}
     {state.active && <p className="notice">{t('settings.changeAfterMeeting')}</p>}
@@ -536,6 +537,8 @@ export function MeetingNotes() {
   const sequence = useRef(-1)
   const mounted = useRef(true)
   const fetching = useRef(false)
+  const actionPending = useRef(false)
+  const [actionBusy, setActionBusy] = useState(false)
   async function refresh() {
     if (fetching.current) return
     fetching.current = true
@@ -573,24 +576,31 @@ export function MeetingNotes() {
   const visibleScreen = needsSetup ? 'settings' : screen
   const navigation = { refresh, openSettings: state && visibleScreen !== 'settings' ? configure : null }
   const historyReviews = state?.reviews.filter(r => (r.title + ' ' + new Date(r.started).toLocaleDateString(uiLocale())).toLocaleLowerCase().includes(search.toLocaleLowerCase())) || []
-  async function action(url: string) { try { await post(url); setMessage(''); await refresh() } catch (e) { setMessage(errorText(e)) } }
+  async function action(url: string) {
+    if (actionPending.current) return
+    actionPending.current = true; setActionBusy(true)
+    try { await post(url); setMessage(''); await refresh() }
+    catch (e) { setMessage(errorText(e)) }
+    finally { actionPending.current = false; setActionBusy(false) }
+  }
   const idle = () => {
     const managed = state?.options.managed === true
     const missing = state && (managed ? !state.options.setupComplete : !state.options.hasSpeechKey || !state.options.hasChatKey)
     const health = state?.health && state.health !== 'ok'
     const heading = !state ? t('idle.connecting') : !state.enabled ? t('idle.setUpNotes') : missing ? managed ? t('idle.setUpDas') : t('idle.azureMissing') : !state.autoStart ? t('idle.autoStartOff') : health ? t('idle.teamsMissing') : state.autoStartSuppressed ? t('idle.paused') : t('idle.ready')
     return <Popup storage={state?.storagePath || ''} onHistory={history} saved={t('idle.fallbackDestination')} onFolder={() => void action('/api/notes/open-folder')} onClose={() => void action('/api/notes/close')}>
-      <div className="notes-status"><span className="status-label"><span className="status-dot" />{heading}</span></div>
-      <p role="note">{t('insights.participantNotice')}</p>
-      <NotesInsights id="next" />
+      <section className="meeting-welcome"><p className="welcome-eyebrow">DAS Meeting Assistant</p><h1>{state && canStart(state) ? t('workspace.readyTitle') : t('navigation.settings')}</h1><p>{t('workspace.readyDescription')}</p><div className="notes-status"><span className="status-label"><span className="status-dot" />{heading}</span></div></section>
+      <p className="participant-notice" role="note">{t('insights.participantNotice')}</p>
+
       {connectionError || message || state?.error ? <p className="notice" role="alert">{connectionError || message || state?.error}</p> : <p className="quiet">{state?.enabled && !missing && state.autoStart && !health && !state.autoStartSuppressed ? t('idle.hintReady') : state && canStart(state) ? t('idle.hintManual') : t('idle.hintNotReady')}</p>}
       {state && (!state.enabled || missing) ? <button className="primary" onClick={configure}>{t('idle.setUpAccess')}</button>
         : state && <div className="notes-start-actions">
-          {canStart(state) && <button className="primary" onClick={() => void action('/api/start')}>{t('idle.startNow')}</button>}
-          {!state.autoStart ? <button onClick={() => void action('/api/auto-start/on')}>{t('common.turnOnAutoStart')}</button>
-            : health ? <button onClick={() => void action(managed ? '/api/notes/connect' : '/api/sign-in')}>{t('common.signInWithMicrosoft')}</button>
+          {canStart(state) && <button className="primary" disabled={actionBusy} onClick={() => void action('/api/start')}>{actionBusy ? t('common.pleaseWait') : t('idle.startNow')}</button>}
+          {!state.autoStart ? <button disabled={actionBusy} onClick={() => void action('/api/auto-start/on')}>{t('common.turnOnAutoStart')}</button>
+            : health ? <button disabled={actionBusy} onClick={() => void action(managed ? '/api/notes/connect' : '/api/sign-in')}>{t('common.signInWithMicrosoft')}</button>
             : (state.autoStartSuppressed || state.error) ? <button onClick={configure}>{t('common.openSettings')}</button> : null}
         </div>}
+      <NotesInsights id="next" />
     </Popup>
   }
   return <Navigation.Provider value={navigation}>
@@ -601,7 +611,7 @@ export function MeetingNotes() {
     {visibleScreen === 'settings' && state && <Settings state={state} back={closeSettings} backTo={returnTo.screen} refresh={refresh} history={history} />}
     {visibleScreen === 'history' && state && <Popup storage={state.storagePath} saved={t('history.savedNotes')} onFolder={() => void action('/api/notes/open-folder')}>
       <button className="back" onClick={back}>{t('history.toCurrent')}</button><h1>{t('navigation.allMeetings')}</h1>
-      <label>{t('history.search')}<input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder={t('history.searchPlaceholder')} /></label>
+      <label>{t('history.search')}<input className="history-search" type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder={t('history.searchPlaceholder')} /></label>
       {message && <p className="notice">{message}</p>}
       {!state.reviews.length && <p className="quiet">{t('history.empty')}</p>}
       {state.reviews.length >= 100 && <p className="quiet">{t('history.last100')}</p>}
