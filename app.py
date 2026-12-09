@@ -3772,6 +3772,10 @@ def _show_notes_window(view: str = "meeting", activate: bool = True) -> None:
                 hidden=True, on_top=False, focus=False, text_select=True)
             STATE.notes_window = window
             def loaded():
+                # WinForms can auto-scale the initial bounds again during load.
+                # Apply the intended outer size once, never on tab navigation.
+                from engine.notes_window import resize
+                resize(window, 400, 420)
                 _present_notes_window(activate)
             def closing():
                 if STATE.quitting:
