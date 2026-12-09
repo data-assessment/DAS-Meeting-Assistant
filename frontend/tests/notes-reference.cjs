@@ -195,7 +195,7 @@ const serveDist = require('./serve-dist.cjs')
     const flag = await page
       .locator('.language-toggle .language-flag:visible')
       .boundingBox()
-    assert.deepEqual([flag.width, flag.height], [20, 17])
+    assert.deepEqual([flag.width, flag.height], [24, 15])
     assert.deepEqual(errors, [])
     console.log(
       'Reference layout: date tiles, German metadata, two rows, no menu logo, narrow and wide bounds passed',

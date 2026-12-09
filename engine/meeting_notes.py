@@ -320,6 +320,8 @@ class Notes:
         self.error = ""
         self.closed = False
         self.jobs = set()
+        self.next_calendar = None
+        self.preparation_candidates = []
         self.next_context = MeetingContext().model_dump()
         from engine.notes_onenote import Publisher
         self.onenote = Publisher(self)
@@ -473,6 +475,13 @@ class Notes:
         if self.closed:
             session.stop()
             raise ValueError(t("notes.errors.shuttingDown"))
+        if self.next_calendar:
+            review.calendar_candidates = [self.next_calendar]
+            review.calendar_selected = self.next_calendar["id"]
+            review.title = self.next_calendar["title"]
+            review.people = self.next_calendar["people"]
+        self.next_calendar = None
+        self.preparation_candidates = []
         self.current = review
         self.next_context = MeetingContext().model_dump()
         self.reviews[review.id] = review

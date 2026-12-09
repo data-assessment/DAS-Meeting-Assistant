@@ -14,6 +14,7 @@ const serveDist = require('./serve-dist.cjs')
       viewport: { width: 520, height: 640 },
       timezoneId:'Europe/Berlin', colorScheme:'light', deviceScaleFactor:1,
     })
+    await page.clock.setFixedTime(new Date('2026-12-08T08:32:00Z'))
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
     const review = {
@@ -60,6 +61,7 @@ const serveDist = require('./serve-dist.cjs')
       },
       reviews: [review],
     }
+    let currentCase = ""
     const requests = []
     await page.route('**/api/**', async (route) => {
       const req = route.request(),
@@ -67,19 +69,33 @@ const serveDist = require('./serve-dist.cjs')
       const body = req.postDataJSON()
       requests.push({ p, body })
       if (p === '/api/notes') return route.fulfill({ json: state })
+      if(p==='/api/notes/preparation/calendar')return route.fulfill({json:{ok:true,candidates:currentCase==='calendar-empty'?[]:[{id:'a',title:'Projekt Atlas · Wochenabstimmung',start:'2026-12-08T08:30:00Z',end:'2026-12-08T09:00:00Z',organizer:'Lena Müller',people:[{name:'Lena Müller'},{name:'Jonas Weber'},{name:'Mara Schmidt'}]},{id:'b',title:'Offene Sprechstunde',start:'2026-12-08T08:00:00Z',end:'2026-12-08T10:00:00Z',organizer:'Jonas Weber',people:Array.from({length:12},(_,i)=>({name:'Synthetic '+i}))}]}})
+      if(p==='/api/jira/context')return route.fulfill({json:{ok:true,projectKey:'ATLAS',title:'Feldzuordnungen für den Testlauf prüfen',description:'',selectedTranscriptId:'notes:atlas',spaces:[{id:'p',key:'ATLAS',name:'Kundenportal'}],organizations:[{id:'o',name:'Nordlicht GmbH'}],defaultOrgId:'o',issueTypes:[{id:'t',name:'Task'}],defaultIssueType:'Task',transcripts:[]}})
+      if(p==='/api/jira/topics')return route.fulfill({json:{ok:true,topics:[{title:'Feldzuordnungen für den Testlauf prüfen'},{title:'Rollback-Plan ergänzen'}]}})
+      if(p==='/api/jira/drafts')return route.fulfill({json:{ok:true,tickets:[{title:'Feldzuordnungen für den Testlauf prüfen',description:'Die zwei offenen Feldzuordnungen vor dem Testlauf prüfen.\n\nErgebnis: geprüfte Zuordnung und dokumentierte Abweichungen.\nTermin: im Meeting nicht festgelegt.',evidence:'„Ich prüfe noch die zwei offenen Feldzuordnungen.“'},{title:'Rollback-Plan ergänzen',description:'Verantwortliche Person noch klären.'}]}})
+      if(p==='/api/crm/context')return route.fulfill({json:{ok:true,crmUrl:'https://synthetic.crm4.dynamics.com',targets:{account:[],contact:[],opportunity:[{id:'o',name:'Nordlicht · Kundenportal 2027'}]},selectedTargetType:'opportunity',selectedTargetId:'o',selectedTranscriptId:'notes:atlas',subject:'Projekt Atlas · Abstimmung zum Testlauf',description:'Der erste Testlauf erfolgt mit einem begrenzten Datensatz. Feldzuordnungen und Rollback-Plan werden vorher geprüft.',sourceText:'Synthetic protocol',sourceHash:'synthetic',sourceKind:'notes',durationMinutes:32,defaultDirection:'outgoing',transcripts:[]}})
+      if(p==='/api/notes/atlas/onenote/targets')return route.fulfill({json:{ok:true,account:'synthetic',notebooks:[{id:'b',label:'Nordlicht · Zusammenarbeit',sectionsUrl:'synthetic-book'}],suggestedBook:'synthetic-book',suggestedSection:'s',reason:'',domain:'synthetic.example',warning:''}})
+      if(p==='/api/notes/onenote/sections')return route.fulfill({json:{ok:true,sections:[{id:'s',name:'Projekt Atlas'}],suggestedSection:'s'}})
+
+      if(p==='/api/retry-transcription/recordings') return route.fulfill({json:{ok:true,language:'de',summarize:true,recordings:nameForRetry()}})
+      function nameForRetry(){return currentCase==='retry-empty'?[]:[{title:'Workshop Kundenportal',id:'Workshop-Kundenportal.wav',startedAt:'2026-12-07T09:00:00Z',durationSeconds:3240}]}
       if (p === '/api/settings')
         return route.fulfill({
           json: {
             ok: true,
             values: {
+              AOAI_ENDPOINT:'https://example.openai.azure.com',AOAI_API_VERSION:'2024-10-21',SUMMARY_MODELS:['summary-primary','summary-fallback'],
               MAX_RECORDING_MINUTES: '240',
-              STT_DICTIONARY: ['Atlas', 'decídalo'],
+              STT_DICTIONARY: currentCase === 'context' ? ['decídalo','Data Assessment Solutions','Projekt Atlas','Mandantenmigration'] : ['Atlas', 'decídalo'],
+              COMPANY_CONTEXT:'Wir beraten Unternehmen bei Datenmigration und digitalen Prozessen. Projekt Atlas betrifft die Einführung eines Kundenportals.',
               JIRA_ENABLED: true,
               JIRA_SERVICE_DESK_KEY: 'ATLAS',
             },
-            schema: [],
+            secretsSet:{AOAI_API_KEY:true},schema: currentCase==='advanced'?[{group:'Azure OpenAI — primary connection',fields:['AOAI_ENDPOINT','AOAI_API_VERSION','AOAI_API_KEY'].map(key=>({key,label:key,type:'text'}))},{group:'Summary',fields:[{key:'SUMMARY_MODELS',label:'Models',type:'list'}]}]:[],
           },
         })
+      if(p==='/api/jira/status')return route.fulfill({json:{ok:true,connected:false}})
+      if(p==='/api/crm/status')return route.fulfill({json:{ok:true,connected:true}})
       if (p === '/api/graph/status')
         return route.fulfill({ json: { ok: true, connected: true } })
       if (p === '/api/notes/insights/next')
@@ -87,11 +103,14 @@ const serveDist = require('./serve-dist.cjs')
           json: {
             ok: true,
             editable: true,
+            privacyPolicy:{retentionAllowed:true,retentionDays:7},
             context: {
               title: '',
               customer: '',
-              project: '',
-              agenda: '',
+              project: currentCase==='prepare'?'Projekt Atlas · Nordlicht GmbH':'',
+              background:'Das Team bereitet die Einführung des neuen Kundenportals vor.',
+              vocabulary:'Atlas, decídalo, Mandant',
+              agenda:'1. Stand der Datenmigration\n2. Verantwortlichkeiten für den Testlauf\n3. Entscheidung zum nächsten Meilenstein',
               template: 'project',
               outputLanguage: 'de',
               retainTranscript: false,
@@ -100,6 +119,7 @@ const serveDist = require('./serve-dist.cjs')
             },
           },
         })
+      if (p==='/api/notes/insights/atlas') return route.fulfill({json:{ok:true,context:{retainTranscript:false,retainEvidence:false},privacyPolicy:{retentionAllowed:true,retentionDays:7},segments:currentCase==='transcript-empty'?[]:[{id:'s1',seconds:728,speaker:'Sprecher A',source:'mic',text:'Die Migration ist vorbereitet. Ich prüfe noch die zwei offenen Feldzuordnungen.'},{id:'s2',seconds:743,speaker:'Sprecher B',source:'loopback',text:'Dann starten wir den Testlauf zuerst mit dem begrenzten Datensatz.'},{id:'s3',seconds:761,speaker:'Sprecher A',source:'mic',text:'Wer ergänzt vorher noch den Rollback-Plan?'}],evidence:[],editable:true,diagnostics:{recognitionLanguage:'Deutsch + English',segmentCount:86,lastSpeechSeconds:1116,warning:'',devices:[{source:'mic',device:'Headset · Windows-Standard',dbfs:-24,receiving:true},{source:'loopback',device:'Kopfhörer · Windows-Standard',dbfs:-31,receiving:true}]}}})
       if (p.endsWith('/rename')) {
         assert.equal(body.expectedTitle, review.title)
         review.title = body.title
@@ -145,6 +165,7 @@ const serveDist = require('./serve-dist.cjs')
           audioSeconds: 1800,
           sessionSeconds: 3600,
         }
+        if(currentCase==='usage-empty') Object.keys(group).forEach(key=>group[key]=0)
         return route.fulfill({
           json: {
             ok: true,
@@ -152,7 +173,7 @@ const serveDist = require('./serve-dist.cjs')
             operations: {
               chat: group,
               batch_stt: group,
-              realtime_stt: { ...group, sessions: 12 },
+              realtime_stt: { ...group, sessions: currentCase==='usage-empty'?0:12 },
             },
           },
         })
@@ -171,7 +192,8 @@ const serveDist = require('./serve-dist.cjs')
         ended: '2026-12-08T10:02:00+01:00',
         customer: 'Nordlicht',
         onenote: { mode: 'onenote', status: 'saved' },
-        draft: { ...review.draft, tasks: [{}, {}, {}] },
+        language:'de',
+        draft: { ...review.draft, summary:'Der Testlauf startet mit einem begrenzten Datensatz.', decisions:'- Der erste Testlauf nutzt einen begrenzten Datensatz.\n- Die vollständige Migration wird nach Prüfung der Ergebnisse freigegeben.', openQuestions:'Wer übernimmt die abschließende Prüfung des Rollback-Plans?', tasks: ['Feldzuordnungen prüfen','Rollback-Plan ergänzen','Ergebnisse des Testlaufs teilen'].map((title,i)=>({id:String(i),title,owner:i===1?'':i===0?'Lena Müller':'Jonas Weber',ownerId:'',recipient:'',due:'',questions:[],uncertainty:'',included:true})) },
       },
       {
         ...review,
@@ -183,28 +205,62 @@ const serveDist = require('./serve-dist.cjs')
         draft: { ...review.draft, openQuestions: 'Termin offen' },
       },
     ]
+    const populatedReviews=structuredClone(state.reviews)
     for (const width of [905, 469, 400])
       for (const [id, name, view] of [
+        ['16','advanced','settings'],['17','retry','meeting'],['17','retry-empty','meeting'],
         ['12', 'settings', 'settings'],
         ['7', 'meetings', 'history'],
         ['2', 'recorder', 'meeting'],
         ['19', 'usage', 'meeting'],
         ['20', 'help', 'meeting'],
+        ['6', 'protocol', 'meeting'],
+        ['6t','protocol-tasks','meeting'],
+        ['13','context','settings'],
+        ['15','privacy','settings'],
+        ['18','audio','settings'],
+        ['3','prepare','meeting'],
+        ['14','connections','settings'],
+        ['8','calendar','meeting'],
+        ['8','calendar-empty','meeting'],
+        ['1','signin','settings'],
+        ['9','onenote','meeting'],
+        ['10','jira','meeting'],
+        ['11','crm','meeting'],
+        ['4','recording','meeting'],
+        ['5','transcript','meeting'],
+        ['5','transcript-empty','meeting'],
+        ['7','meetings-empty','history'],
+        ['2','recorder-empty','meeting'],
+        ['19','usage-empty','meeting'],
       ]) {
+        if(process.env.PIXEL_PAGES && !process.env.PIXEL_PAGES.split(',').includes(name)) continue
+        currentCase = name
+        state.reviews = structuredClone(populatedReviews)
+        state.options.setupComplete=name!=='signin'
+        state.options.onboardingComplete=name!=='signin'
+        state.active = ['audio','recording','transcript','transcript-empty'].includes(name)
+        state.currentId = state.active ? 'atlas' : null
+        if(['recording','transcript','transcript-empty'].includes(name)){state.reviews[0].ended='';state.reviews[0].phase='live'}
         state.reviews[0].onenote =
           id === '7'
             ? { mode: 'onenote', status: 'saved' }
             : { mode: 'local', status: 'ready' }
+        if(['meetings-empty','recorder-empty'].includes(name))state.reviews=[]
+        state.compact = !['6','6t'].includes(id)
         state.uiView = view
         state.uiRequest++
         await page.setViewportSize({ width, height: 1600 })
         await page.goto(
-          `http://127.0.0.1:${server.address().port}/?view=notes&lang=de`,
+          `http://127.0.0.1:${server.address().port}/?view=${id==='17'?'retry':'notes'}&lang=de`,
         )
-        if (id === '12')
+        if (id==='17') await page.locator(name==='retry-empty'?'.empty-state':'.document-preview').waitFor()
+        else if (['12','13','14','15','16','18'].includes(id))
           await page.locator('.chip-terms span').first().waitFor()
-        else if (id === '7') await page.locator('.meeting-list').waitFor()
-        else await page.locator('.recorder-hero').waitFor()
+        else if (id==='1')await page.locator('.signin-page').waitFor()
+        else if (id === '7') await page.locator(name==='meetings-empty'?'.empty-state':'.meeting-list').waitFor()
+        else if (['6','6t'].includes(id)) await page.locator('.protocol-page').waitFor()
+        else await page.locator(name==='recorder-empty'?'.recorder-empty':'.recorder-hero').waitFor()
         if (id === '20') {
           await page.getByRole('button', { name: 'Hilfe', exact: true }).click()
           await page.locator('.docs-panel h1').waitFor()
@@ -213,8 +269,20 @@ const serveDist = require('./serve-dist.cjs')
           await page
             .getByRole('button', { name: 'Nutzung', exact: true })
             .click()
-          await page.locator('.usage-card').first().waitFor()
+          await page.locator(name==='usage-empty'?'.empty-state':'.usage-card').first().waitFor()
         }
+
+        if(id==='16'){await page.getByRole('button',{name:'Verwalten',exact:true}).click();await page.getByRole('button',{name:'Technische Verbindungsdaten →'}).click();await page.locator('.advanced-page .model-row').first().waitFor()}
+        if(id==='14'){await page.getByRole('button',{name:'Verwalten',exact:true}).click();await page.locator('.connections-page').waitFor();await page.waitForTimeout(100)}
+        if(id==='8'){await page.getByRole('button',{name:'Nächstes Meeting vorbereiten',exact:true}).click();await page.getByRole('button',{name:'Outlook-Termin wählen →',exact:true}).click();await page.locator('.calendar-page').waitFor()}
+        if(['9','10','11'].includes(id)){const label=id==='9'?'+ OneNote-Seite':id==='10'?'+ Jira-Ticket':'+ CRM-Eintrag';await page.getByRole('button',{name:label,exact:true}).click();await page.locator('.'+name+'-page').waitFor();if(id==='9')await page.getByRole('button',{name:'Seite in OneNote erstellen',exact:true}).waitFor();if(id==='10'){await page.getByRole('button',{name:'Themen erkennen',exact:true}).click();await page.getByRole('button',{name:'Ticketentwürfe erstellen',exact:true}).click();await page.getByRole('heading',{name:'Ticket 1',exact:true}).waitFor()}await page.waitForTimeout(100)}
+        if(id==='5'){await page.getByRole('button',{name:'Transkript',exact:true}).click();await page.locator('.transcript-page').waitFor();await page.locator(name==='transcript-empty'?'.empty-state':'.transcript-lines').waitFor()}
+        if(name==='protocol-tasks') await page.getByRole('tab',{name:/Aufgaben/}).click()
+        if(name==='context') {await page.getByRole('button',{name:/Unternehmenskontext bearbeiten/}).click();await page.locator('.company-context textarea').first().waitFor();await page.waitForTimeout(100)}
+        if(name==='privacy') {await page.getByRole('button',{name:/Aufbewahrung & Freigaben/}).click();await page.locator('.privacy-page input').first().waitFor();await page.waitForTimeout(100)}
+        if(name==='audio') {await page.getByRole('button',{name:/Audio-Diagnose öffnen/}).click();await page.locator('.audio-bars').first().waitFor()}
+        if(name==='prepare') {await page.getByRole('button',{name:'Nächstes Meeting vorbereiten',exact:true}).click();await page.locator('.preparation-page input').first().waitFor()}
+        await page.mouse.move(0,0)
         fs.writeFileSync(
           `reports/pixel-${name}-${width}-implementation.json`,
           JSON.stringify(
@@ -242,7 +310,7 @@ const serveDist = require('./serve-dist.cjs')
                         'display',
                         'color',
                         'backgroundColor',
-                        'boxShadow',
+                        'boxShadow','accentColor','filter','opacity','colorScheme','appearance',
                       ].map((k) => [k, s[k]]),
                     ),
                   }
@@ -316,7 +384,7 @@ const serveDist = require('./serve-dist.cjs')
                       'display',
                       'color',
                       'backgroundColor',
-                      'boxShadow',
+                      'boxShadow','accentColor','filter','opacity','colorScheme','appearance',
                     ].map((k) => [k, s[k]]),
                   ),
                 }
@@ -338,6 +406,26 @@ const serveDist = require('./serve-dist.cjs')
         await reference.close()
         console.log('Captured', name)
       }
+    if (!process.env.PIXEL_PAGES || process.env.PIXEL_PAGES==='flags') {
+      const flags = await browser.newPage({viewport:page.viewportSize(),deviceScaleFactor:1,colorScheme:'light'})
+      await flags.goto(pathToFileURL(path.resolve(__dirname,'fixtures/approved-mockup/flags.html')).href)
+      for (const language of ['de','en']) {
+        state.options.uiLanguage = language
+        await page.setViewportSize({width:400,height:1600})
+        await flags.setViewportSize(page.viewportSize())
+        await page.goto(`http://127.0.0.1:${server.address().port}/?view=notes&lang=${language}`)
+        const flag = page.locator('.language-toggle:visible img').first()
+        await flag.waitFor()
+        const box = await flag.boundingBox()
+        assert.deepEqual([box.width,box.height],[24,15])
+        await flag.screenshot({path:`reports/flag-${language}-app.png`})
+        // Use the same raster origin for rounded-edge antialiasing.
+        await flags.locator('img').evaluateAll((els,lang)=>els.forEach(el=>el.style.display=el.id===lang?'block':'none'),language)
+        await flags.locator('#'+language).evaluate((image,rect)=>Object.assign(image.style,{position:'absolute',left:rect.x+'px',top:rect.y+'px'}),box)
+        await flags.locator('#'+language).screenshot({path:`reports/flag-${language}-reference.png`})
+      }
+      await flags.close()
+    }
     assert.deepEqual(errors, [], 'No application script errors')
     const python =
       process.env.PYTHON ||

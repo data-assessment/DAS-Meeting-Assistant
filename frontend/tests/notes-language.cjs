@@ -103,14 +103,16 @@ const serveDist = require('./serve-dist.cjs');
       draft:{ summary:'Scope agreed.', decisions:'- Start the pilot.', openQuestions:'- Budget owner?', people:[], tasks:[] } }];
     await page.goto(`http://127.0.0.1:${server.address().port}/?view=notes&lang=de`);
     const editor = page.getByRole('textbox', {name:'Zusammenfassung direkt bearbeiten'});
+    await page.getByRole('button',{name:'Bearbeiten',exact:true}).click();
     await editor.waitFor();
     assert.equal(await editor.inputValue(), 'Scope agreed.\n\nDecisions\n- Start the pilot.\n\nOpen questions\n- Budget owner?');
 
+    await page.getByRole('button',{name:'Fertig',exact:true}).click();
     // A choice switches the whole window at once, while the save is still running.
     saveDelay = 1500;
     await page.getByRole('button', {name:'App-Sprache: Deutsch', exact:true}).click();
     await page.getByRole('menuitemradio', {name:'English'}).click();
-    await page.getByRole('heading', {name:'Summary', exact:true}).waitFor({timeout: 700});
+    await page.getByRole('heading', {name:'Decisions', exact:true}).waitFor({timeout: 700});
     assert.deepEqual(saved, ['en', 'de'], 'the save is still pending');
     await page.waitForFunction(() => document.querySelector('.language-toggle')?.getAttribute('aria-disabled') === 'false');
     assert.deepEqual(saved, ['en', 'de', 'en']);
@@ -152,7 +154,7 @@ const serveDist = require('./serve-dist.cjs');
     await page.getByRole('button', {name:'Zurück', exact:true}).click();
     await page.getByRole('heading', {name:'Meetings', exact:true}).waitFor();
     await page.locator('.history-row').filter({hasText:'Kickoff'}).getByRole('button',{name:'Protokoll \u00f6ffnen',exact:true}).click();
-    await page.getByRole('heading', {name:'Kickoff', exact:true}).waitFor();
+    await page.locator('.protocol-context-title').filter({hasText:'Kickoff'}).waitFor();
     await page.getByRole('button', {name:'Einstellungen', exact:true}).click();
     // The common languages are always listed; Community adds "Other …" for e.g. Swiss German.
     const meetingLanguage = page.getByLabel('Erkennungssprache', {exact:true});
@@ -164,7 +166,7 @@ const serveDist = require('./serve-dist.cjs');
     assert.equal(await meetingLanguage.inputValue(), 'other');
     assert.equal(await page.getByLabel('Sprachcode, z. B. de-CH').inputValue(), 'de-CH');
     await page.getByRole('button', {name:'Zurück', exact:true}).click();
-    await page.getByRole('heading', {name:'Kickoff', exact:true}).waitFor();
+    await page.locator('.protocol-context-title').filter({hasText:'Kickoff'}).waitFor();
     assert.deepEqual(errors, []);
     console.log('Language UI passed: flag dropdown, Escape, switch to English with saved choice, settings gear, separate meeting language, failed save inside the bar, stale poll, initial language, meeting-language notes headings, immediate switch, keyboard menu, settings return, free Community meeting language.');
   } finally {

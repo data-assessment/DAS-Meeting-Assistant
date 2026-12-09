@@ -435,6 +435,7 @@ export default function App() {
   if (showOneNote) {
     return <div className="app popup-shell" ref={popupRef}><OneNoteDialog onClose={() => setShowOneNote(false)} /></div>
   }
+  if (routeView === 'retry') return <RetryTranscriptionDialog onClose={() => location.assign('?view=notes')} />
   if (showRetry) {
     return <div className="app popup-shell" ref={popupRef}><RetryTranscriptionDialog onClose={() => setShowRetry(false)} /></div>
   }

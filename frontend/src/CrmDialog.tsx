@@ -59,7 +59,7 @@ function targetLabel(target: CrmTarget, targetType: TargetType): string {
   return `${target.name}${details.length ? ` — ${details.join(' · ')}` : ''}`
 }
 
-export function CrmDialog({ onClose, initialTranscriptId = "" }: { onClose: () => void; initialTranscriptId?: string }) {
+export function CrmDialog({ onClose, initialTranscriptId = "", meeting }: { onClose: () => void; initialTranscriptId?: string; meeting?: {label:string; change:()=>void} }) {
   const [ctx, setCtx] = useState<Context | null>(null)
   const [transcriptId, setTranscriptId] = useState('')
   const [targetType, setTargetType] = useState<TargetType>('opportunity')
@@ -191,6 +191,18 @@ export function CrmDialog({ onClose, initialTranscriptId = "" }: { onClose: () =
       })
   }
 
+  if (meeting && ctx && !needsConnect && !result) return <div className="mock-detail crm-page">
+    <div className="page-heading"><h1>{tr('exportUI.crmTitle')}</h1></div><div className="meeting-context"><strong>{meeting.label}</strong><button className="text-action" onClick={meeting.change}>{tr('compactActions.change')}</button></div><p className="fine">{tr('exportUI.crmHint')}</p>
+    {err&&<p role="alert">{err}</p>}
+    <section className="surface"><div className="form-grid"><label>{tr('exportUI.recordType')}<select disabled={busy} value={targetType} onChange={e=>changeTargetType(e.target.value as TargetType)}>{(['opportunity','account','contact'] as const).map(type=><option value={type} key={type} disabled={!ctx.targets[type].length}>{tr('exportUI.'+type)}</option>)}</select></label>
+      <label>{tr('exportUI.record')}<SearchableSelect disabled={busy} ariaLabel={tr('exportUI.record')} value={targetId} options={ctx.targets[targetType].map(item=>({value:item.id,label:targetLabel(item,targetType)}))} onChange={id=>rememberTarget(targetType,id)} placeholder={tr('toolUI.searchRecords')}/></label>
+      <label className="full">{tr('toolUI.subject')}<input disabled={busy} maxLength={200} value={subject} onChange={e=>setSubject(e.target.value)}/></label><label className="full">{tr('toolUI.description')}<textarea disabled={busy} rows={3} value={description} onChange={e=>setDescription(e.target.value)}/></label>
+      <label>{tr('exportUI.duration')}<input readOnly value={`${ctx.durationMinutes} ${tr('mockup.minutesFull')}`}/></label><label>{tr('toolUI.direction')}<select disabled={busy} value={direction} onChange={e=>setDirection(e.target.value as 'incoming'|'outgoing')}><option value="outgoing">{tr('toolUI.outgoing')}</option><option value="incoming">{tr('toolUI.incoming')}</option></select></label></div>
+      <label className="check"><input type="checkbox" disabled={busy} checked={attachSource} onChange={e=>setAttachSource(e.target.checked)}/>{tr(ctx.sourceKind==='notes'?'exportUI.attachNotes':'toolUI.attachSource')}{ctx.sourceKind==='notes'?'':ctx.sourceKind+')'}</label>
+      {attachSource&&<div className="document-preview"><span className="eyebrow">{tr('toolUI.attachmentPreview')}</span><pre>{ctx.sourceText}</pre></div>}
+      <p className="fine">{tr('exportUI.crmVisibility')}</p>{ctx.targetWarnings?.map(w=><p role="alert" key={w}>{w}</p>)}</section>
+    <div className="bottom-actions"><button className="action" disabled={busy} onClick={onClose}>{tr('toolUI.cancel')}</button><button className="action primary" disabled={busy||loading||!targetId||!subject.trim()} onClick={create}>{tr(busy?'toolUI.creating':'exportUI.createCall')}</button></div>
+  </div>
   if (result) {
     return (
       <div className="settings workspace-panel crm-dialog integration-dialog">

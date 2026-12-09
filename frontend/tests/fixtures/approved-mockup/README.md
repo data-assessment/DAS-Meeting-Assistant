@@ -1,6 +1,6 @@
 # Approved tab reference fixtures
 
-Recorder, Meetings, Settings and Usage are static rendered content extracted from the
+The 20 page fixtures and six distinct empty states use rendered content from the
 agreed interactive mockup, not generated from the application under test. The original
 runtime-generated Settings page is used (the static template is a different design).
 The fixtures have no remote scripts, accounts, recordings or API calls.
@@ -13,7 +13,7 @@ Explicit later user revisions:
   `desktop-controls.css` removes the reference's mobile-browser enlargement of
   settings inputs/selects and the meeting search field. The original reference
   stylesheet is retained.
-- The flag is reduced to 20 × 17 CSS pixels; the clickable dropdown remains larger.
+- The flag is reduced to 24 × 15 CSS pixels; the clickable dropdown remains larger.
 - `Protokoll & Aufgaben`, never `Minuten & Aufgaben` in German.
 - Help uses section navigation on the left and article content on the right. `help.html`
   and `help.css` describe that later layout; they are not an unchanged capture of the
@@ -22,7 +22,17 @@ Explicit later user revisions:
   includes Usage, and contains the compact flag dropdown. These shell requirements
   are verified by the navigation/language/window tests, outside the content pixel diff.
 
-Only the mock-only `Beispieldaten` marker is omitted from Usage. Matching synthetic
+The expanded fixtures come from the agreed interactive comparison (SHA-256
+`33066e6f50bddb26dd2a2d86b5a24d180dd6b04447792798b45feebb306e448d`).
+Standard and empty are captured wherever the atlas defines them. Protocol also
+has a separate Tasks view. Other pages have one standard layout, with live data.
+
+The reference uses Protocol/Protokoll, actual retention wording and a proposed-source
+label for Jira. Sample-data labels are omitted. The standalone mockup leaves its
+stop icon as an unpainted Lucide placeholder. The recording fixture includes the
+white stop square shown in the approved recording screenshot. Empty retry uses
+Protokoll-Modus. The settings fixtures use the same synthetic schema and permissions
+as the corresponding run. Managed installations omit organization-controlled fields. Matching synthetic
 meeting, connection and usage data are supplied to the application. Production data,
 errors and unavailable-service states remain real and are not replaced with fixtures.
 

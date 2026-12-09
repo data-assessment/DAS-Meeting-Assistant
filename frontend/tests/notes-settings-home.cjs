@@ -207,6 +207,12 @@ const serveDist = require('./serve-dist.cjs')
     const duration = page.getByLabel('Maximale Dauer (Minuten)', {
       exact: true,
     })
+    assert.equal(await duration.getAttribute('step'),'1')
+    await duration.fill('180.5')
+    const writesBefore=requests.filter(r=>r.body).length
+    await page.getByRole('button',{name:'Speichern',exact:true}).click()
+    await page.getByText('Geben Sie eine ganze Zahl ab 0 für die maximale Dauer ein.',{exact:true}).waitFor()
+    assert.equal(requests.filter(r=>r.body).length,writesBefore)
     await duration.fill('180')
     await page.getByRole('button', { name: 'Prüfen', exact: true }).click()
     assert.equal(

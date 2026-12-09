@@ -240,7 +240,7 @@
  .meeting-history-page .meeting-open { grid-column:2; grid-row:2; justify-self:end; font-size:12px; }
  .meeting-history-page .meeting-search-row > button { font-size:12px; }
 }
-.language-switch svg.language-flag { width:20px; height:17px; flex-shrink:0; border-radius:2px; }
+.language-switch .language-flag { width:24px; height:15px; object-fit:cover; flex-shrink:0; border-radius:2px; }
 .reference-settings { font:400 16px/26px 'Segoe UI',Arial,sans-serif; color:#203343; display:flex; flex-direction:column; gap:10px; }
 .meeting-notes .reference-settings .page-heading { padding:0; margin:0; }
 .meeting-notes .reference-settings h1 { font-family:system-ui,'Segoe UI',sans-serif; font-size:19px; font-weight:650; line-height:1.3; margin:0; }
@@ -304,18 +304,18 @@
 .meeting-notes .mini-privacy { margin:0; }
 .meeting-notes .mini-privacy summary { font:500 11px/1.7 'Segoe UI',Arial,sans-serif; color:#607582; }
 .reference-usage { display:flex; flex-direction:column; gap:10px; font:400 16px/26px 'Segoe UI',Arial,sans-serif; color:#203343; }
-.meeting-notes .reference-usage .page-heading { display:grid; gap:4px; padding:0; margin:0; }
-.meeting-notes .reference-usage h1 { font:650 19px/1.3 system-ui,'Segoe UI',sans-serif; margin:0; }
-.meeting-notes .reference-usage .page-heading p { font:400 12px/18px system-ui,'Segoe UI',sans-serif; margin:0; color:#607582; }
-.meeting-notes .reference-usage .usage-card { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:12px; margin:0; border:1px solid #dce5eb; border-radius:8px; background:white; }
-.meeting-notes .reference-usage .usage-card h2 { font:600 13px/1.4 system-ui,'Segoe UI',sans-serif; margin:0; }
-.meeting-notes .reference-usage .usage-card p { font:400 11px/1.55 system-ui,'Segoe UI',sans-serif; margin:0; color:#607582; }
-.meeting-notes .reference-usage .usage-card strong { font:600 20px/26px 'Segoe UI',Arial,sans-serif; color:#203343; }
-.meeting-notes .reference-usage .usage-card small { font:400 11px/17.6px 'Segoe UI',Arial,sans-serif; margin:0; }
-.meeting-notes .reference-usage p.fine { font:400 11px/1.7 system-ui,'Segoe UI',sans-serif; margin:0; color:#607582; }
+:is(.meeting-notes,.workspace-panel) .reference-usage .page-heading { display:grid; gap:4px; padding:0; margin:0; }
+:is(.meeting-notes,.workspace-panel) .reference-usage h1 { font:650 19px/1.3 system-ui,'Segoe UI',sans-serif; margin:0; }
+:is(.meeting-notes,.workspace-panel) .reference-usage .page-heading p { font:400 12px/18px system-ui,'Segoe UI',sans-serif; margin:0; color:#607582; }
+:is(.meeting-notes,.workspace-panel) .reference-usage .usage-card { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:12px; margin:0; border:1px solid #dce5eb; border-radius:8px; background:white; }
+:is(.meeting-notes,.workspace-panel) .reference-usage .usage-card h2 { font:600 13px/1.4 system-ui,'Segoe UI',sans-serif; margin:0; }
+:is(.meeting-notes,.workspace-panel) .reference-usage .usage-card p { font:400 11px/1.55 system-ui,'Segoe UI',sans-serif; margin:0; color:#607582; }
+:is(.meeting-notes,.workspace-panel) .reference-usage .usage-card strong { font:600 20px/26px 'Segoe UI',Arial,sans-serif; color:#203343; }
+:is(.meeting-notes,.workspace-panel) .reference-usage .usage-card small { font:400 11px/17.6px 'Segoe UI',Arial,sans-serif; margin:0; }
+:is(.meeting-notes,.workspace-panel) .reference-usage p.fine { font:400 11px/1.7 system-ui,'Segoe UI',sans-serif; margin:0; color:#607582; }
 .reference-usage .bottom-actions { display:flex; justify-content:space-between; align-items:center; gap:9px; padding-top:8px; }
 .reference-usage .bottom-actions .fine { font:400 11px/1.7 'Segoe UI',Arial,sans-serif; color:#607582; }
-.meeting-notes .reference-usage .action { font:500 12px/18px 'Segoe UI',sans-serif; padding:7px 10px; min-height:0; border:1px solid #dce5eb; border-radius:8px; background:white; color:#203343; }
+:is(.meeting-notes,.workspace-panel) .reference-usage .action { font:500 12px/18px 'Segoe UI',sans-serif; padding:7px 10px; min-height:0; border:1px solid #dce5eb; border-radius:8px; background:white; color:#203343; }
 @media(hover:none){.meeting-notes .compact-meeting-title .meeting-title-editor > button,.meeting-history-page .meeting-title-editor > button{position:static;opacity:1;width:24px;pointer-events:auto}}
 
 /* Exact reference geometry, overriding legacy meeting-view rules. */
@@ -330,10 +330,10 @@
 .meeting-notes .compact-meeting-actions { padding:10px 12px; }
 .meeting-notes .compact-meeting-title { gap:6px; }
 .meeting-notes .mini-privacy summary { padding:0; }
-.meeting-notes .reference-usage .usage-card strong { font-variant-numeric:tabular-nums; }
+:is(.meeting-notes,.workspace-panel) .reference-usage .usage-card strong { font-variant-numeric:tabular-nums; }
 
 .meeting-notes .meeting-history-page > h1 { font-size:19px; line-height:1.3; }
-.meeting-notes .reference-usage .usage-card h2 { color:#203343; }
+:is(.meeting-notes,.workspace-panel) .reference-usage .usage-card h2 { color:#203343; }
 
 .meeting-history-page .history-search { border-radius:7px; color:#203343; }
 .meeting-history-page .history-search::placeholder { color:#607582; opacity:1; }
@@ -375,3 +375,212 @@
 .meeting-notes select option { font:inherit; }
 .meeting-history-page .history-search { font:400 13px/1.6 'Segoe UI',sans-serif; }
 @media(max-width:560px){.meeting-history-page .meeting-list-status{margin-left:58px}}
+
+/* Protocol detail: the rendered page-6 reference, with real editing and export actions. */
+.meeting-notes :is(.protocol-page,.mock-detail) { display:flex; flex-direction:column; gap:10px; min-width:0; font:400 16px/26px 'Segoe UI',Arial,sans-serif; color:#203343; }
+.meeting-notes :is(.protocol-page,.mock-detail) [hidden] { display:none !important; }
+:is(.protocol-page,.mock-detail) .page-heading { display:grid; gap:4px; padding:0; margin:0; }
+.meeting-notes :is(.protocol-page,.mock-detail) h1 { font:650 19px/1.3 'Segoe UI',Arial,sans-serif; letter-spacing:normal; margin:0; }
+.meeting-notes :is(.protocol-page,.mock-detail) h2 { font:600 14px/1.4 'Segoe UI',Arial,sans-serif; margin:0; }
+.meeting-notes :is(.protocol-page,.mock-detail) h3 { font:600 14px/1.5 'Segoe UI',Arial,sans-serif; margin:0; }
+.meeting-notes :is(.protocol-page,.mock-detail) p { font:400 13px/1.7 'Segoe UI',Arial,sans-serif; color:#607582; margin:0; white-space:pre-wrap; }
+:is(.protocol-page,.mock-detail) .meeting-context { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 0; border-bottom:1px solid #dce5eb; font-size:12px; }
+.meeting-notes :is(.protocol-page,.mock-detail) .protocol-context-title { border:0; padding:0; margin:0; background:transparent; min-width:0; text-align:left; font:inherit; color:inherit; border-radius:0; }
+:is(.protocol-page,.mock-detail) .protocol-context-title strong { font-weight:600; overflow-wrap:anywhere; }
+.meeting-notes :is(.protocol-page,.mock-detail) .text-action { border:0; background:transparent; color:#087f78; padding:4px 0; margin:0; border-radius:0; font:500 12px/18px 'Segoe UI',sans-serif; }
+:is(.protocol-page,.mock-detail) .meeting-context > .text-action { flex-shrink:0; }
+:is(.protocol-page,.mock-detail) .local-tabs { display:flex; gap:20px; border-bottom:1px solid #dce5eb; }
+.meeting-notes :is(.protocol-page,.mock-detail) .local-tabs button { border:0; border-bottom:2px solid transparent; padding:8px 0 12px; margin:0; border-radius:0; font:500 13px 'Segoe UI',sans-serif; background:transparent; color:#607582; }
+.meeting-notes :is(.protocol-page,.mock-detail) .local-tabs button.selected { color:#087f78; border-bottom-color:#087f78; }
+:is(.protocol-page,.mock-detail) .count { font-size:10px; background:#eaf5f2; border-radius:4px; padding:2px 5px; margin-left:4px; }
+.meeting-notes :is(.protocol-page,.mock-detail) .surface { display:flex; flex-direction:column; gap:8px; padding:12px; margin:0; min-width:0; background:white; border:1px solid #dce5eb; border-radius:10px; }
+:is(.protocol-page,.mock-detail) .section-title { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+:is(.protocol-page,.mock-detail) .protocol-text { display:grid; gap:12px; font-size:13px; line-height:1.7; overflow-wrap:anywhere; }
+:is(.protocol-page,.mock-detail) .protocol-text ul { margin:0; padding-left:20px; color:#607582; }
+:is(.protocol-page,.mock-detail) .bottom-actions { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:9px; padding-top:8px; }
+:is(.protocol-page,.mock-detail) .actions { display:flex; flex-wrap:wrap; gap:9px; align-items:center; }
+.meeting-notes :is(.protocol-page,.mock-detail) .action { display:flex; align-items:center; justify-content:center; gap:8px; border:1px solid #dce5eb; background:white; color:#203343; border-radius:8px; padding:7px 10px; margin:0; min-height:32px; font:500 12px/18px 'Segoe UI',sans-serif; }
+.meeting-notes :is(.protocol-page,.mock-detail) .action.primary { background:#087f78; border-color:#087f78; color:white; }
+:is(.protocol-page,.mock-detail) .summary-inline-editor { height:320px; min-height:180px; resize:vertical; width:100%; font:400 13px/1.7 'Segoe UI',sans-serif; }
+:is(.protocol-page,.mock-detail) .pill { font:400 10px/normal 'Segoe UI',Arial,sans-serif; padding:4px 7px; border-radius:5px; }
+:is(.protocol-page,.mock-detail) .pill.amber { color:#975d0a; background:#fff0d6; }
+:is(.protocol-page,.mock-detail) .protocol-details { display:flex; flex-direction:column; gap:10px; }
+
+.meeting-notes :is(.protocol-page,.mock-detail) .text-action, .meeting-notes :is(.protocol-page,.mock-detail) .protocol-context-title { min-height:0; }
+.meeting-notes :is(.protocol-page,.mock-detail) h1,.meeting-notes :is(.protocol-page,.mock-detail) h2,.meeting-notes :is(.protocol-page,.mock-detail) h3,.meeting-notes :is(.protocol-page,.mock-detail) p { font-family:system-ui,'Segoe UI',sans-serif; }
+
+:is(.protocol-page,.mock-detail) .review-task { display:grid; gap:10px; padding:14px 0; border-bottom:1px solid #dce5eb; }
+:is(.protocol-page,.mock-detail) .check { display:flex; gap:9px; align-items:start; font:500 12px/1.6 'Segoe UI',Arial,sans-serif; }
+:is(.protocol-page,.mock-detail) .check input[type=checkbox] { width:16px; height:16px; margin:2px 0 0; accent-color:#087f78; }
+.meeting-notes :is(.protocol-page,.mock-detail) .protocol-task-title { padding:0; margin:0; border:0; border-radius:0; background:transparent; min-height:0; font:inherit; text-align:left; color:inherit; }
+:is(.protocol-page,.mock-detail) .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 12px; }
+:is(.protocol-page,.mock-detail) .review-task label { display:grid; gap:6px; font:500 12px/1.6 'Segoe UI',Arial,sans-serif; }
+.meeting-notes :is(.protocol-page,.mock-detail) .review-task select,.meeting-notes :is(.protocol-page,.mock-detail) .review-task input:not([type=checkbox]) { width:100%; min-width:0; padding:9px 10px; border:1px solid #dce5eb; border-radius:8px; background:white; color:#203343; font:400 13px 'Segoe UI',sans-serif; margin:0; }
+.meeting-notes :is(.protocol-page,.mock-detail) .protocol-task-metadata { padding:0; margin:0; border:0; border-radius:0; min-height:0; background:transparent; text-align:left; }
+:is(.protocol-page,.mock-detail) .review-task > .text-action { text-align:left; }
+.protocol-task-dialog { border:1px solid #dce5eb; border-radius:10px; width:min(600px,calc(100vw - 32px)); max-height:85vh; overflow:auto; padding:16px; color:#203343; }
+.protocol-task-dialog::backdrop { background:#20334366; }
+@media(max-width:560px) { :is(.protocol-page,.mock-detail) .form-grid { grid-template-columns:1fr; } }
+
+.reference-usage > p { font:400 12px/1.7 system-ui,'Segoe UI',sans-serif; color:#607582; margin:0; }
+
+.meeting-notes .mock-detail .split { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.meeting-notes .mock-detail label { display:grid; gap:6px; font:500 12px/1.6 'Segoe UI',Arial,sans-serif; margin:0; }
+.meeting-notes .mock-detail input:not([type=checkbox]), .meeting-notes .mock-detail select,.meeting-notes .mock-detail textarea { width:100%; min-width:0; border:1px solid #dce5eb; border-radius:8px; padding:9px 10px; background:white; color:#203343; font:400 13px 'Segoe UI',sans-serif; margin:0; }
+.meeting-notes .mock-detail textarea { resize:vertical; min-height:0; }
+.meeting-notes .mock-detail .fine { font:400 11px/1.7 system-ui,'Segoe UI',sans-serif; color:#607582; }
+.meeting-notes .mock-detail .pill { font:400 10px/26px 'Segoe UI',Arial,sans-serif; padding:2px 6px; background:#eaf5f2; color:#087f78; border-radius:5px; }
+.meeting-notes .mock-detail .policy-row,.meeting-notes .mock-detail .toggle-row { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:12px 0; border-bottom:1px solid #dce5eb; font-size:12px; }
+.mock-detail .policy-row small,.mock-detail .toggle-row small { display:block; font-size:11px; line-height:1.6; color:#607582; margin-top:4px; }
+.meeting-notes .mock-detail input[type=checkbox] { width:16px; height:16px; accent-color:#087f78; margin:0; flex-shrink:0; }
+.meeting-notes .mock-detail .check { display:flex; gap:9px; align-items:start; }
+.meeting-notes .mock-detail .notice { margin:0; padding:12px; border:1px solid #dce5eb; border-radius:8px; background:#eaf5f2; font:400 12px/1.6 'Segoe UI',Arial,sans-serif; }
+.mock-detail .audio-bars { display:flex; align-items:center; gap:4px; height:50px; }
+.mock-detail .audio-bars span { width:8px; height:30%; border-radius:4px; background:#087f78; }
+.mock-detail .audio-bars span:nth-child(3n) { height:80%; }
+.mock-detail .audio-bars span:nth-child(3n+1) { height:50%; }
+.mock-detail .audio-bars.softer span { background:#66a5a0; }
+.mock-detail .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 12px; border:0; margin:0; padding:0; min-width:0; }
+.mock-detail .form-grid .full { grid-column:1/-1; }
+.mock-detail dialog { border:1px solid #dce5eb; border-radius:10px; max-width:calc(100vw - 32px); }
+@media(max-width:560px) { .meeting-notes .mock-detail .split,.mock-detail .form-grid { grid-template-columns:1fr; } }
+
+.meeting-notes .mock-detail .split { grid-template-columns:1fr; gap:10px; }
+.meeting-notes .mock-detail label { display:flex; flex-direction:column; gap:7px; line-height:26px; }
+.meeting-notes .mock-detail input:not([type=checkbox]),.meeting-notes .mock-detail select,.meeting-notes .mock-detail textarea,.meeting-notes .protocol-page .review-task select,.meeting-notes .protocol-page .review-task input:not([type=checkbox]) { border-radius:7px; padding:10px 11px; font:400 13px/1.6 'Segoe UI',sans-serif; }
+.meeting-notes .mock-detail .pill,.protocol-page .pill { display:inline-flex; align-items:center; border-radius:5px; padding:4px 7px; background:#eef2f5; color:#607582; font:400 10px/1.4 'Segoe UI',Arial,sans-serif; white-space:normal; }
+.meeting-notes .mock-detail .pill.good { background:#eaf5f2; color:#177267; }
+.protocol-page .pill.amber { background:#fff1d7; color:#975d0a; }
+.meeting-notes .mock-detail .notice { display:flex; gap:10px; align-items:flex-start; padding:9px 10px; border:0; border-radius:9px; background:#eaf5f2; font:400 11px/1.5 'Segoe UI',Arial,sans-serif; color:#365c58; }
+.meeting-notes .mock-detail .policy-row,.meeting-notes .mock-detail .toggle-row { gap:18px; }
+.meeting-notes .mock-detail .toggle-row { flex-direction:row; }
+.meeting-notes .mock-detail .check { flex-direction:row; }
+.meeting-notes .mock-detail input[type=checkbox] { margin:2px 0 0; }
+.mock-detail .audio-bars { display:flex; gap:4px; height:60px; align-items:center; padding:5px 0; }
+.mock-detail .audio-bars span { flex:1; width:auto; background:#087f78; height:34%; border-radius:3px; opacity:.65; }
+.mock-detail .audio-bars span:nth-child(3n) { height:80%; }
+.mock-detail .audio-bars span:nth-child(2n) { height:56%; opacity:1; }
+.mock-detail .audio-bars.softer { opacity:.6; }
+.mock-detail .audio-bars.softer span { background:#087f78; }
+.protocol-page .review-task label { gap:7px; line-height:26px; }
+:is(.meeting-notes,.workspace-panel) .reference-usage .empty-state { background:white; border:1px solid #dce5eb; border-radius:10px; padding:32px 18px; text-align:center; }
+:is(.meeting-notes,.workspace-panel) .reference-usage .empty-state h2 { font:600 14px/1.4 system-ui,'Segoe UI',sans-serif; margin:0 0 8px; }
+:is(.meeting-notes,.workspace-panel) .reference-usage .empty-state p { font:400 13px/1.7 system-ui,'Segoe UI',sans-serif; color:#607582; }
+
+.meeting-notes .company-context.mock-detail { box-shadow:none; border:0; border-radius:0; padding:0; margin:0; background:transparent; }
+
+.meeting-notes :is(.protocol-page,.mock-detail) h1,.meeting-notes :is(.protocol-page,.mock-detail) h2,.meeting-notes :is(.protocol-page,.mock-detail) h3 { color:#203343; }
+.meeting-notes .protocol-page .protocol-context-title { white-space:normal; flex-shrink:1; }
+.protocol-page .protocol-context-title strong { display:block; }
+.meeting-notes .protocol-page .review-task label { display:flex; flex-direction:column; margin:0; gap:7px; }
+.meeting-notes .mock-detail .check { line-height:1.6; }
+.mock-detail .toggle-row small { font-weight:400; }
+.mock-detail .audio-bars span:nth-child(3n+1) { height:34%; }
+.mock-detail .audio-bars span:nth-child(2n) { height:56%; }
+
+.meeting-notes .mock-detail b { font-weight:600; }
+.meeting-notes .mock-detail .action.danger { background:#fff5f3; color:#a33c36; border-color:#e6c6bf; }
+.protocol-page .pill.amber { color:#8a5412; }
+.protocol-page input::placeholder,.mock-detail input::placeholder,.mock-detail textarea::placeholder { color:#607582; opacity:1; }
+
+.recorder-quick-actions { display:flex; flex-wrap:wrap; gap:9px; }
+.meeting-notes .recorder-quick-actions button { padding:7px 10px; font:500 12px/18px 'Segoe UI',sans-serif; border:1px solid #dce5eb; border-radius:8px; background:white; color:#203343; }
+.mock-detail .search-row { display:flex; gap:10px; align-items:flex-end; }
+.mock-detail .grow { flex:1; min-width:0; }
+.mock-detail .transcript-lines article { display:grid; grid-template-columns:48px minmax(0,1fr); gap:12px; padding:16px 0; border-bottom:1px solid #dce5eb; }
+.mock-detail .transcript-lines .timestamp { font-size:11px; color:#607582; }
+.mock-detail .transcript-lines h3 span { font-size:11px; font-weight:400; color:#607582; }
+.mock-detail pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+
+/* Empty states use the same compact surface geometry as the approved mockup. */
+.meeting-notes .empty-state, .workspace-panel .empty-state {
+  display:grid; justify-items:center; gap:8px; text-align:center;
+  padding:12px; background:#fff; border:1px solid #dce5eb; border-radius:10px;
+}
+.meeting-notes .empty-state .symbol, .workspace-panel .empty-state .symbol {width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:#eaf5f2;color:#087f78}
+.meeting-notes .empty-state h2, .workspace-panel .empty-state h2 {margin:0;font:600 14px/1.4 system-ui,'Segoe UI',sans-serif;color:#203343}
+.meeting-notes .empty-state p, .workspace-panel .empty-state p {margin:0;font:400 13px/1.7 system-ui,'Segoe UI',sans-serif;color:#607582}
+:is(.meeting-notes,.workspace-panel) .reference-usage .empty-state {padding:12px}
+:is(.meeting-notes,.workspace-panel) .reference-usage .empty-state h2 {margin:0}
+.meeting-notes .empty-state .action {font:500 12px/1.5 'Segoe UI',sans-serif;min-height:32px;padding:7px 10px;border-radius:8px}
+
+.meeting-notes .empty-state .action.primary {background:#087f78;border-color:#087f78;color:white}
+
+.meeting-notes .mock-detail .form-grid.three {grid-template-columns:repeat(3,minmax(0,1fr))}
+.meeting-notes .mock-detail .divider {height:1px;background:#dce5eb;margin:0}
+.meeting-notes .mock-detail .jira-first-draft {display:flex;flex-direction:column;gap:8px}
+.meeting-notes .mock-detail .source-note {padding:10px 12px;border-left:2px solid #087f78;background:#f3f6f8;font:13px/1.7 'Segoe UI',sans-serif;color:#607582}
+.meeting-notes .mock-detail .source-note span {display:block;font-size:10px;color:#087f78;margin-bottom:4px}
+@media(max-width:560px){.meeting-notes .mock-detail .form-grid.three {grid-template-columns:1fr}}
+.meeting-notes .mock-detail .surface.empty-state {display:grid;justify-items:center}
+
+.meeting-notes .mock-detail .transcript-lines article {display:flex;gap:18px;padding:17px 0}
+.meeting-notes .mock-detail .transcript-lines .timestamp {font-variant-numeric:tabular-nums;padding-top:4px;color:#087f78}
+.meeting-notes .mock-detail .transcript-lines p {margin-top:6px;color:#203343}
+.meeting-notes.notes-mini .recorder-hero.is-recording .mini-timer {font:400 25px/1.3 'Segoe UI',Arial,sans-serif;font-variant-numeric:tabular-nums;color:#203343}
+.meeting-notes .recorder-hero.is-recording .status-label {line-height:1.4;display:inline;color:#b33c32}
+.meeting-notes .recorder-quick-actions {gap:6px}
+.meeting-notes .recorder-quick-actions button {flex:1 1 auto}
+.meeting-notes .mini-privacy-stop {font:500 12px/1.5 'Segoe UI',sans-serif;color:#a33c36}
+
+.meeting-notes.notes-mini .recorder-hero.is-recording .status-label {display:flex;background:#fff0ee;gap:normal}
+.meeting-notes.notes-mini .mini-privacy-stop {font:500 12px/1.5 'Segoe UI',sans-serif;color:#a33c36}
+
+.meeting-notes .mock-detail .choice-row {display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+.meeting-notes .mock-detail .choice {font:500 12px/1.5 'Segoe UI',sans-serif;padding:7px 10px;border:1px solid #dce5eb;border-radius:8px;color:#203343;background:white}
+.meeting-notes .mock-detail .choice.selected {border-color:#087f78;color:#087f78;background:#eaf5f2}
+.meeting-notes .mock-detail .document-preview {padding:17px;border:1px dashed #dce5eb;border-radius:8px;background:#f3f6f8;display:flex;flex-direction:column;gap:7px}
+.meeting-notes .mock-detail .eyebrow {font-size:10px;letter-spacing:1.4px;font-weight:600;color:#087f78}
+
+.meeting-notes .mock-detail .document-preview {padding:18px;border:0;border-radius:9px}
+.meeting-notes .mock-detail .document-preview .pill {align-self:flex-start}
+.meeting-notes .mock-detail .source-note {padding:10px 13px;font-size:12px;line-height:1.6}
+.meeting-notes .mock-detail .surface details {border-top:1px solid #dce5eb;padding-top:12px}
+.meeting-notes .mock-detail details>summary {font-size:12px;font-weight:500;line-height:1.7}
+
+.meeting-notes .mock-detail .selectable {display:flex;flex-direction:row;gap:14px;align-items:flex-start;border-bottom:1px solid #dce5eb;padding:14px 0}
+.meeting-notes .mock-detail .selectable input[type=radio] {width:16px;height:16px;margin:2px 0;accent-color:#087f78}
+.meeting-notes .mock-detail .avatar-stack {display:flex;align-items:center;gap:5px;margin-top:12px}
+.meeting-notes .mock-detail .avatar-stack span {width:25px;height:25px;border-radius:50%;display:grid;place-items:center;background:#eaf5f2;font-size:9px;color:#087f78}
+.meeting-notes .mock-detail .avatar-stack small {margin-left:5px;color:#607582}
+
+.meeting-notes .compact-onenote {padding:0;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+.meeting-notes .crm-page .search-select-toggle {display:none}
+.meeting-notes .mock-detail .meeting-context strong {font-weight:600}
+.meeting-notes .mock-detail .choice {padding:9px 13px}
+
+.meeting-notes .calendar-page .selectable p {font-weight:500}
+.meeting-notes .protocol-warning {margin:0;color:#815415;font-size:12px;line-height:18px}
+.meeting-notes .protocol-warning summary {width:fit-content;cursor:pointer;font-weight:600}
+.meeting-notes .protocol-warning p {margin:5px 0;color:#506171}
+.meeting-notes .calendar-page small {font-size:11px;line-height:1.6}
+.meeting-notes .signin-only {padding:18px 14px;gap:10px}
+.meeting-notes .signin-only h1 {line-height:1.2}
+
+.meeting-notes .mock-detail .connection {display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:16px 0;border-bottom:1px solid #dce5eb}
+.meeting-notes .mock-detail .connection>div {flex:1;min-width:160px}
+.meeting-notes .mock-detail .connection .pill {margin-top:7px}
+.meeting-notes .mock-detail .service-logo {display:grid;place-items:center;width:35px;height:35px;font-size:16px;font-weight:600;border-radius:9px;background:#eaf5f2;color:#087f78}
+.meeting-notes .mock-detail .service-logo.blue {background:#e9f1ff;color:#245fa7}
+.meeting-notes .mock-detail .service-logo.violet {background:#f0edff;color:#6553a3}
+
+.meeting-notes .mock-detail .text-action {text-align:left}
+.meeting-notes .mock-detail .pill.amber {background:#fff1d7;color:#8a5412}
+.meeting-notes .calendar-page .selectable>div {line-height:17.6px}
+.meeting-notes .calendar-page .avatar-stack {line-height:26px}
+
+.meeting-notes .advanced-page .model-row {display:flex;gap:12px;align-items:center;font-size:12px;padding:11px 0;border-bottom:1px solid #dce5eb;flex-wrap:wrap}
+.model-row>span:first-child {color:#607582}
+.model-row>b {flex:1}
+.meeting-notes .advanced-page .advanced-all {display:block}
+.advanced-all>summary {cursor:pointer}
+.meeting-notes .advanced-page details.advanced-all:not([open]) {padding-bottom:20px}
+.meeting-notes .calendar-page input[type=radio] {color-scheme:light dark;background:transparent}
+.retry-window {width:100%;align-self:stretch}
+
+.advanced-all[open]>details {margin-top:8px}
+.retry-window {height:100%;overflow:auto}
+
+#root:has(>.retry-window) {align-items:stretch;justify-content:flex-start}
+.meeting-notes.retry-window {width:100%;max-width:none;flex:1}
+.meeting-notes.retry-window .notes-content {width:100%;max-width:none;margin:0}

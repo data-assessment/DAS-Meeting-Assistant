@@ -45,8 +45,8 @@ evidence, real resource IDs, account names and operational logs outside the publ
 
 ## Mockup regression
 
-`node frontend/tests/notes-pixel-comparison.cjs` compares the five tab content views
-with the reviewed static fixtures at 905 and 400 CSS pixels. It requires the built
+`node frontend/tests/notes-pixel-comparison.cjs` compares the 20 mockup pages, six empty states and the Protocol task view
+with the reviewed fixtures at 905, 469 and 400 CSS pixels. It requires the built
 frontend, Playwright/Edge and the repository Python environment with Pillow.
 The report is `reports/pixel-comparison.html`; mismatched pixels or geometry fail the
 check. See `frontend/tests/fixtures/approved-mockup/README.md` for source provenance,

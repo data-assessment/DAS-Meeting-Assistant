@@ -1541,6 +1541,7 @@ async def _retry_transcription_job(
     ended_at: datetime.datetime,
     stt_engine: str,
     language: str,
+    summarize_afterwards: bool | None = None,
 ) -> None:
     loop = asyncio.get_running_loop()
     transcript_text: str | None = None
@@ -1583,7 +1584,7 @@ async def _retry_transcription_job(
         )
         transcript_text, transcript_segments, transcript_note = cleanup
 
-        if config.SUMMARIZE:
+        if (config.SUMMARIZE if summarize_afterwards is None else summarize_afterwards):
             summary_input = (
                 _segments_text(transcript_segments) or transcript_text
             )
@@ -2451,17 +2452,23 @@ async def transform_text(payload: dict) -> dict:
 
 @api.get("/api/retry-transcription/recordings")
 async def retry_transcription_recordings() -> dict:
-    return {"ok": True, "recordings": _list_recordings()}
+    return {"ok": True, "recordings": [] if NOTES.enabled else _list_recordings(), "language": STATE.language, "summarize": config.SUMMARIZE}
 
 
 @api.post("/api/retry-transcription/start")
 async def retry_transcription_start(payload: dict) -> dict:
+    if NOTES.enabled:
+        return {"ok": False, "error": "Retry is available only in recording mode"}
     recording_id = os.path.basename(payload.get("recordingId", ""))
     if not recording_id.lower().endswith(".wav"):
         return {"ok": False, "error": "Choose a WAV recording"}
     audio_path = os.path.join(config.AUDIO_DIR, recording_id)
     if not os.path.isfile(audio_path):
         return {"ok": False, "error": "Recording not found"}
+    language = payload.get("language", STATE.language)
+    summarize_afterwards = payload.get("summarize", config.SUMMARIZE)
+    if language not in (STATE.language, "", "de", "en") or not isinstance(summarize_afterwards, bool):
+        return {"ok": False, "error": "Invalid transcription options"}
     started_at = _recording_started_at(audio_path)
     duration = _recording_duration(audio_path)
     ended_at = started_at + datetime.timedelta(seconds=duration or 0)
@@ -2476,7 +2483,8 @@ async def retry_transcription_start(payload: dict) -> dict:
         started_at,
         ended_at,
         STATE.stt_engine,
-        STATE.language,
+        language,
+        summarize_afterwards,
     ))
     await broadcast()
     return {"ok": True, "jobId": job.id}

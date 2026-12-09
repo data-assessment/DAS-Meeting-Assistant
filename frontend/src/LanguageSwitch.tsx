@@ -1,4 +1,6 @@
-import { useEffect, useId, useReducer, useRef, useState, type KeyboardEvent } from 'react'
+import flagDE from './assets/flag-de.svg'
+import flagGB from './assets/flag-en.svg'
+import { useEffect, useReducer, useRef, useState, type KeyboardEvent } from 'react'
 import { appLanguage, cancelAppLanguage, chooseAppLanguage, subscribeAppLanguage, t, type AppLanguage } from './i18n'
 async function post(url: string, body: unknown) {
   const response = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})
@@ -6,20 +8,8 @@ async function post(url: string, body: unknown) {
   if (!response.ok || data.ok === false) throw new Error(data.error || t('errors.actionFailed'))
 }
 const errorText = (error: unknown) => error instanceof Error ? error.message : t('errors.actionFailed')
-function FlagDE() {
-  return <svg className="language-flag" preserveAspectRatio="none" viewBox="0 0 5 3" aria-hidden="true" focusable="false"><path fill="#000" d="M0 0h5v1H0z" /><path fill="#dd0000" d="M0 1h5v1H0z" /><path fill="#ffce00" d="M0 2h5v1H0z" /></svg>
-}
-function FlagGB() {
-  const id = useId()
-  return <svg className="language-flag" preserveAspectRatio="none" viewBox="0 0 60 30" aria-hidden="true" focusable="false">
-    <clipPath id={id}><path d="M30 15h30v15zv15H0zH0V0zV0h30z" /></clipPath>
-    <path fill="#012169" d="M0 0h60v30H0z" />
-    <path stroke="#fff" strokeWidth="6" d="M0 0l60 30m0-30L0 30" />
-    <path stroke="#c8102e" strokeWidth="4" clipPath={`url(#${id})`} d="M0 0l60 30m0-30L0 30" />
-    <path stroke="#fff" strokeWidth="10" d="M30 0v30M0 15h60" />
-    <path stroke="#c8102e" strokeWidth="6" d="M30 0v30M0 15h60" />
-  </svg>
-}
+function FlagDE() { return <img className="language-flag" src={flagDE} alt="" aria-hidden="true" /> }
+function FlagGB() { return <img className="language-flag" src={flagGB} alt="" aria-hidden="true" /> }
 // Language names stay in their own language, so the switch is readable in either UI language.
 const LANGUAGES = [['de', 'Deutsch', FlagDE], ['en', 'English', FlagGB]] as const
 export function LanguageSwitch({ refresh = async () => {} }: { refresh?: () => Promise<void> }) {

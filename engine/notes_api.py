@@ -58,6 +58,28 @@ def install(app):
         except Exception:
             return {"ok": False, "error": t("api.errors.audioDevicesLoadFailed")}
 
+    @api.get("/api/notes/preparation/calendar")
+    async def preparation_calendar():
+        import datetime as dt
+        from engine.notes_people import resolve_people
+        result = await asyncio.to_thread(resolve_people, dt.datetime.now(dt.timezone.utc))
+        if result.access_needed:
+            return {"ok": False, "error": t("api.errors.calendarAccess")}
+        app.NOTES.preparation_candidates = result.candidates
+        return {"ok": True, "candidates": [{**{k: c.get(k, "") for k in ("id", "title", "start", "end", "organizer")}, "people": c.get("people") or []} for c in result.candidates]}
+
+    @api.post("/api/notes/preparation/calendar")
+    async def preparation_calendar_select(request: Request):
+        identity = (await body(request)).get("id")
+        if identity == "":
+            app.NOTES.next_calendar = None
+            return {"ok": True}
+        selected = next((c for c in app.NOTES.preparation_candidates if c["id"] == identity), None)
+        if selected is None:
+            return JSONResponse({"ok": False, "error": t("api.errors.appointmentAssignFailed")}, status_code=409)
+        app.NOTES.next_calendar = selected.copy()
+        return {"ok": True, "title": selected["title"]}
+
     @api.get("/api/notes/insights/{identity}")
     async def insights(identity: str, transcript: bool = False):
         from engine.notes_insights import diagnostics, segments

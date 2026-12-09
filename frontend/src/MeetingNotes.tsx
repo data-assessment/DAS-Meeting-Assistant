@@ -1,19 +1,22 @@
+import { AudioDiagnostics, PrivacySettings } from './SettingsDetails'
+import { MeetingPreparation } from './MeetingPreparation'
+import { ProtocolTasks } from './ProtocolTasks'
+import { ProtocolText } from './ProtocolText'
 import { RecorderIcon } from './RecorderIcon'
 import { NotesSettingsHome } from './NotesSettingsHome'
 import { createContext, useContext, useEffect, useReducer, useRef, useState, type ReactNode } from 'react'
 import './meeting-notes.css'
 import { LanguageSwitch } from './LanguageSwitch'
-import { WorkspaceChrome } from './WorkspaceChrome'
 import { DocsDialog } from './DocsDialog'
 import { UsageDialog } from './UsageDialog'
 import { NotesInsights } from './NotesInsights'
 import { JiraDialog } from './JiraDialog'
 import { CrmDialog } from './CrmDialog'
 import { SettingsPanel } from './Settings'
-import { NotesOneNote, oneNoteSavedLabel, type OneNoteState } from './NotesOneNote'
+import { NotesOneNote, type OneNoteState } from './NotesOneNote'
 import { NotesCalendar, type CalendarContext, type CalendarCandidate } from './NotesCalendar'
 
-import { NotesTasks, unresolved, type Draft, type Person, type Task } from './NotesTasks'
+import { type Draft, type Person, type Task } from './NotesTasks'
 import { setAppLanguage, subscribeAppLanguage, t, tIn, uiLocale } from './i18n'
 type Review = { customer?: string; displayTitle?: string; language?: string; onenote?: OneNoteState; calendarContext?: CalendarContext | null; calendarSelected?: boolean; calendarAccessNeeded?: boolean; calendarNote?: string; calendarCandidates?: CalendarCandidate[]; peopleAccessNeeded?: boolean; people: Person[]; peopleNote: string; id: string; title: string; started: string; ended: string; status: string; error: string; warning: string;
   draft: Draft | null; tasksEditable?: boolean; busy: boolean; canSummarize: boolean; sourceCharacters: number; savedPath: string;
@@ -146,7 +149,7 @@ const Navigation = createContext<{ refresh: () => Promise<void>; openSettings: (
 
 function SettingsButton() {
   const { openSettings, current, onboarding } = useContext(Navigation)
-  if (!openSettings) return current === 'settings' && !onboarding ? <button aria-current="page" disabled>{t('navigation.settings')}</button> : null
+  if (!openSettings) return current === 'settings' && !onboarding ? <button aria-current="page" onClick={() => window.dispatchEvent(new Event('notes:settings-home'))}>{t('navigation.settings')}</button> : null
   const label = t('navigation.settings')
   return <button className="settings-button" title={label} aria-label={label} onClick={openSettings}>
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
@@ -191,7 +194,7 @@ function Popup({ children, storage, saved, error, onFolder, onHistory, documentN
 
 function elapsed(started: string) {
   const seconds = Math.max(0, Math.floor((Date.now() - new Date(started).getTime()) / 1000))
-  return `${Math.floor(seconds / 60).toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}`
+  return `${Math.floor(seconds / 3600).toString().padStart(2, '0')}:${(Math.floor(seconds / 60)%60).toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}`
 }
 function meetingDuration(review: Review, full = false) {
   if (!review.ended) return ''
@@ -206,11 +209,6 @@ function documentText(d: Draft, language?: string) {
     d.openQuestions && tIn(language, 'summary.sections.openQuestions') + '\n' + d.openQuestions].filter(Boolean).join('\n\n')
 }
 function Spinner() { return <span className="notes-spinner" aria-hidden="true" /> }
-function ResizeIcon({ expanded }: { expanded: boolean }) {
-  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-    {expanded ? <path d="M4 4l6 6m0-6v6H4m16 10l-6-6m0 6v-6h6" /> : <path d="M10 10L4 4m0 6V4h6m4 10l6 6m0-6v6h-6" />}
-  </svg>
-}
 // Copy progress markers; translated at render time, so a language switch mid-copy stays consistent.
 const copying = '\u0000copying', copied = '\u0000copied'
 function ReviewPanel({ review, visible, current, state, history, configure, refresh, connectionError }: {
@@ -221,27 +219,24 @@ function ReviewPanel({ review, visible, current, state, history, configure, refr
   const edit = useDraft(review)
   const [integration, setIntegration] = useState<'jira' | 'crm' | null>(null)
   const [sourceRequest, setSourceRequest] = useState<{ taskId: string; sequence: number }>()
-  const [expanded, setExpanded] = useState(false)
+  const [tab, setTab] = useState<'summary' | 'tasks'>('summary')
+  const [editing, setEditing] = useState(false), [details, setDetails] = useState(false), [showOneNote, setShowOneNote] = useState(false)
   const [copyState, setCopyState] = useState(''), [copyError, setCopyError] = useState(false)
   const [message, setMessage] = useState(''), [actionBusy, setActionBusy] = useState(false)
   if (!visible) return null
-  if (integration === 'jira') return <WorkspaceChrome><JiraDialog initialTranscriptId={'notes:' + review.id} onClose={() => setIntegration(null)} /></WorkspaceChrome>
-  if (integration === 'crm') return <WorkspaceChrome><CrmDialog initialTranscriptId={'notes:' + review.id} onClose={() => setIntegration(null)} /></WorkspaceChrome>
+  if (integration === 'jira') return <Popup saved="" storage={state.storagePath} onFolder={()=>{}} footer={null}><JiraDialog meeting={{label:`${review.title} · ${new Date(review.started).toLocaleDateString(uiLocale(),{day:'2-digit',month:'2-digit',year:'numeric'})} · ${meetingDuration(review)}`,change:history}} initialTranscriptId={'notes:' + review.id} onClose={() => setIntegration(null)} /></Popup>
+  if (integration === 'crm') return <Popup saved="" storage={state.storagePath} onFolder={()=>{}} footer={null}><CrmDialog meeting={{label:`${review.title} · ${new Date(review.started).toLocaleDateString(uiLocale(),{day:'2-digit',month:'2-digit',year:'numeric'})} · ${meetingDuration(review)}`,change:history}} initialTranscriptId={'notes:' + review.id} onClose={() => setIntegration(null)} /></Popup>
   const oneNote = review.onenote || { mode: 'local', status: 'ready' } as OneNoteState
   const published = oneNote.status === 'saved'
   const d = edit.draft, live = state.currentId === review.id && state.active && !review.ended
   const finalizing = !!review.ended && review.busy
   const complete = review.phase === 'complete' && !live && !review.busy
-  const issue = connectionError || review.error || review.warning || (current && state.error) || ''
   const saveError = edit.error || review.storeError
-  const count = d?.tasks.filter(unresolved).length || 0
-  const selected = d?.tasks.filter(t => t.included !== false).length || 0
+  const count = d?.tasks.filter(task=>task.included!==false&&!task.owner.trim()).length || 0
   const title = connectionError ? t('meeting.status.clientUnreachable') : live ? t('meeting.status.inProgress') : finalizing ? t('meeting.status.processing') : complete ? t('meeting.status.notesReady') : t('meeting.status.incomplete')
   const statusError = !!connectionError || (!live && !finalizing && !complete)
-  const saved = !saveError && oneNote.mode === 'onenote' ? published ? oneNoteSavedLabel(oneNote) : ['preparing', 'sending'].includes(oneNote.status) ? t('meeting.save.savingToOneNote') : oneNote.status === 'uncertain' ? t('common.savedLocallyOneNoteUnconfirmed') : oneNote.error ? t('meeting.save.savedLocallyNotInOneNote') : complete ? t('meeting.save.startingOneNoteSave') : t('meeting.save.draftSavedOneNoteLater') : saveError ? t('meeting.save.notSavedYet') : edit.saving ? t('common.savingChanges') : !d ? t('meeting.save.savedAutomatically') : live || finalizing ? t('meeting.save.preliminarySaved') : t('meeting.save.savedOnPc')
   const savedTime = edit.savedAt ? new Date(edit.savedAt).toLocaleTimeString(uiLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : ''
   const saveLabel = saveError ? t('common.notSaved') : edit.saving ? t('summary.saving') : savedTime ? t('summary.savedAt', { time: savedTime }) : t('summary.savedAutomatically')
-  const summaryStatus = published ? t('summary.status.savedVersion') : (issue && !complete) ? t('summary.status.checkProcessing') : finalizing ? t('summary.status.creatingFinal') : d ? complete ? t('summary.status.editDirectly') : t('summary.status.updatedContinuously') : live ? t('summary.status.processingConversation') : t('summary.status.noneAvailable')
   async function action(url: string) {
     setActionBusy(true); setMessage('')
     try { await post(url); refresh() } catch (e) { setMessage(errorText(e)) }
@@ -252,54 +247,65 @@ function ReviewPanel({ review, visible, current, state, history, configure, refr
     try { await post(`/api/notes/${review.id}/copy`); setCopyState(copied) }
     catch (e) { setCopyState(errorText(e)); setCopyError(true) }
   }
+  const compactWarning = !complete && !live && !finalizing && !connectionError &&
+    !review.autoRetry && !review.canSummarize && !message && (review.error || review.warning)
   const notices = <>
     {connectionError && <div className="notice" role="alert">{t('meeting.notices.connectionUnconfirmed')}</div>}
     {!!saveError && <div className="notice" role="alert"><strong>{t('common.notesNotSaved')}</strong><p>{saveError}</p>{edit.blocked && <button onClick={edit.retry}>{t('common.retry')}</button>}</div>}
-    {(review.error || review.warning || message) && <div className="notice" role="alert"><p>{message || review.error || review.warning}</p>
+    {!compactWarning && (review.error || review.warning || message) && <div className="notice" role="alert"><p>{message || review.error || review.warning}</p>
       {review.autoRetry ? <p>{t('meeting.notices.autoRetry')}</p> : review.canSummarize && <button disabled={review.busy} onClick={() => void action(`/api/notes/${review.id}/summarize`)}>{t('common.retry')}</button>}</div>}
     {current && state.error && <div className="notice" role="alert"><p>{state.error}</p><button onClick={configure}>{t('common.openSettings')}</button></div>}
     {current && state.health !== 'ok' && !connectionError && <div className="notice" role="alert"><p>{t('meeting.notices.teamsUnreachable')}</p>{state.health === 'auth' && <button onClick={() => void action('/api/sign-in')}>{t('common.signInWithMicrosoft')}</button>}</div>}
   </>
-  return <Popup expanded={expanded} storage={state.storagePath} saved={saved} onHistory={history} onFolder={() => void action('/api/notes/open-folder')}
-    footer={<>
-      <span className={saveError ? 'notes-error' : 'quiet'} role="status">{saveError ? t('common.notesNotSaved') : edit.saving ? t('common.savingChanges') : live ? t('meeting.footer.recordingContinues') : finalizing ? t('meeting.footer.processingContinues') : saved}</span>
-      <button className="primary" disabled={edit.saving || edit.blocked} onClick={() => void action('/api/notes/close')}>{t('common.closeMeetingWindow')}</button>
-    </>}>
-    <div className="notes-status"><span className={'status-label' + (statusError ? ' notes-error' : '')}><span className="status-dot" />{title}</span>
-      {live && <><span className="notes-time">{elapsed(review.started)}</span><button disabled={actionBusy} onClick={() => void action('/api/stop')}>{t('meeting.stop')}</button><button disabled={actionBusy} onClick={() => void action(`/api/notes/insights/${review.id}/stop-processing`)}>{t('insights.stopProcessing')}</button></>}
-      {current && !live && canStart(state) && <button className="notes-start" disabled={actionBusy} onClick={() => void action('/api/start')}>{t('meeting.startNew')}</button>}
-    </div>
-    <MeetingTitle key={review.id} review={review} refresh={refresh} heading /><div className="meeting-date">{t('meeting.recording')} {new Date(review.started).toLocaleString(uiLocale(), { dateStyle: 'medium', timeStyle: 'short' })}</div>
-    <NotesOneNote id={review.id} value={oneNote} complete={complete} ended={!!review.ended} savedLocally={!!review.savedPath && !saveError} revision={review.revision} disabled={edit.saving || edit.blocked || !!saveError || !!connectionError} refresh={refresh}
-      storage={state.storagePath} documentName={review.documentName} onFolder={() => void action('/api/notes/open-folder')} />
-    <NotesCalendar key={review.id} id={review.id} selected={review.calendarSelected} context={review.calendarContext}
-      candidates={review.calendarCandidates} accessNeeded={review.calendarAccessNeeded} note={review.calendarNote}
-      locked={['preparing', 'sending', 'uncertain', 'saved'].includes(oneNote.status)} refresh={refresh} />
-    {notices}
-    <NotesInsights key={review.id} id={review.id} visible={visible} sourceRequest={sourceRequest} />
-    {review.ended && d && !review.busy && <div className="notes-more">
-      <button onClick={() => setIntegration('jira')}>Jira</button>
-      <button onClick={() => setIntegration('crm')}>Dynamics 365</button>
-    </div>}
-    <div>
-      <section className="summary-card" aria-label={t('summary.title')}>
-        <div className="summary-heading"><div className="summary-heading-copy"><h2>{live ? t('summary.live') : t('summary.title')}</h2>{d && (review.editable ? <span className={saveError ? 'notes-error inline-save' : 'inline-save'} role="status">{saveLabel}</span> : <span className="provisional">{published ? t('summary.inOneNote') : complete ? t('summary.transferring') : t('summary.preliminary')}</span>)}</div>
-          {d && <button className="summary-size-toggle" aria-expanded={expanded} aria-controls={`summary-${review.id}`} onClick={() => setExpanded(value => !value)}><ResizeIcon expanded={expanded} />{expanded ? t('summary.collapse') : t('summary.expand')}</button>}
-        </div>
-        <div className="summary-state" role="status">{!issue && (finalizing || (!d && live)) && <Spinner />}{summaryStatus}</div>
-        <div className="summary-body" id={`summary-${review.id}`}>{d ? (review.editable ? <textarea className="summary-inline-editor" aria-label={t('summary.editLabel')} value={documentText(d, review.language)} maxLength={64000} onChange={e => edit.change(current => ({ ...current, summary: e.target.value, decisions: '', openQuestions: '' }))} /> : <p className="notes-summary">{documentText(d, review.language)}</p>) : <p className="quiet">{live ? t('summary.appearsAutomatically') : finalizing ? t('summary.noInterim') : t('summary.tasksKept')}</p>}</div>
+  const exportDisabled = !d || live || review.busy || edit.saving || edit.blocked || !!saveError || !!connectionError
+  if(showOneNote) return <Popup saved="" storage={state.storagePath} onFolder={()=>{}} footer={null}><NotesOneNote id={review.id} value={oneNote} complete={complete} ended={!!review.ended} savedLocally={!!review.savedPath&&!saveError} revision={review.revision} disabled={exportDisabled} refresh={refresh} storage={state.storagePath} onFolder={()=>void action('/api/notes/open-folder')} openOnMount presentation={{title:review.title,label:`${review.title} · ${new Date(review.started).toLocaleDateString(uiLocale(),{day:'2-digit',month:'2-digit',year:'numeric'})} · ${meetingDuration(review)}`,tasks:d?.tasks.filter(task=>task.included!==false).length||0,change:history,back:()=>setShowOneNote(false)}} /></Popup>
+  return <Popup saved="" storage={state.storagePath} onFolder={() => void action('/api/notes/open-folder')} footer={null}>
+    <div className="protocol-page">
+      <div className="page-heading"><h1>{t('protocol.title')}</h1></div>
+      <div className="meeting-context"><button className="protocol-context-title" aria-label={t('protocol.details')} aria-expanded={details} onClick={() => setDetails(!details)}><strong>{[review.displayTitle || review.title, new Date(review.started).toLocaleDateString(uiLocale(), {day:'2-digit',month:'2-digit',year:'numeric'}), meetingDuration(review)].filter(Boolean).join(' · ')}</strong></button><button className="text-action" onClick={history}>{t('compactActions.change')}</button></div>
+      {compactWarning && <details className="protocol-warning"><summary>{title}</summary><p>{compactWarning}</p></details>}
+      {!compactWarning && (live || finalizing || !complete) && <div className="notes-status"><span className={'status-label' + (statusError ? ' notes-error' : '')}><span className="status-dot" />{title}</span>
+        {live && <><span className="notes-time">{elapsed(review.started)}</span><button disabled={actionBusy} onClick={() => void action('/api/stop')}>{t('meeting.stop')}</button><button disabled={actionBusy} onClick={() => void action(`/api/notes/insights/${review.id}/stop-processing`)}>{t('insights.stopProcessing')}</button></>}
+      </div>}
+      {notices}
+      <section hidden={!details} className="protocol-details">
+        <MeetingTitle key={review.id} review={review} refresh={refresh} />
+        <NotesCalendar key={review.id} id={review.id} selected={review.calendarSelected} context={review.calendarContext}
+          candidates={review.calendarCandidates} accessNeeded={review.calendarAccessNeeded} note={review.calendarNote}
+          locked={['preparing', 'sending', 'uncertain', 'saved'].includes(oneNote.status)} refresh={refresh} />
+        {!!d?.tasks.length && !published && <details className="protocol-people"><summary>{t('meeting.tasks.reloadPeople')}</summary><button disabled={actionBusy} onClick={() => void action(`/api/notes/${review.id}/people-refresh`)}>{t('meeting.tasks.reloadPeople')}</button>
+          {review.peopleAccessNeeded && <><p>{t('meeting.tasks.peopleAccessHint')}</p><button disabled={actionBusy} onClick={() => void action(`/api/notes/${review.id}/people-connect`)}>{t('meeting.tasks.connectPeople')}</button></>}
+        </details>}
+        <NotesInsights key={review.id} id={review.id} visible={visible && details} sourceRequest={sourceRequest} />
       </section>
-      <div className="tasks-heading"><h2>{t('meeting.tasks.title')}</h2>{d && !!d.tasks.length && <span>{t('meeting.tasks.selectedOf', { selected, total: d.tasks.length })}</span>}</div>
-      {!d?.tasks.length && <p className="quiet">{live || finalizing ? t('meeting.tasks.noneYet') : t('meeting.tasks.noFollowUp')}</p>}
-      {!!d?.tasks.length && <p className="quiet tasks-help">{published ? t('meeting.tasks.helpPublished') : t('meeting.tasks.helpLocal')}</p>}
-      {complete && count > 0 && <p className="task-attention">{t('meeting.tasks.missingDetails', { count })}</p>}
-      {d && <NotesTasks draft={d} people={review.people || []} peopleNote={review.peopleNote || ''} editable={review.tasksEditable ?? true} expanded change={edit.change}
-        sources={taskId => setSourceRequest(old => ({ taskId, sequence: (old?.sequence || 0) + 1 }))} />}
-      {!!d?.tasks.length && !published && <button disabled={actionBusy} onClick={() => void action(`/api/notes/${review.id}/people-refresh`)}>{t('meeting.tasks.reloadPeople')}</button>}
-      {!!d?.tasks.length && !published && review.peopleAccessNeeded && <div className="notice"><p>{t('meeting.tasks.peopleAccessHint')}</p><button disabled={actionBusy} onClick={() => void action(`/api/notes/${review.id}/people-connect`)}>{t('meeting.tasks.connectPeople')}</button></div>}
-      {d && <div className="notes-copy"><button disabled={edit.saving || edit.blocked || copyState === copying} onClick={() => void copyNotes()}>{t('meeting.copy.action')}</button>
-        <span className="quiet">{t('meeting.copy.hint')}</span>
-        {copyState && <p className={copyError ? 'notes-error' : 'copy-success'} role={copyError ? 'alert' : 'status'}>{copyState === copying ? t('meeting.copy.copying') : copyState === copied ? t('meeting.copy.copied') : copyState}</p>}</div>}
+      {(showOneNote || oneNote.error || oneNote.taskSync?.error || ['preparing','sending','uncertain'].includes(oneNote.status)) && <NotesOneNote id={review.id} value={oneNote} complete={complete} ended={!!review.ended} savedLocally={!!review.savedPath && !saveError} revision={review.revision} disabled={edit.saving || edit.blocked || !!saveError || !!connectionError} refresh={refresh}
+        storage={state.storagePath} documentName={review.documentName} onFolder={() => void action('/api/notes/open-folder')} openOnMount={showOneNote && oneNote.mode === 'local'} />}
+      <div className="local-tabs" role="tablist" aria-label={t('protocol.title')}>
+        <button role="tab" id={`summary-tab-${review.id}`} aria-controls={`summary-${review.id}`} aria-selected={tab === 'summary'} className={tab === 'summary' ? 'selected' : ''} onClick={() => setTab('summary')}>{t('summary.title')}</button>
+        <button role="tab" id={`tasks-tab-${review.id}`} aria-controls={`tasks-${review.id}`} aria-selected={tab === 'tasks'} className={tab === 'tasks' ? 'selected' : ''} onClick={() => setTab('tasks')}>{t('protocol.tasks') + ' '}<span className="count">{d?.tasks.length || 0}</span></button>
+      </div>
+      <section className="surface protocol-summary" role="tabpanel" aria-labelledby={`summary-tab-${review.id}`} id={`summary-${review.id}`} hidden={tab !== 'summary'}>
+        <div className="section-title"><h2>{t('summary.title')}</h2>{d && review.editable && <button className="text-action" onClick={() => setEditing(!editing)}>{t(editing ? 'protocol.done' : 'protocol.edit')}</button>}</div>
+        {editing && <span className={saveError ? 'notes-error inline-save' : 'inline-save'} role="status">{saveLabel}</span>}
+        {d ? editing ? <textarea autoFocus className="summary-inline-editor" aria-label={t('summary.editLabel')} value={documentText(d, review.language)} maxLength={64000} onChange={e => edit.change(current => ({ ...current, summary: e.target.value, decisions: '', openQuestions: '' }))} /> : <div className="protocol-text">
+          <ProtocolText text={d.summary} />
+          {!!d.decisions && <><h3>{tIn(review.language, 'summary.sections.decisions').replace(/^#+\s*/, '')}</h3><ProtocolText text={d.decisions} /></>}
+          {!!d.openQuestions && <><h3>{tIn(review.language, 'protocol.questions')}</h3><ProtocolText text={d.openQuestions} /></>}
+        </div> : <p className="quiet">{live ? t('summary.appearsAutomatically') : finalizing ? t('summary.noInterim') : t('summary.tasksKept')}</p>}
+      </section>
+      <section className="surface protocol-tasks" role="tabpanel" aria-labelledby={`tasks-tab-${review.id}`} id={`tasks-${review.id}`} hidden={tab !== 'tasks'}>
+        <div className="section-title"><h2>{t('protocol.tasks')}</h2>{count > 0 && <span className="pill amber">{t(count === 1 ? 'protocol.assignments' : 'protocol.assignmentsPlural', {count})}</span>}</div>
+        {!d?.tasks.length && <p className="quiet">{live || finalizing ? t('meeting.tasks.noneYet') : t('meeting.tasks.noFollowUp')}</p>}
+        {d && <ProtocolTasks draft={d} people={review.people || []} editable={review.tasksEditable ?? true} change={edit.change}
+          sources={taskId => { setDetails(true); setSourceRequest(old => ({ taskId, sequence: (old?.sequence || 0) + 1 })) }} />}
+
+      </section>
+      <div className="bottom-actions"><button className="action" disabled={!d || edit.saving || edit.blocked || copyState === copying} onClick={() => void copyNotes()}>{t('protocol.copy')}</button><div className="actions">
+        <button className="action" disabled={exportDisabled} onClick={() => setIntegration('jira')}>Jira</button>
+        <button className="action" disabled={exportDisabled} onClick={() => setIntegration('crm')}>{t('protocol.crm')}</button>
+        <button className="action primary" disabled={exportDisabled} onClick={() => published ? void action(`/api/notes/${review.id}/onenote/open`) : setShowOneNote(true)}>{t(published ? 'common.openOneNote' : 'protocol.oneNote')}</button>
+      </div></div>
+      {copyState && <p className={copyError ? 'notes-error' : 'copy-success'} role={copyError ? 'alert' : 'status'}>{copyState === copying ? t('meeting.copy.copying') : copyState === copied ? t('meeting.copy.copied') : copyState}</p>}
     </div>
   </Popup>
 }
@@ -333,9 +339,9 @@ function Settings(props: SettingsProps) {
   const recent = props.state.reviews.find(r=>r.id===props.state.currentId) || props.state.reviews[0]
   if (props.state.options.onboardingComplete === true || (props.state.options.managed !== true && props.state.options.hasSpeechKey && props.state.options.hasChatKey)) return <Popup settings storage={props.state.storagePath} saved="" onFolder={()=>{}} footer={null}>
     <NotesSettingsHome options={props.state.options} enabled={props.state.enabled} active={props.state.active} autoStart={props.state.autoStart}
-      refresh={props.refresh} back={props.back} context={<CompanyContext />} advanced={<SettingsPanel onClose={props.back} />} privacy={<NotesInsights id="next" initiallyOpen />}
-      diagnostics={recent ? <NotesInsights id={recent.id} initiallyOpen /> : <p>{t('history.empty')}</p>}
-      oneNote={recent ? <><h1>{recent.title}</h1><NotesOneNote id={recent.id} value={recent.onenote || {mode:'local',status:'ready'}} complete={recent.phase==='complete'} ended={!!recent.ended} savedLocally={!!recent.savedPath&&!recent.storeError} revision={recent.revision} disabled={recent.busy||!!recent.storeError||!recent.draft} refresh={props.refresh} storage={props.state.storagePath} onFolder={()=>void post('/api/notes/open-folder')} openOnMount={!!recent.draft} /></> : <p>{t('history.empty')}</p>} />
+      refresh={props.refresh} back={props.back} context={<CompanyContext />} advanced={<SettingsPanel compact onClose={()=>window.dispatchEvent(new Event('notes:settings-home'))} />} privacy={<PrivacySettings reviews={props.state.reviews} />}
+      diagnostics={<AudioDiagnostics id={recent?.id} active={props.state.active && recent?.id === props.state.currentId} connected={props.state.health === 'ok'} back={() => {}} />}
+      oneNote={recent ? <NotesOneNote presentation={{title:recent.title,label:`${recent.title} · ${new Date(recent.started).toLocaleDateString(uiLocale(),{day:'2-digit',month:'2-digit',year:'numeric'})} · ${meetingDuration(recent)}`,tasks:recent.draft?.tasks.filter(task=>task.included!==false).length||0,change:props.history,back:()=>window.dispatchEvent(new Event('notes:settings-home'))}} id={recent.id} value={recent.onenote || {mode:'local',status:'ready'}} complete={recent.phase==='complete'} ended={!!recent.ended} savedLocally={!!recent.savedPath&&!recent.storeError} revision={recent.revision} disabled={recent.busy||!!recent.storeError||!recent.draft} refresh={props.refresh} storage={props.state.storagePath} onFolder={()=>void post('/api/notes/open-folder')} openOnMount={!!recent.draft} /> : <p>{t('history.empty')}</p>} />
   </Popup>
   return props.state.options.managed === true ? <ManagedSettings {...props} /> : <CommunitySettings {...props} />
 }
@@ -343,7 +349,7 @@ function Settings(props: SettingsProps) {
 // Business dictionary (speech recognition and spelling) and company background for the notes.
 // Saved on its own with the user settings; also editable during a meeting (applies to the next
 // meeting for recognition, to the next summary for the notes).
-function CompanyContext() {
+function CompanyContext({ back }: { back?: () => void } = {}) {
   const [terms, setTerms] = useState(''), [context, setContext] = useState('')
   const [loaded, setLoaded] = useState(false), [busy, setBusy] = useState(false)
   const [message, setMessage] = useState(''), [failed, setFailed] = useState(false)
@@ -363,18 +369,17 @@ function CompanyContext() {
     } catch (e) { setMessage(errorText(e)); setFailed(true) }
     finally { setBusy(false) }
   }
-  return <section className="company-context" aria-labelledby="company-context-title">
-    <h2 id="company-context-title">{t('settings.context.title')}</h2>
-    <p className="quiet">{t('settings.context.intro')}</p>
-    <div className="context-fields"><label>{t('settings.context.dictionary')}
-      <textarea rows={5} aria-label={t('settings.context.dictionary')} value={terms} disabled={!loaded || busy} placeholder={t('settings.context.dictionaryPlaceholder')} onChange={e => setTerms(e.target.value)} />
-      <span className="quiet">{t('settings.context.dictionaryHint')}</span></label>
-    <label>{t('settings.context.text')}
-      <textarea rows={5} maxLength={4000} aria-label={t('settings.context.text')} value={context} disabled={!loaded || busy} placeholder={t('settings.context.textPlaceholder')} onChange={e => setContext(e.target.value)} />
-      <span className="quiet">{t('settings.context.textHint', { used: context.length, max: 4000 })}</span></label>
-    </div>
+  return <section className="mock-detail company-context" aria-labelledby="company-context-title">
+    <div className="page-heading"><h1 id="company-context-title">{t('detail.contextTitle')}</h1></div>
+    <div className="split"><section className="surface"><h2>{t('settings.context.dictionary')}</h2><label>{t('detail.termPerLine')}
+      <textarea rows={7} aria-label={t('settings.context.dictionary')} value={terms} disabled={!loaded || busy} onChange={e => setTerms(e.target.value)} />
+    </label><p className="fine">{t('detail.termLimits')}</p><span className="pill">{t('detail.termCount', { count:terms.split('\n').filter(value => value.trim()).length })}</span></section>
+    <section className="surface"><h2>{t('settings.context.text')}</h2><label>{t('detail.background')}
+      <textarea rows={7} maxLength={4000} aria-label={t('settings.context.text')} value={context} disabled={!loaded || busy} onChange={e => setContext(e.target.value)} />
+    </label><p className="fine">{t('detail.contextLimit')}</p><span className="pill">{t('detail.optional')}</span></section></div>
+    <div className="notice"><i aria-hidden="true" /><span>{t('detail.contextTiming')}</span></div>
     {message && <p className={failed ? 'notes-error' : 'copy-success'} role={failed ? 'alert' : 'status'}>{message}</p>}
-    <button className="context-save" disabled={!loaded || busy} onClick={() => void save()}>{busy ? t('common.pleaseWait') : t('settings.context.save')}</button>
+    <div className="bottom-actions">{back && <button className="action" onClick={back}>{t('detail.back')}</button>}<button className="action primary context-save" disabled={!loaded || busy} onClick={() => void save()}>{busy ? t('common.pleaseWait') : t('settings.context.save')}</button></div>
   </section>
 }
 
@@ -408,6 +413,7 @@ function ManagedSettings({ state, back, backTo, refresh, history }: SettingsProp
     } catch (e) { setError(errorText(e)) }
     finally { setPending(null) }
   }
+  if(!signedIn) return <Popup settings saved="" storage={state.storagePath} onFolder={()=>{}} footer={null}><div className="mock-detail signin-page"><section className="recorder-hero signin-only" aria-label={t('detail.signinRequired')}><span className="pill amber">{t('detail.signinRequired')}</span><h1>{t('detail.signinTitle')}</h1><p>{t('detail.signinHint')}</p><button className="action primary" disabled={busy} onClick={()=>void signIn()}><i aria-hidden="true"/>{busy?t('common.pleaseWait'):t('detail.signinAction')}</button></section>{error&&<p role="alert">{error}</p>}{busy&&<p role="status">{t('setup.checking')}</p>}<button className="text-action" onClick={()=>window.dispatchEvent(new Event('notes:community-help'))}>{t('detail.ownAzure')}</button></div></Popup>
   return <Popup settings storage={state.storagePath} saved="" onFolder={() => {}}
     onHistory={finished && signedIn && !busy ? history : undefined}
     footer={<>
@@ -518,31 +524,41 @@ function CompactRecorder({ state, review, error, busy, action, expand, configure
 }) {
   const [integration, setIntegration] = useState<'jira' | 'crm' | 'onenote' | null>(null)
   const [prepare, setPrepare] = useState(false)
+  const [prepared,setPrepared]=useState(false)
+  const [detailView,setDetailView]=useState<'transcript'|'audio'|'privacy'|null>(null)
+  useEffect(()=>{const home=()=>{setPrepare(false);setDetailView(null);setIntegration(null)};const prep=()=>{setPrepared(true);setPrepare(true)};window.addEventListener('notes:recorder-home',home);window.addEventListener('notes:prepare',prep);return()=>{window.removeEventListener('notes:recorder-home',home);window.removeEventListener('notes:prepare',prep)}},[])
   const live = state.active, activeReview = state.reviews.find(r => r.id === state.currentId), processing = !live && !!activeReview?.busy
   const exportReady = !!review?.ended && !!review.draft && !review.busy && !review.storeError && !error
   const oneNote = review?.onenote || {mode: 'local', status: 'ready'} as OneNoteState
   const closeIntegration = () => setIntegration(null)
-  if (integration && review) return <WorkspaceChrome onBack={closeIntegration}>
-    <div className="export-meeting-context">{review.displayTitle || review.title}</div>
-    {integration === 'jira' ? <JiraDialog initialTranscriptId={'notes:' + review.id} onClose={closeIntegration} />
-      : integration === 'crm' ? <CrmDialog initialTranscriptId={'notes:' + review.id} onClose={closeIntegration} />
-      : <div className="meeting-notes compact-onenote"><NotesOneNote key={review.id} id={review.id} value={oneNote} complete={review.phase === 'complete' && !review.busy} ended={!!review.ended} savedLocally={!!review.savedPath && !review.storeError} revision={review.revision} disabled={!exportReady} refresh={refresh} storage={state.storagePath} onFolder={() => void action('/api/notes/open-folder')} openOnMount={oneNote.mode === 'local' && exportReady} /></div>}
-  </WorkspaceChrome>
+  if (integration && review) return <Popup saved="" storage={state.storagePath} onFolder={()=>{}} footer={null}>
+    {integration === 'jira' ? <JiraDialog meeting={{label:`${review.title} · ${new Date(review.started).toLocaleDateString(uiLocale(),{day:'2-digit',month:'2-digit',year:'numeric'})} · ${meetingDuration(review)}`,change:history}} initialTranscriptId={'notes:' + review.id} onClose={closeIntegration} />
+      : integration === 'crm' ? <CrmDialog meeting={{label:`${review.title} · ${new Date(review.started).toLocaleDateString(uiLocale(),{day:'2-digit',month:'2-digit',year:'numeric'})} · ${meetingDuration(review)}`,change:history}} initialTranscriptId={'notes:' + review.id} onClose={closeIntegration} />
+      : <div className="compact-onenote"><NotesOneNote presentation={{title:review.title,label:`${review.title} · ${new Date(review.started).toLocaleDateString(uiLocale(),{day:'2-digit',month:'2-digit',year:'numeric'})} · ${meetingDuration(review)}`,tasks:review.draft?.tasks.filter(task=>task.included!==false).length||0,change:history,back:closeIntegration}} key={review.id} id={review.id} value={oneNote} complete={review.phase === 'complete' && !review.busy} ended={!!review.ended} savedLocally={!!review.savedPath && !review.storeError} revision={review.revision} disabled={!exportReady} refresh={refresh} storage={state.storagePath} onFolder={() => void action('/api/notes/open-folder')} openOnMount={oneNote.mode === 'local' && exportReady} /></div>}
+  </Popup>
+  if (detailView) return <Popup saved="" storage={state.storagePath} onFolder={()=>{}} footer={null}>
+    {detailView === 'transcript' && (activeReview || review) && <NotesInsights id={(activeReview || review)!.id} view="transcript" initiallyOpen onProtocol={expand} onPrivacy={()=>setDetailView('privacy')} />}
+    {detailView === 'audio' && <AudioDiagnostics id={(activeReview || review)?.id} active={live} connected={state.health==='ok'} back={()=>{setDetailView(null);configure()}} />}
+    {detailView === 'privacy' && <PrivacySettings reviews={state.reviews} targetId={(activeReview || review)?.id} />}
+  </Popup>
+  if (prepare) return <Popup saved="" storage={state.storagePath} onFolder={() => {}} footer={null}><MeetingPreparation back={() => setPrepare(false)} /></Popup>
+  if(!live&&!processing&&!state.reviews.length&&!prepared&&canStart(state)) return <Popup saved="" storage={state.storagePath} onFolder={()=>{}} footer={null}><div className="mock-detail recorder-empty"><div className="page-heading"><h1>Recorder</h1></div><section className="surface empty-state"><div className="symbol"><i aria-hidden="true"/></div><h2>{t('emptyViews.recorder')}</h2><p>{t('emptyViews.recorderHint')}</p><button className="action primary" onClick={()=>{setPrepared(true);setPrepare(true)}}>{t('preparation.title')}</button></section><button className="action" onClick={history}>{t('emptyViews.chooseMeeting')}</button></div></Popup>
   const issue = error || state.error || review?.storeError || ((live || processing) && (activeReview?.error || activeReview?.warning))
-  const status = live ? t('meeting.status.inProgress') : processing ? t('meeting.status.processing') : canStart(state) ? t('mockup.ready') : t('idle.setUpNotes')
+  const status = live ? t('recorder.live') : processing ? t('meeting.status.processing') : canStart(state) ? t('mockup.ready') : t('idle.setUpNotes')
   return <Popup compact storage={state.storagePath} saved="" onFolder={() => {}} footer={null}>
     <section className={'recorder-hero' + (live ? ' is-recording' : '')} aria-label={t('workspace.overview')}>
-      <div className="hero-state"><span className={'status-label' + (error || state.error ? ' notes-error' : '')}>● {status}</span><span>{state.autoStart ? t('workspace.autoOn') : t('mockup.manual')}</span></div>
+      <div className="hero-state"><span className={'status-label' + (error || state.error ? ' notes-error' : '')}>{'● '+status}</span><span>{state.autoStart ? t('workspace.autoOn') : t('mockup.manual')}</span></div>
       <h1 className="mini-title">{live || processing ? activeReview?.displayTitle || activeReview?.title || t('workspace.workspace') : t('compactActions.nextMeeting')}</h1>
       {!live && !processing && <div className="hero-caption">{t(state.autoStart ? 'workspace.autoOn' : 'workspace.autoOff')}</div>}
       {live && activeReview && <span className="mini-timer">{elapsed(activeReview.started)}</span>}
-      {live || canStart(state) ? <><button className={'recorder-control' + (live ? ' recording' : '')} disabled={busy} aria-label={busy ? t('common.pleaseWait') : live ? t('meeting.stop') : t('idle.startNow')} onClick={() => void action(live ? '/api/stop' : '/api/start')}><RecorderIcon recording={live} /></button><span className="hero-caption" aria-hidden="true">{busy ? t('common.pleaseWait') : live ? t('meeting.stop') : t('mockup.startMeeting')}</span></>
+      {live || canStart(state) ? <><button className={'recorder-control' + (live ? ' recording' : '')} disabled={busy} aria-label={busy ? t('common.pleaseWait') : live ? t('meeting.stop') : t('mockup.startMeeting')} onClick={() => void action(live ? '/api/stop' : '/api/start')}><RecorderIcon recording={live} /></button><span className="hero-caption" aria-hidden="true">{busy ? t('common.pleaseWait') : live ? t('recorder.stop') : t('mockup.startMeeting')}</span></>
         : <button className="primary" onClick={configure}>{t('common.openSettings')}</button>}
     </section>
-    {!live && !processing && <><button className="recorder-prepare" aria-expanded={prepare} onClick={() => setPrepare(!prepare)}>{t('mockup.prepare')}</button>{prepare && <NotesInsights id="next" initiallyOpen />}</>}
-    {!review?.ended && <button className="recorder-details-link" onClick={expand}>{t('workspace.expand')}</button>}
+    {!live && !processing && <><button className="recorder-prepare" aria-expanded={prepare} onClick={() => setPrepare(!prepare)}>{t('mockup.prepare')}</button></>}
+    {live && <div className="recorder-quick-actions"><button onClick={()=>setDetailView('transcript')}>{t('transcriptView.title')}</button><button onClick={()=>setDetailView('audio')}>{t('recorder.audio')}</button><button onClick={expand}>{t('recorder.interim')}</button></div>}
+    {!live && !review?.ended && <button className="recorder-details-link" onClick={expand}>{t('workspace.expand')}</button>}
     {issue && <p className="notice" role="alert">{issue}</p>}
-    {review?.ended && <section className="compact-meeting-actions" aria-label={t('compactActions.label')}>
+    {!live && review?.ended && <section className="compact-meeting-actions" aria-label={t('compactActions.label')}>
       <div className="compact-meeting-title"><MeetingTitle key={review.id} review={review} refresh={refresh} /><button className="meeting-switch-icon" aria-label={t('compactActions.change')} title={t('compactActions.change')} onClick={history}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m8 3-4 4 4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg></button></div>
       <span className="compact-meeting-date">{[new Date(review.started).toLocaleDateString(uiLocale(), {day:'2-digit',month:'2-digit',year:'numeric'}),meetingDuration(review)].filter(Boolean).join(' · ')}</span>
       <div className="compact-action-row">
@@ -553,8 +569,8 @@ function CompactRecorder({ state, review, error, busy, action, expand, configure
       </div>
     </section>}
     {!live && <details className="mini-privacy"><summary>{t('workspace.beforeStart')}</summary><p>{t('workspace.audioStartHint')}</p></details>}
-    {live && state.currentId && <button className="mini-privacy-stop" disabled={busy} onClick={() => void action(`/api/notes/insights/${state.currentId}/stop-processing`)}>{t('insights.stopProcessing')}</button>}
-    {live && <span className="mini-source-hint">{t('workspace.audioActive')}</span>}
+    {live && state.currentId && <button className="mini-privacy-stop" disabled={busy} onClick={() => void action(`/api/notes/insights/${state.currentId}/stop-processing`)}>{t('recorder.privacyStop')}</button>}
+
   </Popup>
 }
 
@@ -565,6 +581,7 @@ export function MeetingNotes() {
   const [selected, setSelected] = useState<string | null>(null)
   const [compactChoice, setCompactChoice] = useState<boolean | null>(null)
   const [utility, setUtility] = useState<'help' | 'usage' | null>(null)
+  useEffect(()=>{const help=()=>setUtility('help');window.addEventListener('notes:community-help',help);return()=>window.removeEventListener('notes:community-help',help)},[])
   const [message, setMessage] = useState('')
   const [connectionError, setConnectionError] = useState('')
   const sequence = useRef(-1)
@@ -614,7 +631,7 @@ export function MeetingNotes() {
     catch (e) { setCompactChoice(previous); setMessage(errorText(e)) }
   }
   const navigation = { refresh, openSettings: state && (visibleScreen !== 'settings' || utility) ? () => { setUtility(null); configure() } : null,
-    overview: () => { setUtility(null); setScreen('meeting'); void chooseLayout(true) }, history: () => { setUtility(null); history() }, help: () => setUtility('help'), usage: () => setUtility('usage'),
+    overview: () => { window.dispatchEvent(new Event('notes:recorder-home')); setUtility(null); setScreen('meeting'); void chooseLayout(true) }, history: () => { setUtility(null); history() }, help: () => setUtility('help'), usage: () => setUtility('usage'),
     compact: visibleScreen === 'meeting' && !utility ? () => void chooseLayout(true, true) : undefined, current: visibleScreen, utility, hidden: !!utility, onboarding: needsSetup }
   function openProtocol(id: string) {
     setUtility(null); setMessage(''); setSelected(id); setCompactChoice(false); setScreen('meeting')
@@ -659,9 +676,9 @@ export function MeetingNotes() {
     {visibleScreen === 'history' && state && <Popup storage={state.storagePath} saved={t('history.savedNotes')} onFolder={() => void action('/api/notes/open-folder')} footer={null}>
       <section className="meeting-history-page">
       <h1>{t('navigation.allMeetings')}</h1>
-      <div className="meeting-search-row"><label>{t('history.search')}<input className="history-search" type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder={t('history.searchPlaceholder')} /></label><button onClick={() => void action('/api/notes/open-folder')}>{t('common.openFolder')}</button></div>
+      {!!state.reviews.length && <div className="meeting-search-row"><label>{t('history.search')}<input className="history-search" type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder={t('history.searchPlaceholder')} /></label><button onClick={() => void action('/api/notes/open-folder')}>{t('common.openFolder')}</button></div>}
       {message && <p className="notice">{message}</p>}
-      {!state.reviews.length && <p className="quiet">{t('history.empty')}</p>}
+      {!state.reviews.length && <section className="surface empty-state"><div className="symbol"><i aria-hidden="true" /></div><h2>{t('emptyViews.meetings')}</h2><p>{t('emptyViews.meetingsHint')}</p><button className="action primary" onClick={()=>{setScreen('meeting');void chooseLayout(true).then(()=>window.dispatchEvent(new Event('notes:prepare')))}}>{t('preparation.title')}</button></section>}
       {state.reviews.length >= 100 && <p className="quiet">{t('history.last100')}</p>}
       {!!state.reviews.length && !historyReviews.length && <p className="quiet">{t('history.noMatch')}</p>}
       {!!historyReviews.length && <div className="meeting-list">{historyReviews.map(r => <div className="history-row" key={r.id}>

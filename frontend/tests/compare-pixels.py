@@ -1,5 +1,6 @@
 """Compare lossless screenshots. No threshold, blur, rescaling, or masked UI regions."""
 import html
+import os
 import json
 from pathlib import Path
 from PIL import Image, ImageChops
@@ -8,7 +9,8 @@ root = Path(__file__).resolve().parents[2]
 reports = root / 'reports'
 results = []
 for width in (905, 469, 400):
-    for name in ('settings', 'meetings', 'recorder', 'usage', 'help'):
+    for name in ('settings', 'meetings', 'recorder', 'usage', 'help', 'protocol', 'protocol-tasks', 'context', 'privacy', 'audio', 'prepare', 'meetings-empty', 'usage-empty', 'recorder-empty', 'recording', 'transcript', 'transcript-empty', 'onenote', 'jira', 'crm', 'calendar', 'calendar-empty', 'signin', 'connections', 'advanced', 'retry', 'retry-empty'):
+        if os.environ.get('PIXEL_PAGES') and name not in os.environ['PIXEL_PAGES'].split(','): continue
         key = f'{name}-{width}'
         reference = Image.open(reports / f'pixel-{key}-reference.png').convert('RGB')
         actual = Image.open(reports / f'pixel-{key}-implementation.png').convert('RGB')
@@ -24,6 +26,14 @@ for width in (905, 469, 400):
         results.append(dict(page=name, width=width, reference=reference.size,
                             implementation=actual.size, differentPixels=different,
                             geometryEqual=geometry['reference']==geometry['implementation']))
+if os.environ.get('PIXEL_PAGES') in (None, '', 'flags'):
+    for lang in ('de', 'en'):
+        app, reference = [Image.open(reports / f'flag-{lang}-{side}.png').convert('RGB') for side in ('app','reference')]
+        assert app.size == reference.size == (24,15)
+        assert not ImageChops.difference(app,reference).getbbox(), f'{lang} flag differs'
+if os.environ.get('PIXEL_PAGES') == 'flags':
+    print('Both flag bitmaps match')
+    raise SystemExit(0)
 (reports / 'pixel-comparison-results.json').write_text(json.dumps(results, indent=2))
 parts = ['<!doctype html><meta charset="utf-8"><title>PR 7 visual comparison</title><style>body{font:14px Segoe UI;margin:24px;color:#203343;background:#f3f6f8}section{margin:28px 0}.pair{display:flex;gap:16px;align-items:start}.pair>div{flex:1;min-width:0}img{max-width:100%;border:1px solid #dce5eb}h2{font-size:18px}</style><h1>PR 7 visual comparison</h1><p>Synthetic data, same Edge renderer, 905, 469 and 400 CSS pixels. Exact RGB comparison, no tolerance. The native title bar and tab bar are outside the content comparison. Help uses the later requested left-section/right-article layout. Fractional final scanlines are excluded from both captures; complete CSS geometry is checked separately.</p>']
 for item in results:

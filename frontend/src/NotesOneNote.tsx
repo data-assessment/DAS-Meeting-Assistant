@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { SearchableSelect } from './SearchableSelect'
 import { t } from './i18n'
+import { detailRequest } from './MeetingPreparation'
+type Presentation={title:string;label:string;tasks:number;change:()=>void;back:()=>void}
 
 export type OneNoteState = { mode: 'local' | 'onenote'; status: 'ready' | 'preparing' | 'sending' | 'uncertain' | 'saved';
   taskSync?: { status: 'saved' | 'pending' | 'sending' | 'uncertain' | 'error' | 'conflict'; error?: string };
@@ -26,11 +28,12 @@ export function oneNoteSavedLabel(value: OneNoteState) {
     : t('oneNote.taskSync.saved')
 }
 
-function DestinationDialog({ base, value, complete, disabled, onClose, onSaved }: {
-  base: string; value: OneNoteState; complete: boolean; disabled: boolean; onClose: () => void; onSaved: () => Promise<void>
+function DestinationDialog({ base, value, complete, disabled, onClose, onSaved, presentation }: {
+  presentation?:Presentation; base: string; value: OneNoteState; complete: boolean; disabled: boolean; onClose: () => void; onSaved: () => Promise<void>
 }) {
   const dialog = useRef<HTMLDialogElement>(null), heading = useRef<HTMLHeadingElement>(null)
   const titleId = useId(), helpId = useId()
+  const [includeTranscript,setIncludeTranscript]=useState<boolean|null>(null)
   const [targets, setTargets] = useState<Targets | null>(null), [book, setBook] = useState('')
   const [sections, setSections] = useState<Section[]>([]), [section, setSection] = useState('')
   const [remember, setRemember] = useState(false), [error, setError] = useState('')
@@ -46,6 +49,7 @@ function DestinationDialog({ base, value, complete, disabled, onClose, onSaved }
     try {
       const result: Targets = await post(base + '/targets', { connect })
       if (current !== catalogGeneration.current) return
+      if(presentation){const insights=await detailRequest('/api/notes/insights/'+base.split('/')[3]);if(current!==catalogGeneration.current)return;setIncludeTranscript(!!insights.context.retainTranscript&&!!insights.context.includeTranscriptInOneNote)}
       setTargets(result); setBook(result.suggestedBook); setRemember(result.rememberDomain === true)
     } catch (e) { if (current === catalogGeneration.current) setError(message(e)) }
     finally { if (current === catalogGeneration.current) setLoading(false) }
@@ -53,11 +57,11 @@ function DestinationDialog({ base, value, complete, disabled, onClose, onSaved }
   useEffect(() => {
     const previous = document.activeElement
     const element = dialog.current!
-    element.showModal(); heading.current?.focus()
+    element?.showModal(); heading.current?.focus()
     void load()
     return () => {
       catalogGeneration.current++; sectionGeneration.current++
-      element.close()
+      element?.close()
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus()
     }
   }, [])
@@ -84,9 +88,27 @@ function DestinationDialog({ base, value, complete, disabled, onClose, onSaved }
       await onSaved()
     } catch (e) { setError(message(e)); setSaving(false) }
   }
+  async function keepLocal() {
+    if (value.mode === 'local') { presentation?.back(); return }
+    setSaving(true); setError('')
+    try {
+      await post(base + '/select', { mode: 'local' })
+      await onSaved()
+      presentation?.back()
+    } catch (e) { setError(message(e)); setSaving(false) }
+  }
   const selectedBook = targets?.notebooks.find(b => b.sectionsUrl === book)
   const selectedSection = sections.find(s => s.id === section)
   const canFinish = !saving && !disabled && !loading && !loadingSections && !!selectedBook && !!selectedSection
+  if(presentation) return <div className="mock-detail onenote-page"><div className="page-heading"><h1>{t('exportUI.oneNoteTitle')}</h1></div><div className="meeting-context"><strong>{presentation.label}</strong><button className="text-action" onClick={presentation.change}>{t('compactActions.change')}</button></div>
+    {error&&<p role="alert">{error}</p>}{loading&&<p role="status">{t('oneNote.destination.loadingNotebooks')}</p>}
+    <section className="surface"><div className="choice-row"><button className="choice selected">OneNote</button><button className="choice" disabled={saving || disabled} onClick={()=>void keepLocal()}>{t('exportUI.localOnly')}</button></div>
+      <div className="form-grid"><label>{t('oneNote.destination.notebook')}<select aria-label={t('oneNote.destination.notebook')} value={book} disabled={loading||saving} onChange={e=>setBook(e.target.value)}><option value="">{t('oneNote.destination.notebookPlaceholder')}</option>{targets?.notebooks.map(b=><option key={b.id} value={b.sectionsUrl}>{b.label}</option>)}</select></label><label>{t('oneNote.destination.section')}<select aria-label={t('oneNote.destination.section')} value={section} disabled={loadingSections||saving||!book} onChange={e=>setSection(e.target.value)}><option value="">{t('oneNote.destination.sectionPlaceholder')}</option>{sections.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label></div>
+      {sectionError&&<p role="alert">{sectionError}<button onClick={()=>setSectionRetry(n=>n+1)}>{t('oneNote.destination.reloadSections')}</button></p>}
+      <div className="document-preview"><span className="eyebrow">{t('exportUI.newPage')}</span><h2>{presentation.title}</h2><p>{t('exportUI.protocolContents',{count:presentation.tasks})}</p><span className="pill">{includeTranscript===null?t('common.pleaseWait'):t(includeTranscript?'exportUI.withTranscript':'exportUI.withoutTranscript')}</span></div>
+      <label className="check"><input type="checkbox" disabled={!targets?.domain||saving} checked={remember} onChange={e=>setRemember(e.target.checked)}/>{t('exportUI.rememberCustomer')}</label><p className="fine">{t('exportUI.oneNoteVisibility')}</p>
+      {(error||targets?.warning)&&<><p>{targets?.warning}</p><button className="action" disabled={loading||saving} onClick={()=>void load(true)}>{t('oneNote.destination.checkAccess')}</button></>}
+    </section><div className="bottom-actions"><button className="action" disabled={saving} onClick={presentation.back}>{t('detail.back')}</button><button className="action primary" disabled={!canFinish||includeTranscript===null} onClick={()=>void finish()}>{saving?t('common.pleaseWait'):t('exportUI.createPage')}</button></div></div>
   return <dialog ref={dialog} className="notes-destination-dialog" aria-labelledby={titleId} aria-describedby={helpId}
     onCancel={event => { event.preventDefault(); if (!saving) onClose() }}>
     <header className="destination-header">
@@ -135,8 +157,8 @@ function DestinationDialog({ base, value, complete, disabled, onClose, onSaved }
   </dialog>
 }
 
-export function NotesOneNote({ id, value, complete, ended, savedLocally, revision, disabled, refresh, storage, documentName, onFolder, openOnMount = false }: {
-  openOnMount?: boolean;
+export function NotesOneNote({ id, value, complete, ended, savedLocally, revision, disabled, refresh, storage, documentName, onFolder, openOnMount = false, presentation }: {
+  openOnMount?: boolean; presentation?:Presentation;
   storage: string; documentName?: string; onFolder: () => void;
   id: string; value: OneNoteState; complete: boolean; ended: boolean; savedLocally: boolean; revision: number; disabled: boolean; refresh: () => void | Promise<void>
 }) {
@@ -164,6 +186,7 @@ export function NotesOneNote({ id, value, complete, ended, savedLocally, revisio
     catch (e) { setError(message(e)) }
     finally { setBusy(false) }
   }
+  if(presentation && open && !locked) return <DestinationDialog presentation={presentation} base={base} value={value} complete={complete} disabled={disabled} onClose={presentation.back} onSaved={async()=>{setOpen(false);await refresh()}} />
   return <section className="notes-onenote" aria-label={t('oneNote.storage.label')}>
     <div className="onenote-heading"><div>{ended && <span className="destination-eyebrow">{t('oneNote.storage.eyebrow')}</span>}<strong>{!ended ? t('oneNote.storage.afterMeeting') : value.status === 'saved' ? t('oneNote.storage.savedToOneNote') : complete && savedLocally && value.mode === 'local' ? t('oneNote.storage.savedOnPc') : value.mode === 'onenote' ? 'OneNote' : t('oneNote.storage.onPc')}</strong></div>
       {value.status === 'saved' && <button onClick={() => void post(base + '/open').catch(e => setError(message(e)))}>{t('oneNote.storage.openOneNote')}</button>}

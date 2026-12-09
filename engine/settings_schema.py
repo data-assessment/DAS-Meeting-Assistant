@@ -268,6 +268,8 @@ def _current(field) -> object:
         return bool(val)
     if field["type"] == "list":
         return list(val) if isinstance(val, list) else ([] if not val else [val])
+    if field["key"] == "MAX_RECORDING_MINUTES" and val is not None and float(val).is_integer():
+        return str(int(float(val)))
     return "" if val is None else str(val)
 
 
@@ -348,6 +350,14 @@ def write_env(updates: dict) -> list[str]:
     for key, raw in updates.items():
         if key in SECRET_KEYS and (raw is None or raw == ""):
             continue  # "leave unchanged"
+        if key == "MAX_RECORDING_MINUTES":
+            try:
+                number = float(raw)
+                if isinstance(raw, bool) or not number.is_integer() or not 0 <= number <= 2**53 - 1:
+                    raise ValueError
+                raw = int(number)
+            except (TypeError, ValueError, OverflowError):
+                raise ValueError(t("settings.errors.integerDuration")) from None
         if key == "STT_DICTIONARY":
             raw = _checked_dictionary(raw)
         if key == "COMPANY_CONTEXT":

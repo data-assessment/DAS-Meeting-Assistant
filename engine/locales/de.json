@@ -245,6 +245,7 @@
   "settings": {
     "title": "Einstellungen",
     "errors": {
+      "integerDuration": "Geben Sie eine ganze Zahl ab 0 für die maximale Dauer ein.",
       "directEndpoint": "Direkten Azure-Ressourcenendpunkt eintragen, ohne API-Pfad oder Gateway.",
       "removeKeyAfterStop": "Einstellungen erst nach Stop ändern",
       "changeAfterStop": "Einstellungen erst nach Stop ändern.",

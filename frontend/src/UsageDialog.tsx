@@ -27,9 +27,10 @@ function UsageCard({
   kind,
 }: {
   title: string
-  group: UsageGroup
+  group?: UsageGroup
   kind: 'tokens' | 'audio' | 'session'
 }) {
+  if (!group || !['requests','inputTokens','outputTokens','totalTokens','audioSeconds','sessionSeconds'].every(key => typeof group[key as keyof UsageGroup] === 'number' && Number.isFinite(group[key as keyof UsageGroup]))) return <section className="usage-card usage-row"><div><h2>{title}</h2><p>{tr('detail.usageMissing')}</p></div><strong>—</strong></section>
   const integer = new Intl.NumberFormat(uiLocale())
   const value =
     kind === 'tokens'
@@ -86,6 +87,7 @@ export function UsageDialog({
   const [data, setData] = useState<UsageData | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
+  const [unsupported,setUnsupported] = useState(false)
 
   const load = () => {
     if (!available) {
@@ -94,10 +96,12 @@ export function UsageDialog({
     }
     setLoading(true)
     setError('')
+    setUnsupported(false)
     fetch('/api/usage/summary')
       .then((response) => response.json())
       .then((value) => {
-        if (!value.ok)
+        if (value.enabled === false) { setUnsupported(true);setData(null);return }
+        if (!value.ok || !value.operations)
           throw new Error(value.error || tr('toolUI.usageUnavailable'))
         setData(value)
       })
@@ -109,17 +113,13 @@ export function UsageDialog({
       .finally(() => setLoading(false))
   }
 
-  useEffect(load, [])
+  useEffect(load, [available])
 
-  const empty: UsageGroup = {
-    requests: 0,
-    inputTokens: 0,
-    outputTokens: 0,
-    totalTokens: 0,
-    audioSeconds: 0,
-    sessionSeconds: 0,
-  }
 
+  const noEvents = data && ['chat','batch_stt','realtime_stt'].every(key => {
+    const group=data.operations[key as keyof UsageData['operations']]
+    return group && ['requests','totalTokens','inputTokens','outputTokens','audioSeconds','sessionSeconds'].every(field => group[field as keyof UsageGroup] === 0)
+  })
   return (
     <div className="usage-dialog reference-usage">
       <div className="page-heading">
@@ -135,27 +135,29 @@ export function UsageDialog({
           </p>
         )}
       </div>
-      {!available ? (
+      {!available || unsupported ? (
         <p role="status">{tr('toolUI.usageNotSupported')}</p>
       ) : loading && !data ? (
         <p role="status">{tr('toolUI.loadingUsage')}</p>
       ) : error ? (
         <p role="alert">{error}</p>
+      ) : noEvents ? (
+        <section className="surface empty-state"><div className="symbol"><i aria-hidden="true" /></div><h2>{tr('emptyViews.usage')}</h2><p>{tr('emptyViews.usageHint')}</p></section>
       ) : data ? (
         <>
           <UsageCard
             title={tr('toolUI.lLM')}
-            group={data.operations.chat || empty}
+            group={data.operations.chat}
             kind="tokens"
           />
           <UsageCard
             title={tr('toolUI.batchTranscription')}
-            group={data.operations.batch_stt || empty}
+            group={data.operations.batch_stt}
             kind="audio"
           />
           <UsageCard
             title={tr('toolUI.liveTranscription')}
-            group={data.operations.realtime_stt || empty}
+            group={data.operations.realtime_stt}
             kind="session"
           />
           <p className="fine">{tr('toolUI.usagePrivacy')}</p>
@@ -166,7 +168,7 @@ export function UsageDialog({
           )}
         </>
       ) : null}
-      <div className="bottom-actions">
+      {!noEvents && <div className="bottom-actions">
         <span className="fine">{tr('toolUI.calendarUTC')}</span>
         {available && (
           <button className="action" onClick={load} disabled={loading}>
@@ -178,7 +180,7 @@ export function UsageDialog({
             {tr('toolUI.close')}
           </button>
         )}
-      </div>
+      </div>}
     </div>
   )
 }

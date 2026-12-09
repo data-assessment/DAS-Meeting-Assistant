@@ -53,7 +53,7 @@ function rememberProject(projectKey: string, transcriptId = '') {
   }).catch(() => {})
 }
 
-export function JiraDialog({ onClose, initialTranscriptId = "" }: { onClose: () => void; initialTranscriptId?: string }) {
+export function JiraDialog({ onClose, initialTranscriptId = "", meeting }: { onClose: () => void; initialTranscriptId?: string; meeting?: {label:string; change:()=>void} }) {
   const [ctx, setCtx] = useState<Context | null>(null)
   const [err, setErr] = useState('')
   const [orgId, setOrgId] = useState('')
@@ -204,6 +204,22 @@ export function JiraDialog({ onClose, initialTranscriptId = "" }: { onClose: () 
     setResults(nextResults); setBusy(false)
   }
 
+  if (meeting && ctx && !needsConnect && !results.length) return <div className="mock-detail jira-page">
+    <div className="page-heading"><h1>{tr('toolUI.createJiraTicket')}</h1></div><div className="meeting-context"><strong>{meeting.label}</strong><button className="text-action" onClick={meeting.change}>{tr('compactActions.change')}</button></div>
+    {err&&<p role="alert">{err}</p>}
+    <section className="surface"><div className="form-grid three">
+      <label>{tr('exportUI.project')}<select disabled={busy||loading} value={ctx.projectKey||''} onChange={e=>{rememberProject(e.target.value,transcriptId);load(transcriptId,e.target.value)}}>{ctx.spaces?.length?ctx.spaces.map(space=><option key={space.key} value={space.key}>{space.key} · {space.name}</option>):<option value={ctx.projectKey}>{ctx.projectKey}</option>}</select></label>
+      <label>{tr('toolUI.issueType')}<select disabled={busy} value={issueType} onChange={e=>{setIssueType(e.target.value);rememberChoice(orgId,e.target.value,ctx.projectKey,transcriptId)}}>{ctx.issueTypes?.map(item=><option key={item.id} value={item.name}>{item.name}</option>)}</select></label>
+      <label>{tr('exportUI.organization')}<select disabled={busy} value={orgId} onChange={e=>{setOrgId(e.target.value);rememberChoice(e.target.value,issueType,ctx.projectKey,transcriptId)}}><option value="">{tr('toolUI.none')}</option>{ctx.organizations?.map(org=><option key={org.id} value={org.id}>{org.name}</option>)}</select></label>
+    </div><div className="divider"/>
+    {drafts.length?drafts.map((draft,index)=>{const fields=<><label className="check"><input type="checkbox" disabled={busy} checked={draft.included!==false} onChange={e=>setDrafts(old=>old.map((d,i)=>i===index?{...d,included:e.target.checked}:d))}/>{tr('toolUI.createThisTicket')}</label><label>{tr('toolUI.title')}<input maxLength={255} disabled={busy} value={draft.title} onChange={e=>setDrafts(old=>old.map((d,i)=>i===index?{...d,title:e.target.value}:d))}/></label><label>{tr('toolUI.description')}<textarea aria-label={tr('toolUI.description')} rows={4} disabled={busy} value={draft.description} onChange={e=>setDrafts(old=>old.map((d,i)=>i===index?{...d,description:e.target.value}:d))}/></label>{draft.evidence&&<div className="source-note"><span>{tr('toolUI.modelProposedEvidenceVerify')}</span>{draft.evidence}</div>}</>;return index===0?<div className="jira-first-draft" key={index}><h2>{tr('toolUI.ticketNumber',{number:index+1})}</h2>{fields}</div>:<details key={index}><summary>{tr('toolUI.ticketNumber',{number:index+1})+' · '+draft.title}</summary>{fields}</details>}) : <>
+      <label>{tr('toolUI.title')}<input disabled={busy} value={title} onChange={e=>setTitle(e.target.value)}/></label><label>{tr('toolUI.description')}<textarea rows={4} disabled={busy} value={description} onChange={e=>setDescription(e.target.value)}/></label>
+      {topics.length>0&&<div>{topics.map(topic=><label key={topic.id}>{tr('toolUI.title')}<input value={topic.title} onChange={e=>updateTopic(topic.id,{title:e.target.value})}/></label>)}</div>}
+      <div className="actions"><button className="text-action" disabled={busy||topicBusy} onClick={detectTopics}>{tr('toolUI.detectTopics')}</button>{topics.length>0&&<><button className="text-action" onClick={addTopic}>{tr('toolUI.addTopic')}</button><button className="action" disabled={busy||topicBusy} onClick={draftTopics}>{tr('toolUI.prepareEditableDrafts')}</button></>}</div>
+    </>}
+    {topicMsg&&!drafts.length&&<p role="status">{topicMsg}</p>}</section>
+    <div className="bottom-actions"><button className="action" disabled={busy} onClick={onClose}>{tr('toolUI.cancel')}</button><button className="action primary" disabled={busy||topicBusy||loading||!issueType||(!drafts.length&&!title.trim())||(drafts.length>0&&!drafts.some(d=>d.included!==false))} onClick={drafts.length?createReviewedDrafts:create}>{busy?tr('toolUI.creating'):drafts.length?tr('toolUI.createTickets',{count:drafts.filter(d=>d.included!==false).length}):tr('toolUI.createOneTicket')}</button></div>
+  </div>
   return (
     <div className="settings workspace-panel integration-dialog">
       <div className="settings-head"><span>{tr('toolUI.createJiraTicket')} </span></div>

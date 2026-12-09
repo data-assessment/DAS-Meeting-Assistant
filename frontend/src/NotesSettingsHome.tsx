@@ -1,3 +1,4 @@
+import { ConnectionsPage } from './ConnectionsPage'
 import {
   cloneElement,
   isValidElement,
@@ -40,7 +41,7 @@ async function api(url: string, value?: unknown) {
 }
 export function NotesSettingsHome(p: Props) {
   const [view, setView] = useState<
-    'home' | 'context' | 'advanced' | 'privacy' | 'audio' | 'onenote'
+    'home' | 'context' | 'connections' | 'advanced' | 'privacy' | 'audio' | 'onenote'
   >('home')
   const [form, setForm] = useState({
     language: String(p.options.language || 'de-DE'),
@@ -96,7 +97,7 @@ export function NotesSettingsHome(p: Props) {
       setConnected(graph.connected === true)
       setLoaded(true)
       original.current = {
-        duration: String(v.MAX_RECORDING_MINUTES ?? 240),
+        duration: String(Number(v.MAX_RECORDING_MINUTES ?? 240)),
         jira: v.JIRA_ENABLED === true || v.JIRA_ENABLED === 'true',
         project: String(v.JIRA_SERVICE_DESK_KEY || ''),
         output: context.context?.outputLanguage || '',
@@ -114,9 +115,10 @@ export function NotesSettingsHome(p: Props) {
     setError('')
     setSaved(false)
     try {
+      if (!duration.trim() || !Number.isSafeInteger(Number(duration)) || Number(duration) < 0) throw new Error(t('protocol.integerDuration'))
       const values: Record<string, unknown> = {}
       if (duration !== original.current.duration)
-        values.MAX_RECORDING_MINUTES = duration
+        values.MAX_RECORDING_MINUTES = String(Number(duration))
       if (jira !== original.current.jira) values.JIRA_ENABLED = jira
       if (project !== original.current.project)
         values.JIRA_SERVICE_DESK_KEY = project
@@ -170,13 +172,6 @@ export function NotesSettingsHome(p: Props) {
     }
     setView('home')
   }
-  async function reloadDevices() {
-    try {
-      setDevices((await api('/api/notes/devices')).devices || [])
-    } catch (e) {
-      setError(String(e instanceof Error ? e.message : e))
-    }
-  }
   async function connect() {
     setBusy(true)
     try {
@@ -200,69 +195,21 @@ export function NotesSettingsHome(p: Props) {
     <label className="dense-row">
       {label}
       {isValidElement(control)
-        ? cloneElement(control as ReactElement<{ 'aria-label': string }>, {
-            'aria-label': label,
+        ? cloneElement(control as ReactElement<{ 'aria-label': string; disabled?: boolean }>, {
+            'aria-label': label, disabled:p.active,
           })
         : control}
     </label>
   )
-  if (view !== 'home')
-    return (
-      <div className="reference-settings">
-        <button className="text-action" onClick={() => void returnHome()}>
-          {title('backSettings')}
-        </button>
-        {view === 'context' ? (
-          p.context
-        ) : view === 'privacy' ? (
-          p.privacy
-        ) : view === 'onenote' ? (
-          p.oneNote
-        ) : view === 'audio' ? (
-          <>
-            <h1>{title('audio')}</h1>
-            <p>{title('audioHint')}</p>
-            {p.diagnostics}
-            {row(
-              title('microphone'),
-              <select
-                value={form.mic}
-                onChange={(e) => setForm({ ...form, mic: e.target.value })}
-              >
-                <option value="">{title('default')}</option>
-                {devices
-                  .filter((d) => !d.loopback)
-                  .map((d) => (
-                    <option key={d.name}>{d.name}</option>
-                  ))}
-              </select>,
-            )}
-            {row(
-              title('playbackDevice'),
-              <select
-                value={form.loopback}
-                onChange={(e) => setForm({ ...form, loopback: e.target.value })}
-              >
-                <option value="">{title('default')}</option>
-                {devices
-                  .filter((d) => d.loopback)
-                  .map((d) => (
-                    <option key={d.name}>{d.name}</option>
-                  ))}
-              </select>,
-            )}
-            <button onClick={() => void reloadDevices()}>
-              {t('settings.reloadDevices')}
-            </button>
-            <button onClick={() => void save()} disabled={busy || p.active}>
-              {t('rename.save')}
-            </button>
-          </>
-        ) : (
-          p.advanced
-        )}
-      </div>
-    )
+  useEffect(() => {
+    const home = () => { void returnHome() }
+    window.addEventListener('notes:settings-home', home)
+    return () => window.removeEventListener('notes:settings-home', home)
+  }, [])
+  const withBack = (element: ReactNode) => isValidElement(element) ? cloneElement(element as ReactElement<{back:()=>void}>, {back:()=>void returnHome()}) : element
+  if (view !== 'home') return <>
+    {view==='connections'?<ConnectionsPage advanced={()=>setView('advanced')}/>:view === 'context' ? withBack(p.context) : view === 'privacy' ? p.privacy : view === 'audio' ? withBack(p.diagnostics) : view==='advanced'?p.advanced:view==='onenote'?p.oneNote:<><button className="text-action" onClick={()=>void returnHome()}>{title('backSettings')}</button>{view === 'onenote' ? p.oneNote : p.advanced}</>}
+  </>
   return (
     <div className="reference-settings">
       <div className="page-heading">
@@ -297,7 +244,7 @@ export function NotesSettingsHome(p: Props) {
       </fieldset>
       <fieldset
         className="dense-section"
-        disabled={!loaded || busy || p.active}
+        disabled={!loaded || busy}
       >
         <legend>{title('meetingAudio')}</legend>
         {row(
@@ -305,6 +252,7 @@ export function NotesSettingsHome(p: Props) {
           <input
             type="number"
             min="0"
+            step="1"
             value={duration}
             onChange={(e) => setDuration(e.target.value)}
           />,
@@ -445,7 +393,7 @@ export function NotesSettingsHome(p: Props) {
         )}
         <div className="dense-row">
           <span>Dynamics 365</span>
-          <button className="action" onClick={() => setView('advanced')}>
+          <button className="action" onClick={() => setView('connections')}>
             {title('manage')}
           </button>
         </div>

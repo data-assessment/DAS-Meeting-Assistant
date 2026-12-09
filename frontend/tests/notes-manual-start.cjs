@@ -46,7 +46,8 @@ const serveDist = require('./serve-dist.cjs');
 
     // After Stop the finished meeting stays visible and offers the next start.
     await page.getByRole('button', {name:'Stoppen', exact:true}).click();
-    const next = page.getByRole('button', {name:'Neues Meeting starten', exact:true});
+    await page.getByRole('button', {name:'Recorder', exact:true}).click();
+    const next = page.getByRole('button', {name:'Meeting starten', exact:true});
     await next.waitFor();
     failStart = true;
     await next.click();
@@ -56,6 +57,7 @@ const serveDist = require('./serve-dist.cjs');
     // A managed profile must finish onboarding before capture can start.
     state.reviews = []; state.currentId = null; state.health = 'ok'; state.autoStart = true;
     state.options = {managed:true, setupComplete:true, onboardingComplete:true, language:'de-DE'};
+    await page.reload();
     await page.getByText('Bereit für Teams-Anrufe', {exact:true}).waitFor();
     assert.equal(await page.getByRole('button', {name:'Jetzt starten', exact:true}).count(), 1);
     assert.deepEqual(errors, []);

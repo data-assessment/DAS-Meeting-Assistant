@@ -47,9 +47,9 @@ const serveDist = require('./serve-dist.cjs');
     await terms.fill('decídalo\n  Review-Agent \n\nDecídalo\nData Assessment Solutions');
     const about = 'Data Assessment Solutions GmbH entwickelt decídalo.\n\nTeams: Plattform, Beratung.';
     await context.fill(about);
-    await page.getByText(`${about.length} von 4000 Zeichen`, {exact:false}).waitFor();
-    await page.getByText('auch mit den Zwischenständen während des Meetings', {exact:false}).waitFor();
-    await page.getByText('ohne Komma, =, < oder >', {exact:false}).waitFor();
+    assert.equal(await context.getAttribute('maxlength'),'4000');
+    await page.getByText('auch mit Zwischenständen', {exact:false}).waitFor();
+    await page.getByText('Kein Komma, =, < oder >', {exact:false}).waitFor();
     await page.getByRole('button', {name:'Kontext speichern', exact:true}).click();
     await page.getByRole('status').filter({hasText:'Kontext gespeichert'}).waitFor();
     assert.deepEqual(saved, [{

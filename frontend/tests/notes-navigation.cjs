@@ -19,9 +19,9 @@ await card.locator('.meeting-title-editor').hover();await card.getByRole('button
 await card.locator('.meeting-title-editor').hover();await card.getByRole('button',{name:'Rename meeting',exact:true}).click();await card.getByRole('textbox',{name:'Meeting title'}).fill('Atlas review');await page.keyboard.press('Enter');await card.getByText('Atlas review',{exact:true}).waitFor();
 await page.screenshot({path:'reports/compact-recorder-updated.png'});
 await page.getByRole('button',{name:'Prepare next meeting',exact:true}).click();
-await page.waitForFunction(()=>document.querySelector('.notes-insights')?.open===true);
+await page.locator('.preparation-page').waitFor();
 assert(requests.some(r=>r.p==='/api/notes/insights/next'));
-await page.getByRole('button',{name:'Prepare next meeting',exact:true}).click();
+await page.getByRole('button',{name:'Back',exact:true}).click();
 const nav=page.locator('.recorder-navigation');await nav.getByRole('button',{name:'Meetings',exact:true}).click();await page.locator('.history-row').getByText('Atlas review',{exact:true}).waitFor();await page.screenshot({path:'reports/compact-meetings-updated.png'});
 for(const width of [400,830]){await page.setViewportSize({width,height:420});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert(await page.locator('.meeting-date-tile').isVisible());await page.screenshot({path:`reports/mockup-meetings-${width}.png`})}
 
@@ -29,13 +29,13 @@ for(const width of [400,830]){await page.setViewportSize({width,height:420});ass
 state.reviews.push({...review,id:'earlier',title:'Earlier meeting',draft:{...review.draft,summary:'Earlier protocol content'}});
 const earlier=page.locator('.history-row').filter({hasText:'Earlier meeting'});await earlier.waitFor();
 await earlier.getByRole('button',{name:'Open protocol',exact:true}).click();
-await page.getByRole('heading',{name:'Earlier meeting',exact:true}).waitFor();
+await page.locator('.protocol-context-title').filter({hasText:'Earlier meeting'}).waitFor();
 assert(await page.getByText(review.error,{exact:true}).isVisible(),'Keep the stop notice on the affected protocol');
 assert.equal(await page.locator('.participant-notice').count(),0);
 assert(await page.getByText('Earlier protocol content',{exact:true}).isVisible());assert.equal(await page.locator('.recorder-hero:visible').count(),0);
 await page.waitForTimeout(1200);assert.equal(await page.locator('.recorder-hero:visible').count(),0,'A compact server preference must not replace the selected protocol on polling');
 assert(!requests.some(r=>r.p==='/api/start'||r.p.endsWith('/create')));
-await nav.getByRole('button',{name:'Settings',exact:true}).click();await page.getByRole('button',{name:'Back',exact:true}).click();await page.getByRole('heading',{name:'Earlier meeting',exact:true}).waitFor();
+await nav.getByRole('button',{name:'Settings',exact:true}).click();await page.getByRole('button',{name:'Back',exact:true}).click();await page.locator('.protocol-context-title').filter({hasText:'Earlier meeting'}).waitFor();
 await nav.getByRole('button',{name:'Help',exact:true}).click();await page.locator('.docs-panel h1').waitFor();await page.locator('.docs-nav').getByRole('button',{name:/Privacy/}).click();await page.locator('.docs-panel').getByRole('heading',{name:'Privacy'}).waitFor();
 for(const width of [400,830]){await page.setViewportSize({width,height:640});const left=await page.locator('.docs-nav').boundingBox(),right=await page.locator('.docs-panel').boundingBox();assert(left.x+left.width<=right.x);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);await page.screenshot({path:`reports/compact-help-${width}.png`})}
 await nav.getByRole('button',{name:'Usage',exact:true}).click();await page.locator('.usage-card').first().waitFor();assert.equal(await page.locator('.usage-card').count(),3);await page.screenshot({path:'reports/compact-usage-updated.png'});

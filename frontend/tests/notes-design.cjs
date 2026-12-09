@@ -40,27 +40,36 @@ const serveDist = require('./serve-dist.cjs');
     await page.getByRole('heading',{name:'Einstellungen',exact:true}).waitFor();
     await shot('settings');
     await page.getByRole('button',{name:'Verwalten',exact:true}).click();
+    await page.getByRole('button',{name:'Technische Verbindungsdaten →',exact:true}).click();
     await page.getByRole('heading',{name:'Erweiterte Einstellungen'}).waitFor();
     const field=page.getByLabel('Maximale Aufnahmedauer in Minuten (0 = unbegrenzt)',{exact:true});
+    await page.locator('.advanced-all > summary').click()
+    await page.locator('.advanced-page details').filter({has:field}).last().locator('summary').first().click()
     await field.fill('180');
-    const search=page.getByRole('searchbox',{name:'Einstellungen suchen …'});
+    const search=page.getByRole('searchbox',{name:'Einstellung suchen'});
     await search.fill('Jira');
-    assert.equal(await page.locator('.settings-group').count(),1);
+    assert.equal(await page.locator('.advanced-all details.surface').count(),1);
     await page.getByLabel('Projektschlüssel',{exact:true}).fill('DEMO');
     await search.fill('nothing-matches');
     await page.getByText('Keine passenden Einstellungen. Versuchen Sie einen anderen Suchbegriff.').waitFor();
     await search.fill('');
+    if (!(await field.isVisible())) {
+      const storage=page.locator('.advanced-all')
+      if (!(await storage.evaluate(el=>el.open))) await storage.locator(':scope > summary').click()
+      const group=storage.locator('details').filter({has:field})
+      if (!(await group.evaluate(el=>el.open))) await group.locator('summary').click()
+    }
     assert.equal(await field.inputValue(),'180','filtering must preserve unsaved settings');
-    await page.locator('.preferences-panel').scrollIntoViewIfNeeded();
+    await page.locator('.advanced-page').scrollIntoViewIfNeeded();
     await shot('embedded');
     for (const width of [830,360]) {
       await page.setViewportSize({width,height:900});
       const check=page.getByLabel('Teams-Anwesenheitsbericht abrufen',{exact:true});
       const box=await check.boundingBox(); assert.ok(box.width>=16 && box.width<=24,'checkbox must remain compact');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'no horizontal page overflow');
-      assert.equal(await page.locator('.preferences-panel').evaluate(el=>el.scrollWidth>el.clientWidth+1),false,'no embedded panel overflow');
+      assert.equal(await page.locator('.advanced-page').evaluate(el=>el.scrollWidth>el.clientWidth+1),false,'no embedded panel overflow');
     }
-    await page.getByRole('button',{name:'Speichern',exact:true}).click();
+    await page.getByRole('button',{name:'Einstellungen speichern',exact:true}).click();
     assert.equal(saved.values.MAX_RECORDING_MINUTES,'180'); assert.equal(saved.values.JIRA_SERVICE_DESK_KEY,'DEMO');
     assert.equal(saved.values.SUMMARIZE,true,'hidden settings remain in the save payload');
     await page.setViewportSize({width:830,height:900});

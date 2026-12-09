@@ -1,90 +1,61 @@
 import { useEffect, useState } from 'react'
+import { t, uiLocale } from './i18n'
+import { detailRequest } from './MeetingPreparation'
 
-interface RecordingOption {
+interface Recording {
   id: string
   title: string
-  startedAt?: string | null
-  durationSeconds?: number | null
-  sizeBytes?: number | null
+  startedAt?: string
+  durationSeconds?: number
 }
 
-function formatRecording(recording: RecordingOption): string {
-  const time = recording.startedAt
-    ? new Date(recording.startedAt).toLocaleString([], {
-        month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
-      })
-    : ''
-  const minutes = recording.durationSeconds
-    ? ` · ${Math.max(1, Math.round(recording.durationSeconds / 60))} min`
-    : ''
-  return `${time ? `${time} · ` : ''}${recording.title}${minutes}`
-}
-
-export function RetryTranscriptionDialog({ onClose }: { onClose: () => void }) {
-  const [recordings, setRecordings] = useState<RecordingOption[]>([])
+export function RetryTranscriptionDialog({ onClose, embedded = false }: { onClose: () => void; embedded?: boolean }) {
+  const [recordings, setRecordings] = useState<Recording[] | null>(null)
   const [selectedId, setSelectedId] = useState('')
-  const [err, setErr] = useState('')
-  const [msg, setMsg] = useState('')
+  const [language, setLanguage] = useState('')
+  const [configuredLanguage, setConfiguredLanguage] = useState('')
+  const [summary, setSummary] = useState(false)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
   const [busy, setBusy] = useState(false)
-
-  const load = () => {
-    setErr('')
-    fetch('/api/retry-transcription/recordings')
-      .then((response) => response.json())
-      .then((data) => {
-        if (!data.ok) { setErr(data.error || 'Could not load recordings'); return }
-        const items = Array.isArray(data.recordings) ? data.recordings as RecordingOption[] : []
-        setRecordings(items)
-        setSelectedId((current) => current || items[0]?.id || '')
-      })
-      .catch(() => setErr('Could not load recordings'))
+  useEffect(() => {
+    let current = true
+    setError('')
+    detailRequest('/api/retry-transcription/recordings').then(data => {
+      if (!current) return
+      setRecordings(data.recordings)
+      setSelectedId(data.recordings[0]?.id || '')
+      setLanguage(data.language || '')
+      setConfiguredLanguage(data.language || '')
+      setSummary(data.summarize === true)
+    }).catch(e => { if (current) setError(e.message) })
+    return () => { current = false }
+  }, [attempt])
+  const selected = recordings?.find(r => r.id === selectedId)
+  const duration = (r: Recording) => r.durationSeconds ? t('retryPage.minutes', {n: Math.round(r.durationSeconds / 60)}) : ''
+  async function submit() {
+    if (!selected || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await detailRequest('/api/retry-transcription/start', {recordingId: selected.id, language, summarize: summary})
+      onClose()
+    } catch (e) { setError((e as Error).message); setBusy(false) }
   }
-  useEffect(load, [])
-
-  const retry = () => {
-    if (!selectedId) return
-    setBusy(true); setErr(''); setMsg('Starting retry...')
-    fetch('/api/retry-transcription/start', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ recordingId: selectedId }),
-    })
-      .then((response) => response.json())
-      .then((data) => {
-        setBusy(false)
-        if (!data.ok) { setErr(data.error || 'Retry failed'); setMsg(''); return }
-        onClose()
-      })
-      .catch(() => { setBusy(false); setErr('Retry failed'); setMsg('') })
-  }
-
-  return (
-    <div className="settings workspace-panel retry-dialog">
-      <div className="settings-head"><span>Retry transcription</span></div>
-      <div className="settings-body">
-        {err && <div className="dialog-error"><pre className="dialog-error-text">{err}</pre></div>}
-        {msg && <div className="status-message">{msg}</div>}
-        {!recordings.length && !err ? (
-          <div className="muted">No local WAV recordings found.</div>
-        ) : (
-          <label className="settings-field field-block compact-field">
-            <span className="settings-flabel">Recording</span>
-            <select value={selectedId} onChange={(event) => setSelectedId(event.target.value)}>
-              {recordings.map((recording) => (
-                <option key={recording.id} value={recording.id}>{formatRecording(recording)}</option>
-              ))}
-            </select>
-          </label>
-        )}
-      </div>
-      <div className="settings-foot">
-        <span className="settings-status">Saved recordings</span>
-        <span className="settings-buttons">
-          <button className="ghost" onClick={load} disabled={busy}>Refresh</button>
-          <button className="ghost" onClick={onClose} disabled={busy}>Close</button>
-          <button className="primary" onClick={retry} disabled={busy || !selectedId}>{busy ? 'Starting...' : 'Retry'}</button>
-        </span>
-      </div>
-    </div>
-  )
+  const content = <div className="mock-detail retry-page">
+    <div className="page-heading"><h1>{t('retryPage.title')}</h1></div>
+    {error && <p role="alert">{error} {!recordings && <button onClick={()=>setAttempt(a=>a+1)}>{t('common.retry')}</button>}</p>}
+    {!recordings && !error && <p role="status">{t('common.pleaseWait')}</p>}
+    {recordings?.length === 0 && <section className="surface empty-state"><div className="symbol" aria-hidden="true"/><h2>{t('retryPage.empty')}</h2><p>{t('retryPage.emptyHint')}</p><button className="action primary" onClick={onClose}>{t('retryPage.back')}</button></section>}
+    {selected && <section className="surface"><label>{t('retryPage.recording')}<select disabled={busy} value={selectedId} onChange={e=>setSelectedId(e.target.value)}>
+      {recordings?.map(r=><option key={r.id} value={r.id}>{[r.title,r.startedAt && new Date(r.startedAt).toLocaleDateString(uiLocale(),{day:'2-digit',month:'2-digit',year:'numeric'}),duration(r)].filter(Boolean).join(' · ')}</option>)}
+    </select></label><div className="document-preview"><i aria-hidden="true"/><div><h2>{selected.id}</h2><p>{[t('retryPage.file'),duration(selected)].filter(Boolean).join(' · ')}</p></div></div>
+    <div className="form-grid"><label>{t('retryPage.language')}<select disabled={busy} value={language} onChange={e=>setLanguage(e.target.value)}>
+      <option value="de">Deutsch</option><option value="en">English</option><option value="">{t('retryPage.auto')}</option>{configuredLanguage && !['de','en'].includes(configuredLanguage) && <option>{configuredLanguage}</option>}
+    </select></label><label>{t('retryPage.processing')}<select aria-readonly="true" value="default" onChange={()=>{}}><option value="default">{t('retryPage.model')}</option></select></label></div>
+    <label className="check"><input type="checkbox" disabled={busy} checked={summary} onChange={e=>setSummary(e.target.checked)}/>{t('retryPage.summary')}</label>
+    <div className="notice"><i aria-hidden="true"/><span>{t('retryPage.hint')}</span></div></section>}
+    {recordings?.length !== 0 && <div className="bottom-actions"><button className="action" disabled={busy} onClick={onClose}>{t('common.cancel')}</button>{selected && <button className="action primary" disabled={busy} onClick={()=>void submit()}>{t(busy?'common.pleaseWait':'retryPage.submit')}</button>}</div>}
+  </div>
+  return embedded ? content : <div className="meeting-notes retry-window"><main className="notes-content">{content}</main></div>
 }

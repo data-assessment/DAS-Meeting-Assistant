@@ -36,6 +36,7 @@ const serveDist = require('./serve-dist.cjs');
       return route.fulfill({json:{ok:true}});
     });
     await page.goto(`http://127.0.0.1:${server.address().port}/?view=notes&lang=en`);
+    await page.locator('.protocol-context-title').click();
     await page.getByText('Context, diagnostics and sources',{exact:true}).click();
     await page.getByText('Configured recognition language (not detected): de-DE').waitFor();
     assert(requests.every(v=>v==='false'));
@@ -58,7 +59,8 @@ const serveDist = require('./serve-dist.cjs');
     review.draft={summary:'Synthetic summary',decisions:'Synthetic decision',openQuestions:'',people:[],
       tasks:[{id:'task-1',title:'Synthetic task',owner:'',ownerId:'',recipient:'',due:'',uncertainty:'',questions:[],included:true,suggested:true}]};
     review.revision=1;
-    await page.getByRole('button',{name:'Sources',exact:true}).click();
+    await page.getByRole('tab',{name:/Tasks/}).click();
+    await page.getByRole('button',{name:'View source',exact:true}).click();
     await page.getByText('SYNTHETIC TASK SOURCE',{exact:true}).waitFor();
     assert.equal(await page.getByText('SYNTHETIC QUOTE',{exact:true}).count(),0);
     await page.getByRole('button',{name:'Show all sources',exact:true}).click();
