@@ -58,7 +58,8 @@ const serveDist = require('./serve-dist.cjs')
     }
     const requests = []
     let releaseGraph, releaseSettings
-    const graphGate = new Promise(resolve => { releaseGraph = resolve })
+    let graphGate = new Promise(resolve => { releaseGraph = resolve })
+    let graphFails = false
     const settingsGate = new Promise(resolve => { releaseSettings = resolve })
     let failFirstSettingsRead = true
     let fail = false
@@ -110,6 +111,7 @@ const serveDist = require('./serve-dist.cjs')
       }
       if (p === '/api/graph/status') {
         await graphGate
+        if (graphFails) return route.fulfill({ status: 503, json: { ok: false } })
         return route.fulfill({ json: { ok: true, connected: true } })
       }
       if (p === '/api/notes/insights/next')
@@ -202,8 +204,13 @@ const serveDist = require('./serve-dist.cjs')
     assert.equal(await firstDuration.inputValue(), '')
     assert(await firstDuration.isDisabled())
     assert(await settings.getByRole('button', { name: 'Speichern' }).isDisabled())
-    assert(await settings.getByRole('button', { name: 'Prüfen' }).isEnabled())
-    assert.equal(await settings.locator('.connection-dense [role=status]').innerText(), '')
+    const check = settings.getByRole('button', { name: 'Prüfen' })
+    const status = settings.locator('.connection-dense [role=status]')
+    const spinner = status.locator('.notes-spinner')
+    assert(await check.isDisabled())
+    assert(await spinner.isVisible())
+    assert.match(await status.textContent(), /Microsoft-Anmeldung wird geprüft/)
+    const pendingRow = await status.locator('..').boundingBox()
     assert.doesNotMatch(await settings.innerText(), /please wait|bitte warten/i)
     releaseSettings()
     await settings.getByRole('alert').filter({ hasText: 'Synthetic settings read failure' }).waitFor()
@@ -218,6 +225,18 @@ const serveDist = require('./serve-dist.cjs')
     await firstDuration.fill('135')
     releaseGraph()
     await page.locator('.connection-dense').getByText(/Verbunden/).waitFor()
+    assert.equal(await spinner.count(), 0)
+    assert.deepEqual(await status.locator('..').boundingBox(), pendingRow)
+    graphGate = new Promise(resolve => { releaseGraph = resolve })
+    graphFails = true
+    await check.click()
+    await spinner.waitFor()
+    releaseGraph()
+    await status.getByText('Verbindung konnte nicht geprüft werden').waitFor()
+    assert.equal(await spinner.count(), 0)
+    graphFails = false
+    await check.click()
+    await status.getByText(/Verbunden/).waitFor()
     assert.equal(await firstDuration.inputValue(),'135')
     const nav = page.locator('.recorder-navigation:visible')
     const countSettingsReads = () => requests.filter(r => r.p === '/api/settings' && !r.body).length

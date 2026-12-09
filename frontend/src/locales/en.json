@@ -754,6 +754,7 @@
   },
   "denseSettings": {
     "microsoft": "MICROSOFT",
+    "checkFailed": "Couldn’t check connection",
     "connected": "Connected",
     "disconnected": "Not connected",
     "check": "Check",

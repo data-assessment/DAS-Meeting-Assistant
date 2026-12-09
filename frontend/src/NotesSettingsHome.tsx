@@ -65,8 +65,9 @@ export function NotesSettingsHome(p: Props) {
     [template, setTemplate] = useState('general')
   const [jira, setJira] = useState(false),
     [project, setProject] = useState('')
-  const [retained, setRetained] = useState(false),
-    [connected, setConnected] = useState<boolean | undefined>(undefined)
+  const [retained, setRetained] = useState(false)
+  const [connection, setConnection] = useState<'checking' | 'connected' | 'disconnected' | 'failed'>('checking')
+  const connectionRequest = useRef(0)
   const [loaded, setLoaded] = useState(false),
     [loadError, setLoadError] = useState(''),
     [busy, setBusy] = useState(false),
@@ -193,10 +194,13 @@ export function NotesSettingsHome(p: Props) {
     }
   }
   async function check() {
+    const request = ++connectionRequest.current
+    setConnection('checking')
     try {
-      setConnected((await api('/api/graph/status')).connected === true)
-    } catch (e) {
-      setError(String(e instanceof Error ? e.message : e))
+      const { connected } = await api('/api/graph/status')
+      if (request === connectionRequest.current) setConnection(connected === true ? 'connected' : 'disconnected')
+    } catch {
+      if (request === connectionRequest.current) setConnection('failed')
     }
   }
   const title = (key: string) => t(`denseSettings.${key}`)
@@ -239,10 +243,12 @@ export function NotesSettingsHome(p: Props) {
       <fieldset className="dense-section">
         <legend>{title('microsoft')}</legend>
         <div className="connection-dense">
-          <span role="status">{connected !== undefined && '● ' + title(connected ? 'connected' : 'disconnected')}</span>
+          <span role="status">{connection === 'checking'
+            ? <><span className="notes-spinner" aria-hidden="true" /><span className="sr-only">{t('advancedText.checkingMicrosoftGraphsignin')}</span></>
+            : connection === 'failed' ? title('checkFailed') : '● ' + title(connection)}</span>
           <button
             className="action"
-            disabled={busy}
+            disabled={busy || connection === 'checking'}
             onClick={() => void check()}
           >
             {title('check')}
@@ -255,7 +261,7 @@ export function NotesSettingsHome(p: Props) {
             {title('signIn')}
           </button>
         </div>
-        <p className="fine">{connected === undefined ? '\u00a0' : title(connected ? 'available' : 'signInHint')}</p>
+        <p className="fine">{connection === 'connected' ? title('available') : connection === 'disconnected' ? title('signInHint') : '\u00a0'}</p>
       </fieldset>
       <fieldset
         className="dense-section"

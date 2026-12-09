@@ -31,11 +31,14 @@ async function measure(nav) {
     for (const width of [400,469,905]) for (const lang of ['de','en']) {
       state.options.uiLanguage = lang
       await page.setViewportSize({width,height:750})
-      await reference.setViewportSize({width,height:750})
+      // The desktop mockup shows a compact horizontal menu even when its preview
+      // occupies only one column of the wider comparison page.
+      await reference.setViewportSize({width:905,height:750})
       await page.goto(`http://127.0.0.1:${server.address().port}/?view=notes&lang=${lang}`)
       const nav = page.locator('.recorder-navigation:visible')
       await nav.locator('.language-flag').waitFor()
       await reference.goto(pathToFileURL(path.resolve(__dirname,'fixtures/approved-mockup/menu.html')).href)
+      await reference.locator('body').evaluate((body, width) => { body.style.width = width + 'px' }, width)
       await page.locator('.language-toggle:visible[aria-label*="'+(lang==='en'?'English':'Deutsch')+'"]').waitFor()
       if (lang==='de') await reference.locator('.sidebar button').evaluateAll(tabs => tabs.forEach((tab,i)=>tab.textContent=['Recorder','Meetings','Einstellungen','Hilfe','Nutzung'][i]))
       const actual=await measure(nav), expected=await measure(reference.locator('.sidebar'))

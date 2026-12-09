@@ -370,7 +370,6 @@
 .meeting-notes .recorder-navigation button { font:400 11px/1.5 'Segoe UI',sans-serif; }
 .meeting-notes .recorder-navigation > button { display:flex; align-items:center; gap:5px; flex:0 1 auto; min-height:0; margin:0; padding:6px 8px; border-radius:7px; color:#607582; }
 .meeting-notes .recorder-navigation .language-toggle { min-height:28px; }
-@media(max-width:560px) { .meeting-notes .recorder-navigation > button { min-height:40px; justify-content:center; } }
 
 .meeting-notes .recorder-navigation button[aria-current=page] { font-weight:600; }
 .meeting-notes .recorder-navigation .language-menu button { font:400 13px/1.5 'Segoe UI',sans-serif; }
