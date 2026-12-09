@@ -1,3 +1,4 @@
+import { AtlasIcon } from './AtlasIcon'
 import { EmptyStateIcon } from './EmptyStateIcon'
 import { useEffect, useRef, useState } from 'react'
 import { t } from './i18n'
@@ -105,7 +106,7 @@ export function NotesInsights({ id, visible = true, sourceRequest, initiallyOpen
     <div className="page-heading"><h1>{t('transcriptView.title')}</h1></div>
     {error && <p role="alert">{error}</p>}{loadError && <p role="alert">{loadError}</p>}
     {!data ? <p role="status">{loadError || t('common.pleaseWait')}</p> : !data.segments?.length ? <section className="surface empty-state"><EmptyStateIcon /><h2>{t('transcriptView.empty')}</h2><p>{t('transcriptView.emptyHint')}</p>{onProtocol&&<button className="action primary" onClick={onProtocol}>{t('transcriptView.toProtocol')}</button>}</section> : <>
-      <div className="notice"><i aria-hidden="true"/><span>{t(data.context.retainTranscript?'insights.retained':'transcriptView.transient')}</span></div>
+      <div className="notice"><AtlasIcon name="shield" /><span>{t(data.context.retainTranscript?'insights.retained':'transcriptView.transient')}</span></div>
       <section className="surface"><div className="search-row"><label className="grow">{t('transcriptView.search')}<input placeholder={t('transcriptView.searchHint')} value={search} onChange={e=>setSearch(e.target.value)}/></label><button className="action" onClick={()=>void navigator.clipboard.writeText((data.segments||[]).map(s=>`${timestamp(s.seconds)} ${s.speaker}: ${s.text}`).join('\n')).catch(()=>setError(t('insights.copyFailed')))}>{t('toolUI.copy')}</button></div>
         <div className="transcript-lines">{data.segments.filter(s=>`${s.speaker} ${s.text}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())).map(s=><article key={s.id}><span className="timestamp">{timestamp(s.seconds)}</span><div><h3>{s.speaker+' '}<span>{'· '+t(`insights.${s.source}`)}</span></h3><p>{s.text}</p></div></article>)}</div>
       </section><div className="actions"><button className="action" disabled={busy} onClick={()=>void transform('translate','en')}>{t('transcriptView.translate')}</button><button className="action" disabled={busy} onClick={()=>void transform('correct')}>{t('transcriptView.correct')}</button>{onPrivacy&&<button className="text-action" onClick={onPrivacy}>{t('transcriptView.privacy')}</button>}</div>

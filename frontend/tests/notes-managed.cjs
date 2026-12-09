@@ -88,7 +88,7 @@ const serveDist = require('./serve-dist.cjs');
     assert.equal(await recognition.isDisabled(),true);
     assert.equal(await page.getByRole('button',{name:'Speichern',exact:true}).isDisabled(),true);
     state.active=false;state.options.managed=false;state.options.onboardingComplete=false;state.uiRequest++;
-    await page.getByRole('heading',{name:'Azure-Verbindungen',exact:true}).waitFor();
+    await page.getByRole('heading',{name:'Azure einrichten',exact:true}).waitFor();
     assert.equal(await page.locator('input[type=password]').count(),2);
     assert.deepEqual(errors, []);
     console.log('DAS setup UI: mandatory login, busy/failure/retry, optional settings, visible Finish at 360x400, save failure, close, active meeting and Community isolation passed.');

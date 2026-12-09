@@ -422,7 +422,7 @@ export default function App() {
 
   if (routeView === 'notes') return <MeetingNotes />
   if (routeView === 'settings') {
-    return <div className="app settings-shell"><SettingsPanel onClose={() => closeView('settings')} /></div>
+    return <div className="meeting-notes retry-window standalone-settings"><div className="notes-content"><SettingsPanel compact onClose={() => closeView('settings')} /></div></div>
   }
   if (routeView === 'transcript') {
     return <div className="app transcript-shell">{liveTranscriptPanel}</div>

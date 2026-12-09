@@ -55,3 +55,11 @@ scanline after the content is excluded. No blur, rescaling, tolerance or UI mask
 Results, overlays, difference images and a side-by-side HTML report are written under
 `reports/`. Changing production CSS never updates these fixtures. Review any deliberate
 reference change separately from the implementation.
+
+The English content fixtures use the same reviewed layout and the interactive atlas's
+English labels. Dates, durations and counts use the selected locale. Meeting text,
+names, device labels and task descriptions preserve the source language. The fixtures
+retain the later requested Protocol terminology. Additional comparisons cover Usage
+without a gateway, Community setup, managed preferences, retention blocked by policy
+and the confirmation before erasing source text. The managed profile only exposes
+settings supplied by its public schema. Usage numbers appear only in gateway fixtures.

@@ -26,7 +26,7 @@ export function ProtocolTasks({ draft, people, editable, change, sources }: {
     {draft.tasks.map((task, index) => <div className={'review-task' + (task.included === false ? ' task-excluded' : '')} key={task.id}>
       <div className="check"><input type="checkbox" aria-label={t('tasks.task.include') + ': ' + task.title} checked={task.included !== false} disabled={!editable} onChange={e => patch(task.id, { included: e.target.checked })} /><button className="protocol-task-title" aria-label={t('tasks.task.edit', { number: index + 1 }) + ': ' + task.title} onClick={() => setEditing(task.id)}>{task.title}</button></div>
       {expanded === task.id ? <><div className="form-grid">{owner(task, index)}<label>{t('protocol.due')}<input aria-label={t('tasks.task.due') + ': ' + task.title} placeholder={t('protocol.noDue')} disabled={!editable} maxLength={100} value={task.due} onChange={e => patch(task.id, { due: e.target.value })} /></label></div><button className="text-action" onClick={() => sources(task.id)}>{t('protocol.source')}</button></>
-        : !task.owner ? owner(task, index) : <button className="protocol-task-metadata" onClick={() => setExpanded(task.id)}><p>{task.owner} · {task.due || t('protocol.dueOpen')}</p></button>}
+        : !task.owner ? owner(task, index) : <button className="protocol-task-metadata" onClick={() => setExpanded(task.id)}><p>{`${task.owner} · ${task.due || t('protocol.dueOpen')}`}</p></button>}
       {task.suggested === false && <p>{t('tasks.task.noLongerSuggested')}</p>}
     </div>)}
     <dialog ref={dialog} className="protocol-task-dialog" onCancel={() => setEditing(null)} onClose={() => setEditing(null)}>

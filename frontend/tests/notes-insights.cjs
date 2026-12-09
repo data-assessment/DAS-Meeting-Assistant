@@ -76,5 +76,5 @@ const serveDist = require('./serve-dist.cjs');
   } catch(error) {
     if(page) await page.screenshot({path:'reports/meeting-insights-failure.png',fullPage:true});
     throw error;
-  } finally { if(browser) await browser.close(); await new Promise(resolve=>server.close(resolve)); }
+  } finally { const closed=new Promise(resolve=>server.close(resolve)); server.closeAllConnections(); if(browser) await browser.close(); await closed; }
 })().catch(error=>{console.error(error);process.exitCode=1;});

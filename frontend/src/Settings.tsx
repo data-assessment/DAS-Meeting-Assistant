@@ -1,3 +1,4 @@
+import { AtlasIcon } from './AtlasIcon'
 import { useEffect, useRef, useState } from 'react'
 import { t } from './i18n'
 import { RetryTranscriptionDialog } from './RetryTranscriptionDialog'
@@ -392,9 +393,9 @@ export function SettingsPanel({ onClose, compact = false }: { onClose: () => voi
   const primaryGroup = visibleGroups.find(g => g.group === 'Azure OpenAI — primary connection')
   const modelField = visibleGroups.flatMap(g => g.fields).find(f => f.key === 'SUMMARY_MODELS' && isVisible(f,values))
   const models = Array.isArray(values.SUMMARY_MODELS) ? values.SUMMARY_MODELS : []
-  if(compact) return <div className="mock-detail advanced-page"><div className="page-heading"><h1>{t('detail.advancedTitle')}</h1></div><div className="search-row"><label className="grow">{t('detail.searchSetting')}<input type="search" placeholder={t('detail.advancedSearch')} value={query} onChange={e=>setQuery(e.target.value)}/></label></div>
+  if(compact) return <div className="mock-detail advanced-page">{loaded && envInfo.managedBuild && <section className="notice" role="status"><AtlasIcon name="info" /><div><h3>{t('profileNotice.managed')}</h3><div>{t('profileNotice.managedHint')}</div></div></section>}<div className="page-heading"><h1>{t('detail.advancedTitle')}</h1></div><div className="search-row"><label className="grow">{t('detail.searchSetting')}<input type="search" placeholder={t('detail.advancedSearch')} value={query} onChange={e=>setQuery(e.target.value)}/></label></div>
     {!loaded&&<p role="status">{t('advancedText.loading')}</p>}
-    {loaded&&!schema.some(g=>matchesGroup(g,query))&&<section className="surface empty-state"><h2>{t('settingsDesign.noResults')}</h2></section>}
+    {loaded&&!!query&&!schema.some(g=>matchesGroup(g,query))&&<section className="surface empty-state"><h2>{t('settingsDesign.noResults')}</h2></section>}
     {primaryGroup && <section className="surface"><h2>{t('advancedPanel.primary')}</h2><div className="form-grid">
       {(['AOAI_ENDPOINT','AOAI_API_VERSION','AOAI_API_KEY'] as const).map((key,i)=>{
         const field=primaryGroup.fields.find(f=>f.key===key)

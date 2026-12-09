@@ -91,7 +91,7 @@ const serveDist = require('./serve-dist.cjs')
               JIRA_ENABLED: true,
               JIRA_SERVICE_DESK_KEY: 'ATLAS',
             },
-            secretsSet:{AOAI_API_KEY:true},schema: currentCase==='advanced'?[{group:'Azure OpenAI — primary connection',fields:['AOAI_ENDPOINT','AOAI_API_VERSION','AOAI_API_KEY'].map(key=>({key,label:key,type:'text'}))},{group:'Summary',fields:[{key:'SUMMARY_MODELS',label:'Models',type:'list'}]}]:[],
+            envInfo:{managedBuild:currentCase==='advanced-managed'},secretsSet:{AOAI_API_KEY:currentCase==='advanced'},schema: currentCase==='advanced-managed'?[{group:'Meeting and transcription',fields:[{key:'MAX_RECORDING_MINUTES',label:'Maximum duration',type:'number'}]}]:currentCase==='advanced'?[{group:'Azure OpenAI — primary connection',fields:['AOAI_ENDPOINT','AOAI_API_VERSION','AOAI_API_KEY'].map(key=>({key,label:key,type:'text'}))},{group:'Summary',fields:[{key:'SUMMARY_MODELS',label:'Models',type:'list'}]}]:[],
           },
         })
       if(p==='/api/jira/status')return route.fulfill({json:{ok:true,connected:false}})
@@ -103,7 +103,7 @@ const serveDist = require('./serve-dist.cjs')
           json: {
             ok: true,
             editable: true,
-            privacyPolicy:{retentionAllowed:true,retentionDays:7},
+            privacyPolicy:{retentionAllowed:currentCase!=='privacy-blocked',retentionDays:7},
             context: {
               title: '',
               customer: '',
@@ -119,7 +119,7 @@ const serveDist = require('./serve-dist.cjs')
             },
           },
         })
-      if (p==='/api/notes/insights/atlas') return route.fulfill({json:{ok:true,context:{retainTranscript:false,retainEvidence:false},privacyPolicy:{retentionAllowed:true,retentionDays:7},segments:currentCase==='transcript-empty'?[]:[{id:'s1',seconds:728,speaker:'Sprecher A',source:'mic',text:'Die Migration ist vorbereitet. Ich prüfe noch die zwei offenen Feldzuordnungen.'},{id:'s2',seconds:743,speaker:'Sprecher B',source:'loopback',text:'Dann starten wir den Testlauf zuerst mit dem begrenzten Datensatz.'},{id:'s3',seconds:761,speaker:'Sprecher A',source:'mic',text:'Wer ergänzt vorher noch den Rollback-Plan?'}],evidence:[],editable:true,diagnostics:{recognitionLanguage:'Deutsch + English',segmentCount:86,lastSpeechSeconds:1116,warning:'',devices:[{source:'mic',device:'Headset · Windows-Standard',dbfs:-24,receiving:true},{source:'loopback',device:'Kopfhörer · Windows-Standard',dbfs:-31,receiving:true}]}}})
+      if (p==='/api/notes/insights/atlas') return route.fulfill({json:{ok:true,context:{retainTranscript:false,retainEvidence:false},privacyPolicy:{retentionAllowed:currentCase!=='privacy-blocked',retentionDays:7},segments:currentCase==='transcript-empty'?[]:[{id:'s1',seconds:728,speaker:'Sprecher A',source:'mic',text:'Die Migration ist vorbereitet. Ich prüfe noch die zwei offenen Feldzuordnungen.'},{id:'s2',seconds:743,speaker:'Sprecher B',source:'loopback',text:'Dann starten wir den Testlauf zuerst mit dem begrenzten Datensatz.'},{id:'s3',seconds:761,speaker:'Sprecher A',source:'mic',text:'Wer ergänzt vorher noch den Rollback-Plan?'}],evidence:[],editable:true,diagnostics:{recognitionLanguage:'Deutsch + English',segmentCount:86,lastSpeechSeconds:1116,warning:'',devices:[{source:'mic',device:'Headset · Windows-Standard',dbfs:-24,receiving:true},{source:'loopback',device:'Kopfhörer · Windows-Standard',dbfs:-31,receiving:true}]}}})
       if (p.endsWith('/rename')) {
         assert.equal(body.expectedTitle, review.title)
         review.title = body.title
@@ -206,9 +206,9 @@ const serveDist = require('./serve-dist.cjs')
       },
     ]
     const populatedReviews=structuredClone(state.reviews)
-    for (const width of [905, 469, 400])
+    for (const width of (process.env.PIXEL_WIDTHS || '905,469,400').split(',').map(Number))
       for (const [id, name, view] of [
-        ['16','advanced','settings'],['17','retry','meeting'],['17','retry-empty','meeting'],
+        ['16','advanced','settings'],['16','advanced-managed','settings'],['15','privacy-blocked','settings'],['17','retry','meeting'],['17','retry-empty','meeting'],
         ['12', 'settings', 'settings'],
         ['7', 'meetings', 'history'],
         ['2', 'recorder', 'meeting'],
@@ -223,7 +223,7 @@ const serveDist = require('./serve-dist.cjs')
         ['14','connections','settings'],
         ['8','calendar','meeting'],
         ['8','calendar-empty','meeting'],
-        ['1','signin','settings'],
+        ['1','signin','settings'],['1','signin-community','settings'],['4','recording-privacyStop','meeting'],
         ['9','onenote','meeting'],
         ['10','jira','meeting'],
         ['11','crm','meeting'],
@@ -232,19 +232,23 @@ const serveDist = require('./serve-dist.cjs')
         ['5','transcript-empty','meeting'],
         ['7','meetings-empty','history'],
         ['2','recorder-empty','meeting'],
-        ['2','recorder-empty-en','meeting'],
+        ['19','usage-unavailable','meeting'],
         ['19','usage-empty','meeting'],
-      ]) {
-        if(process.env.PIXEL_PAGES && !process.env.PIXEL_PAGES.split(',').includes(name)) continue
+      ]) for (const language of ['de', 'en']) {
+        const screenshot = name + (language === 'en' ? '-en' : '')
+        if(process.env.PIXEL_PAGES && !process.env.PIXEL_PAGES.split(',').includes(screenshot)) continue
         currentCase = name
         const emptyRecorder = name === 'recorder-empty' || name === 'recorder-empty-en'
-        state.options.uiLanguage = name === 'recorder-empty-en' ? 'en' : 'de'
+        state.options.uiLanguage = id === '17' ? language : 'de'
+        state.directEntra = name === 'usage-unavailable'
+        state.usageEnabled = name !== 'usage-unavailable'
         state.reviews = structuredClone(populatedReviews)
-        state.options.setupComplete=name!=='signin'
-        state.options.onboardingComplete=name!=='signin'
-        state.active = ['audio','recording','transcript','transcript-empty'].includes(name)
+        state.options.managed=name!=='signin-community'
+        state.options.setupComplete=!name.startsWith('signin')
+        state.options.onboardingComplete=!name.startsWith('signin')
+        state.active = ['audio','recording','recording-privacyStop','transcript','transcript-empty'].includes(name)
         state.currentId = state.active ? 'atlas' : null
-        if(['recording','transcript','transcript-empty'].includes(name)){state.reviews[0].ended='';state.reviews[0].phase='live'}
+        if(['recording','recording-privacyStop','transcript','transcript-empty'].includes(name)){state.reviews[0].ended='';state.reviews[0].phase='live'}
         state.reviews[0].onenote =
           id === '7'
             ? { mode: 'onenote', status: 'saved' }
@@ -260,7 +264,7 @@ const serveDist = require('./serve-dist.cjs')
         if (id==='17') await page.locator(name==='retry-empty'?'.empty-state':'.document-preview').waitFor()
         else if (['12','13','14','15','16','18'].includes(id))
           await page.locator('.chip-terms span').first().waitFor()
-        else if (id==='1')await page.locator('.signin-page').waitFor()
+        else if (id==='1')await page.locator(name==='signin-community'?'.community-setup':'.signin-page').waitFor()
         else if (id === '7') await page.locator(name==='meetings-empty'?'.empty-state':'.meeting-list').waitFor()
         else if (['6','6t'].includes(id)) await page.locator('.protocol-page').waitFor()
         else await page.locator(emptyRecorder?'.recorder-empty':'.recorder-hero').waitFor()
@@ -272,19 +276,30 @@ const serveDist = require('./serve-dist.cjs')
           await page
             .getByRole('button', { name: 'Nutzung', exact: true })
             .click()
-          await page.locator(name==='usage-empty'?'.empty-state':'.usage-card').first().waitFor()
+          await page.locator(name==='usage' ? '.usage-card' : '.empty-state').first().waitFor()
         }
 
-        if(id==='16'){await page.getByRole('button',{name:'Verwalten',exact:true}).click();await page.getByRole('button',{name:'Technische Verbindungsdaten →'}).click();await page.locator('.advanced-page .model-row').first().waitFor()}
+        if(id==='16'){await page.getByRole('button',{name:'Verwalten',exact:true}).click();await page.getByRole('button',{name:'Technische Verbindungsdaten →'}).click();await page.locator(name==='advanced' ? '.advanced-page .model-row' : '.advanced-page .notice').first().waitFor()}
         if(id==='14'){await page.getByRole('button',{name:'Verwalten',exact:true}).click();await page.locator('.connections-page').waitFor();await page.waitForTimeout(100)}
         if(id==='8'){await page.getByRole('button',{name:'Nächstes Meeting vorbereiten',exact:true}).click();await page.getByRole('button',{name:'Outlook-Termin wählen →',exact:true}).click();await page.locator('.calendar-page').waitFor()}
         if(['9','10','11'].includes(id)){const label=id==='9'?'+ OneNote-Seite':id==='10'?'+ Jira-Ticket':'+ CRM-Eintrag';await page.getByRole('button',{name:label,exact:true}).click();await page.locator('.'+name+'-page').waitFor();if(id==='9')await page.getByRole('button',{name:'Seite in OneNote erstellen',exact:true}).waitFor();if(id==='10'){await page.getByRole('button',{name:'Themen erkennen',exact:true}).click();await page.getByRole('button',{name:'Ticketentwürfe erstellen',exact:true}).click();await page.getByRole('heading',{name:'Ticket 1',exact:true}).waitFor()}await page.waitForTimeout(100)}
         if(id==='5'){await page.getByRole('button',{name:'Transkript',exact:true}).click();await page.locator('.transcript-page').waitFor();await page.locator(name==='transcript-empty'?'.empty-state':'.transcript-lines').waitFor()}
         if(name==='protocol-tasks') await page.getByRole('tab',{name:/Aufgaben/}).click()
         if(name==='context') {await page.getByRole('button',{name:/Unternehmenskontext bearbeiten/}).click();await page.locator('.company-context textarea').first().waitFor();await page.waitForTimeout(100)}
-        if(name==='privacy') {await page.getByRole('button',{name:/Aufbewahrung & Freigaben/}).click();await page.locator('.privacy-page input').first().waitFor();await page.waitForTimeout(100)}
+        if(id==='15') {await page.getByRole('button',{name:/Aufbewahrung & Freigaben/}).click();await page.locator('.privacy-page input').first().waitFor();await page.waitForTimeout(100)}
         if(name==='audio') {await page.getByRole('button',{name:/Audio-Diagnose öffnen/}).click();await page.locator('.audio-bars').first().waitFor()}
         if(name==='prepare') {await page.getByRole('button',{name:'Nächstes Meeting vorbereiten',exact:true}).click();await page.locator('.preparation-page input').first().waitFor()}
+        if (name==='recording-privacyStop') {
+          await page.locator('.mini-privacy-stop').click()
+          await page.locator('.stop-source-page').waitFor()
+        }
+        if (language === 'en' && id !== '17') {
+          const menu = page.locator('.language-switch:visible')
+          await menu.locator('.language-toggle').click()
+          await menu.getByRole('menuitemradio', {name:'English'}).click()
+          await page.waitForFunction(() => document.documentElement.lang === 'en')
+          await page.waitForFunction(() => !document.querySelector('.language-toggle[aria-disabled="true"]'))
+        }
         if (emptyRecorder) {
           const nav = page.locator('.recorder-navigation:visible')
           const tabs = state.options.uiLanguage === 'en'
@@ -295,7 +310,7 @@ const serveDist = require('./serve-dist.cjs')
         }
         await page.mouse.move(0,0)
         fs.writeFileSync(
-          `reports/pixel-${name}-${width}-implementation.json`,
+          `reports/pixel-${screenshot}-${width}-implementation.json`,
           JSON.stringify(
             await page
               .locator('.meeting-notes:visible .notes-content')
@@ -336,14 +351,14 @@ const serveDist = require('./serve-dist.cjs')
           .boundingBox()
         await page.screenshot({
           clip: { ...actualBox, height: Math.floor(actualBox.height) },
-          path: `reports/pixel-${name}-${width}-implementation.png`,
+          path: `reports/pixel-${screenshot}-${width}-implementation.png`,
         })
         const reference = await browser.newPage({
           viewport: { width, height: 1600 },
         })
         await reference.goto(
           pathToFileURL(
-            path.resolve(__dirname, `fixtures/approved-mockup/${name}.html`),
+            path.resolve(__dirname, `fixtures/approved-mockup/${screenshot}.html`),
           ).href,
         )
         const origin = (
@@ -371,7 +386,7 @@ const serveDist = require('./serve-dist.cjs')
           { origin, width },
         )
         fs.writeFileSync(
-          `reports/pixel-${name}-${width}-reference.json`,
+          `reports/pixel-${screenshot}-${width}-reference.json`,
           JSON.stringify(
             await reference.locator('#atlas-stage').evaluate((el) =>
               [el, ...el.querySelectorAll('*')].map((e) => {
@@ -407,15 +422,15 @@ const serveDist = require('./serve-dist.cjs')
         )
         const refBox = await reference.locator('#atlas-stage').boundingBox()
         fs.writeFileSync(
-          `reports/pixel-${name}-${width}-geometry.json`,
+          `reports/pixel-${screenshot}-${width}-geometry.json`,
           JSON.stringify({ reference: refBox, implementation: actualBox }),
         )
         await reference.screenshot({
           clip: { ...refBox, height: Math.floor(refBox.height) },
-          path: `reports/pixel-${name}-${width}-reference.png`,
+          path: `reports/pixel-${screenshot}-${width}-reference.png`,
         })
         await reference.close()
-        console.log('Captured', name)
+        console.log('Captured', screenshot, width)
       }
     if (!process.env.PIXEL_PAGES || process.env.PIXEL_PAGES==='flags') {
       const flags = await browser.newPage({viewport:page.viewportSize(),deviceScaleFactor:1,colorScheme:'light'})
@@ -425,14 +440,18 @@ const serveDist = require('./serve-dist.cjs')
         await page.setViewportSize({width:400,height:1600})
         await flags.setViewportSize(page.viewportSize())
         await page.goto(`http://127.0.0.1:${server.address().port}/?view=notes&lang=${language}`)
+        await page.locator('.language-toggle:visible[aria-label*="'+(language==='en'?'English':'Deutsch')+'"]').waitFor()
         const flag = page.locator('.language-toggle:visible img').first()
+        await page.mouse.move(0,0)
         await flag.waitFor()
         const box = await flag.boundingBox()
         assert.deepEqual([box.width,box.height],[24,15])
+        fs.writeFileSync(`reports/flag-${language}-geometry.json`, JSON.stringify(box))
         await flag.screenshot({path:`reports/flag-${language}-app.png`})
         // Use the same raster origin for rounded-edge antialiasing.
         await flags.locator('img').evaluateAll((els,lang)=>els.forEach(el=>el.style.display=el.id===lang?'block':'none'),language)
         await flags.locator('#'+language).evaluate((image,rect)=>Object.assign(image.style,{position:'absolute',left:rect.x+'px',top:rect.y+'px'}),box)
+        await flags.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
         await flags.locator('#'+language).screenshot({path:`reports/flag-${language}-reference.png`})
       }
       await flags.close()

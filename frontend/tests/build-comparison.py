@@ -38,10 +38,12 @@ for case, label, voice in PAGES:
         states.setdefault(name.removeprefix(case).strip("-") or "standard", {})[item["width"]] = dict(**item, **{"images": screenshots})
     if not states or any(set(widths) != {400,469,905} for widths in states.values()):
         raise ValueError(f"Missing comparison for {label}")
-    rows.append(dict(label=label, states=states, voice=embed(REPORTS / "comparison" / f"voice-{voice}.png") if voice else None))
+    rows.append(dict(case=case, label=label, states=states, voice=embed(REPORTS / "comparison" / f"voice-{voice}.png") if voice else None))
 
+menus = {lang:{width:{side:embed(REPORTS / f"menu-{lang}-{width}-{side}.png") for side in ('app','mockup')}
+               for width in (400,469,905)} for lang in ('de','en')}
 template = Path(__file__).with_name("comparison-template.html").read_text(encoding="utf-8")
-content = template.replace("__DATA__",json.dumps(dict(rows=rows,images=images),ensure_ascii=False))
+content = template.replace("__DATA__",json.dumps(dict(rows=rows,images=images,menus=menus),ensure_ascii=False))
 output = REPORTS / "DAS-Meeting-Assistant-Vergleich.html"
 output.write_text(content, encoding="utf-8")
 print(output)

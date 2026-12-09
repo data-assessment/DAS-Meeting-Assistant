@@ -11,5 +11,9 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  usage='missing';await nav.getByRole('button',{name:'Recorder',exact:true}).click();await nav.getByRole('button',{name:'Usage',exact:true}).click();await page.locator('.usage-card').first().waitFor();assert.equal(await page.locator('.usage-card strong').allTextContents().then(x=>x.filter(v=>v==='—').length),2);
  usage='error';await page.getByRole('button',{name:'Refresh',exact:true}).click();await page.getByRole('alert').filter({hasText:'Synthetic unavailable'}).waitFor();assert.equal(await page.locator('.usage-card:visible').count(),0);
  usage='disabled';await page.getByRole('button',{name:'Refresh',exact:true}).click();await page.getByRole('status').waitFor();assert.equal(await page.locator('.usage-card').count(),0);
+ await page.getByRole('button',{name:'Go to connections'}).click();await page.getByRole('heading',{name:'Connections',exact:true}).waitFor();
+ await nav.getByRole('button',{name:'Settings',exact:true}).click();
+ await nav.getByRole('button',{name:'Usage',exact:true}).click();
+ await page.getByRole('button',{name:'Go to connections'}).click();await page.getByRole('heading',{name:'Connections',exact:true}).waitFor();
  assert(!requests.some(r=>/\/api\/start|\/publish|\/create|\/forget-/.test(r.p)));assert.deepEqual(errors,[]);console.log('Empty states: meeting preparation works, no synthetic zeros, missing/error/unsupported usage distinct, no capture or export');
-}finally{await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r))}})().catch(e=>{console.error(e);process.exitCode=1});
+}finally{const closed=new Promise(r=>server.close(r));server.closeAllConnections();await browser?.close();await closed}})().catch(e=>{console.error(e);process.exitCode=1});

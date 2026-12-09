@@ -11,6 +11,7 @@ import {
 import { t } from './i18n'
 
 type Props = {
+  initialView?: 'home' | 'connections'
   options: Record<string, string | boolean>
   active: boolean
   enabled: boolean
@@ -42,7 +43,7 @@ async function api(url: string, value?: unknown) {
 export function NotesSettingsHome(p: Props) {
   const [view, setView] = useState<
     'home' | 'context' | 'connections' | 'advanced' | 'privacy' | 'audio' | 'onenote'
-  >('home')
+  >(p.initialView || 'home')
   const [form, setForm] = useState({
     language: String(p.options.language || 'de-DE'),
     mic: String(p.options.mic || ''),
@@ -65,7 +66,7 @@ export function NotesSettingsHome(p: Props) {
   const [jira, setJira] = useState(false),
     [project, setProject] = useState('')
   const [retained, setRetained] = useState(false),
-    [connected, setConnected] = useState(false)
+    [connected, setConnected] = useState<boolean | undefined>(undefined)
   const [loaded, setLoaded] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
@@ -224,7 +225,7 @@ export function NotesSettingsHome(p: Props) {
       <fieldset className="dense-section">
         <legend>{title('microsoft')}</legend>
         <div className="connection-dense">
-          <span>● {title(connected ? 'connected' : 'disconnected')}</span>
+          <span>{connected === undefined ? t('common.pleaseWait') : '● ' + title(connected ? 'connected' : 'disconnected')}</span>
           <button
             className="action"
             disabled={busy}

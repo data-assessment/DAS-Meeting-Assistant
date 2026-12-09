@@ -1,4 +1,29 @@
 {
+  "stopSource": {
+    "eyebrow": "BITTE BESTÄTIGEN",
+    "title": "Verarbeitung stoppen?",
+    "message": "Die Erfassung endet. Ausstehende Modellergebnisse werden verworfen. Bereits versandte Cloud-Anfragen können nicht zurückgerufen werden.",
+    "kept": "Bestehende Protokolle und Aufgaben werden nicht automatisch gelöscht. Prüfen Sie diese bei Bedarf separat.",
+    "cancel": "Abbrechen",
+    "erase": "Stoppen & Quelldaten löschen"
+  },
+  "azureSetup": {
+    "title": "Azure einrichten",
+    "keyHint": "Schlüssel nicht in Screenshots oder Support-Nachrichten teilen.",
+    "placeholder": {
+      "region": "z. B. westeurope",
+      "speechKey": "Schlüssel eingeben",
+      "endpoint": "https://example.openai.azure.com",
+      "model": "Name Ihrer Bereitstellung",
+      "chatKey": "Schlüssel eingeben"
+    }
+  },
+  "profileNotice": {
+    "managed": "Von Ihrer Organisation verwaltet",
+    "managedHint": "Endpunkte, Identität und Modelle können auf diesem Gerät nicht geändert werden. Persönliche Meeting-Einstellungen bleiben verfügbar.",
+    "blocked": "Aufbewahrung durch Ihre Organisation gesperrt",
+    "blockedHint": "Notizen und Aufgaben sind weiterhin verfügbar. Zusätzliche Quellen können in diesem Profil nicht behalten werden."
+  },
   "calendar": {
     "loadFailed": "Outlook-Termine konnten nicht geladen werden.",
     "meeting": "Outlook-Termin",
@@ -695,6 +720,9 @@
     "requests_other": "{{count}} erfolgreiche Anfragen",
     "tokenBreakdown": "{{input}} Eingabe · {{output}} Ausgabe",
     "pendingEvents": "{{count}} Ereignisse warten auf die Übertragung.",
+    "usageUnavailableTitle": "Keine Nutzungsübersicht für dieses Profil",
+    "usageEntraHint": "Direkter Entra-Zugang stellt diese Gateway-Übersicht nicht bereit. Verfügbarkeit und Abrechnung hängen von Ihrer Organisation ab.",
+    "usageConnections": "Zu den Verbindungen",
     "usageNotSupported": "Für diese Verbindung sind keine Nutzungsdaten verfügbar. Die Nutzungsübersicht setzt einen konfigurierten Gateway-Dienst voraus.",
     "usageRequests_one": "{{count}} Anfrage",
     "usageRequests_other": "{{count}} Anfragen",

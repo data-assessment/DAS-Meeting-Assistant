@@ -40,6 +40,7 @@ def install(app):
         return {"ok": True, "enabled": notes.enabled, "options": notes.public_options(),
                 "active": app.STATE.active, "autoStart": app.STATE.auto_start,
                 "compact": app.STATE.notes_mini,
+                "directEntra": app.config.AI_MODE == "entra",
                 "usageEnabled": bool(app.config.AI_MODE == "gateway" and app.config.USAGE_SERVICE_ENDPOINT), "error": localize(notes.error),
                 "health": app.STATE.health, "autoStartSuppressed": app.STATE.autostart_suppressed,
                 "capture": current.session.snapshot() if current else None,
