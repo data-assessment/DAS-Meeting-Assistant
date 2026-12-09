@@ -1,3 +1,4 @@
+import { t as tr } from './i18n'
 import { useEffect, useMemo, useState } from 'react'
 
 interface DocEntry { id: string; title: string; summary?: string }
@@ -52,37 +53,41 @@ export function DocsDialog({ onClose }: { onClose: () => void }) {
     fetch('/api/docs')
       .then((r) => r.json())
       .then((data) => {
-        if (!data.ok) { setErr(data.error || 'Documentation unavailable'); return }
+        if (!data.ok) { setErr(data.error || tr('toolUI.documentationUnavailable')); return }
         const nextEntries = Array.isArray(data.docs) ? data.docs : []
         setEntries(nextEntries)
         setSelected(nextEntries[0]?.id || '')
       })
-      .catch(() => setErr('Documentation unavailable'))
+      .catch(() => setErr(tr('toolUI.documentationUnavailable')))
       .finally(() => setLoading(false))
   }, [])
 
   useEffect(() => {
     if (!selected) return
+    const controller = new AbortController()
     setLoading(true)
+    setText('')
     setErr('')
-    fetch(`/api/docs/${encodeURIComponent(selected)}`)
+    fetch(`/api/docs/${encodeURIComponent(selected)}`, { signal: controller.signal })
       .then((r) => r.json())
       .then((data) => {
-        if (!data.ok) { setErr(data.error || 'Document unavailable'); setText(''); return }
+        if (controller.signal.aborted) return
+        if (!data.ok) { setErr(data.error || tr('toolUI.documentUnavailable')); setText(''); return }
         setText(data.content || '')
       })
-      .catch(() => { setErr('Document unavailable'); setText('') })
-      .finally(() => setLoading(false))
+      .catch(() => { if (!controller.signal.aborted) { setErr(tr('toolUI.documentUnavailable')); setText('') } })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    return () => controller.abort()
   }, [selected])
 
   return (
     <div className="settings workspace-panel docs-dialog">
-      <div className="settings-head"><span>Documentation</span></div>
+      <div className="settings-head"><span>{tr('toolUI.documentation')} </span></div>
       <div className="settings-body docs-body">
         {err && <div className="dialog-error"><pre className="dialog-error-text">{err}</pre></div>}
-        <aside className="docs-nav" aria-label="Documentation topics">
+        <aside className="docs-nav" aria-label={tr('toolUI.documentationTopics')}>
           {entries.map((entry) => (
-            <button key={entry.id} className={entry.id === selected ? 'active' : ''}
+            <button key={entry.id} className={entry.id === selected ? 'active' : ''} aria-current={entry.id === selected ? 'page' : undefined}
               onClick={() => setSelected(entry.id)}>
               <strong>{entry.title}</strong>
               {entry.summary && <span>{entry.summary}</span>}
@@ -93,14 +98,14 @@ export function DocsDialog({ onClose }: { onClose: () => void }) {
           {loading && !text ? (
             <div className="dialog-loading" role="status" aria-live="polite">
               <span className="spinner" aria-hidden="true" />
-              <span>Loading documentation...</span>
+              <span>{tr('toolUI.loadingDocumentation')} </span>
             </div>
           ) : text ? <MarkdownView text={text} /> : null}
         </section>
       </div>
       <div className="settings-foot">
-        <span className="settings-status">Bundled app documentation</span>
-        <span className="settings-buttons"><button className="ghost" onClick={onClose}>Close</button></span>
+        <span className="settings-status">{tr('toolUI.bundledAppDocumentation')} </span>
+        <span className="settings-buttons"><button className="ghost" onClick={onClose}>{tr('toolUI.close')} </button></span>
       </div>
     </div>
   )

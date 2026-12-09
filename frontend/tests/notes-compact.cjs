@@ -30,6 +30,6 @@ assert.equal(actions[1],'/api/notes/insights/demo/stop-processing');
 failLayout=true;await page.getByRole('button',{name:'Open notes',exact:true}).click();await page.getByText('Synthetic layout failure',{exact:true}).waitFor();assert(await page.locator('.notes-mini').isVisible());
 failLayout=false;await page.setViewportSize({width:680,height:750});await page.getByRole('button',{name:'Open notes',exact:true}).click();await page.locator('.notes-full').waitFor();
 await page.getByRole('button',{name:'Compact view',exact:true}).click();await page.locator('.notes-mini').waitFor();
-assert(fits.some(x=>x.compact===true)&&fits.some(x=>x.compact===false));assert.equal(state.autoStart,false);assert.deepEqual(errors,[]);
+assert.equal(fits.length,1,'Only the explicit Compact view control may resize');assert.equal(fits[0].compact,true);assert.equal(state.autoStart,false);assert.deepEqual(errors,[]);
 console.log('Compact UI: DAS logo, flag, fixed actions, privacy stop, layout save failure and view restoration passed');
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}})().catch(e=>{console.error(e);process.exitCode=1;});

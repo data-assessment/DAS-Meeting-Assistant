@@ -1,4 +1,5 @@
 import { DasLogo } from './DasLogo'
+import { RecorderIcon } from './RecorderIcon'
 import { createContext, useContext, useEffect, useReducer, useRef, useState, type ReactNode } from 'react'
 import './meeting-notes.css'
 import { LanguageSwitch } from './LanguageSwitch'
@@ -33,6 +34,28 @@ async function request(url: string, body?: unknown) {
   return data
 }
 const post = (url: string, body: unknown = {}) => request(url, body)
+function MeetingTitle({ review, refresh, heading = false }: { review: Review; refresh: () => void; heading?: boolean }) {
+  const [editing, setEditing] = useState(false), [value, setValue] = useState('')
+  const [original, setOriginal] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('')
+  async function save() {
+    setBusy(true); setError('')
+    try {
+      const result = await post(`/api/notes/${review.id}/rename`, { title: value.trim(), expectedTitle: original })
+      refresh()
+      if (!result.saved) { setOriginal(result.title); throw new Error(result.storeError || t('common.notSaved')) }
+      setEditing(false)
+    } catch (e) { setError(errorText(e)) } finally { setBusy(false) }
+  }
+  return <div className="meeting-title-editor">{editing ? <form onSubmit={e => { e.preventDefault(); void save() }}>
+    <input autoFocus aria-label={t('rename.title')} maxLength={200} value={value} disabled={busy}
+      onChange={e => setValue(e.target.value)} onKeyDown={e => { if (e.key === 'Escape' && !busy) setEditing(false) }} />
+    <button type="submit" disabled={busy || !value.trim()}>{t('rename.save')}</button>
+    <button type="button" disabled={busy} onClick={() => setEditing(false)}>{t('rename.cancel')}</button>
+  </form> : <>{heading ? <h1>{review.displayTitle || review.title}</h1> : <strong>{review.title}</strong>}<button className="meeting-switch-icon" aria-label={t('rename.action')} title={t('rename.action')}
+    onClick={() => { setValue(review.title); setOriginal(review.title); setError(''); setEditing(true) }}>✎</button></>}
+    {editing && error && <span className="notes-error" role="alert">{error}</span>}
+  </div>
+}
 const errorText = (e: unknown) => e instanceof Error ? e.message : t('errors.actionFailed')
 // Manual start needs no Teams presence, so Zoom and other PC audio can be captured too.
 const canStart = (state: NotesState) => state.enabled && !state.active && (state.options.managed === true
@@ -40,7 +63,6 @@ const canStart = (state: NotesState) => state.enabled && !state.active && (state
   : state.options.hasSpeechKey === true && state.options.hasChatKey === true)
 
 // Serialize explicit size changes so rapid toggles cannot finish out of order.
-let windowFit = Promise.resolve()
 
 type Edit = { operationId: string; tasks?: Record<string, Partial<Task>>; people?: Person[]; text?: Pick<Draft, 'summary' | 'decisions' | 'openQuestions'> }
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
@@ -118,13 +140,13 @@ function useDraft(review: Review) {
 }
 
 // Provided by MeetingNotes to the always-visible navigation controls in every Popup.
-const Navigation = createContext<{ refresh: () => Promise<void>; openSettings: (() => void) | null; overview?: () => void; history?: () => void; help?: () => void; usage?: () => void; compact?: () => void; current?: Screen; hidden?: boolean; onboarding?: boolean }>({
+const Navigation = createContext<{ refresh: () => Promise<void>; openSettings: (() => void) | null; overview?: () => void; history?: () => void; help?: () => void; usage?: () => void; compact?: () => void; current?: Screen; utility?: 'help' | 'usage' | null; hidden?: boolean; onboarding?: boolean }>({
   refresh: async () => {}, openSettings: null,
 })
 
 function SettingsButton() {
-  const { openSettings } = useContext(Navigation)
-  if (!openSettings) return null
+  const { openSettings, current, onboarding } = useContext(Navigation)
+  if (!openSettings) return current === 'settings' && !onboarding ? <button aria-current="page" disabled>{t('navigation.settings')}</button> : null
   const label = t('navigation.settings')
   return <button className="settings-button" title={label} aria-label={label} onClick={openSettings}>
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
@@ -140,31 +162,31 @@ function Popup({ children, storage, saved, error, onFolder, onHistory, documentN
   oneNote?: OneNoteState; onOneNote?: () => void; children: ReactNode; storage: string; saved: string; error?: boolean; onFolder: () => void; onHistory?: () => void; documentName?: string
 }) {
   const navigation = useContext(Navigation)
-  useEffect(() => {
-    if (navigation.hidden) return
-    windowFit = windowFit.then(() => post('/api/notes/fit', { height: compact ? 392 : expanded ? 960 : 700, expanded, compact })).then(() => {}, () => {})
-  }, [expanded, compact, navigation.hidden])
   const folder = storage.split(/[\\/]/).filter(Boolean).pop() || 'Meeting-Notizen'
   return <main className={'meeting-notes' + (expanded ? ' summary-expanded' : '') + (settings ? ' notes-settings-page' : '') + (compact ? ' notes-mini' : ' notes-full')}>
-    <header className="notes-navigation"><span className="notes-brand"><DasLogo /><span>Meeting Assistant</span></span><LanguageSwitch refresh={navigation.refresh} />{!compact && navigation.compact && <button className="compact-toggle" onClick={navigation.compact}>{t('workspace.compact')}</button>}</header>
-    {!navigation.onboarding && <nav className="recorder-navigation" aria-label={t('navigation.label')}>
-      <button aria-current={navigation.current === 'meeting' ? 'page' : undefined} onClick={navigation.overview}>{t('workspace.overview')}</button>
-      <button aria-current={navigation.current === 'history' ? 'page' : undefined} onClick={onHistory || navigation.history}>{t('workspace.meetings')}</button>
+    <nav className="recorder-navigation notes-navigation" aria-label={t('navigation.label')}>
+      <DasLogo />
+      {!navigation.onboarding && <>
+      <button aria-current={!navigation.utility && navigation.current === 'meeting' ? 'page' : undefined} onClick={navigation.overview}>{t('workspace.overview')}</button>
+      <button aria-current={!navigation.utility && navigation.current === 'history' ? 'page' : undefined} onClick={onHistory || navigation.history}>{t('workspace.meetings')}</button>
       <SettingsButton />
-      <button onClick={navigation.help}>{t('workspace.help')}</button>
-      {navigation.usage && <button onClick={navigation.usage}>{t('workspace.usage')}</button>}
-    </nav>}
+      <button aria-current={navigation.utility === 'help' ? 'page' : undefined} onClick={navigation.help}>{t('workspace.help')}</button>
+      {navigation.usage && <button aria-current={navigation.utility === 'usage' ? 'page' : undefined} onClick={navigation.usage}>{t('workspace.usage')}</button>}
+      </>}
+      <LanguageSwitch refresh={navigation.refresh} />
+      {!compact && navigation.compact && <button className="compact-toggle" onClick={navigation.compact}>{t('workspace.compact')}</button>}
+    </nav>
     <div className="notes-workspace">
       <div className="notes-scroll"><div className="notes-content">{children}</div></div>
     </div>
-    <footer className="notes-footer">{footer !== undefined ? footer : <>
+    {footer !== null && <footer className="notes-footer">{footer !== undefined ? footer : <>
       <div className="storage-copy"><div className={error ? 'notes-error' : 'storage-status'} role="status">{saved}</div>
         <div className="storage-location">{oneNote?.mode === 'onenote' ? `OneNote · ${oneNote.target?.bookName || t('meeting.storage.chooseDestination')}` : t('meeting.storage.localFolder', { folder })}</div>
         {documentName && oneNote?.mode !== 'onenote' && <div className="storage-filename" title={documentName}>{documentName}</div>}
       </div>
       <div className="onenote-actions">{oneNote?.mode === 'onenote' ? oneNote.status === 'saved' && <button onClick={onOneNote}>{t('common.openOneNote')}</button> : <button onClick={onFolder}>{t('common.openFolder')}</button>}
         {onClose && <button className="primary" disabled={closeDisabled} onClick={onClose}>{t('common.closeMeetingWindow')}</button>}</div>
-    </>}</footer>
+    </>}</footer>}
   </main>
 }
 
@@ -244,7 +266,7 @@ function ReviewPanel({ review, visible, current, state, history, configure, refr
       {current && !live && canStart(state) && <button className="notes-start" disabled={actionBusy} onClick={() => void action('/api/start')}>{t('meeting.startNew')}</button>}
     </div>
     <p className="participant-notice" role="note">{t('insights.participantNotice')}</p>
-    <h1>{review.displayTitle || review.title}</h1><div className="meeting-date">{t('meeting.recording')} {new Date(review.started).toLocaleString(uiLocale(), { dateStyle: 'medium', timeStyle: 'short' })}</div>
+    <MeetingTitle key={review.id} review={review} refresh={refresh} heading /><div className="meeting-date">{t('meeting.recording')} {new Date(review.started).toLocaleString(uiLocale(), { dateStyle: 'medium', timeStyle: 'short' })}</div>
     <NotesOneNote id={review.id} value={oneNote} complete={complete} ended={!!review.ended} savedLocally={!!review.savedPath && !saveError} revision={review.revision} disabled={edit.saving || edit.blocked || !!saveError || !!connectionError} refresh={refresh}
       storage={state.storagePath} documentName={review.documentName} onFolder={() => void action('/api/notes/open-folder')} />
     <NotesCalendar key={review.id} id={review.id} selected={review.calendarSelected} context={review.calendarContext}
@@ -388,7 +410,7 @@ function ManagedSettings({ state, back, backTo, refresh, history }: SettingsProp
     </>}>
     {/* After setup, settings are also opened from a meeting (gear): leave them without "Fertig". */}
     {finished && signedIn && !busy && <BackButton back={back} backTo={backTo} />}
-    <p className="setup-step">{finished ? 'DAS Meeting Assistant' : signedIn ? t('setup.stepFinish') : t('setup.stepSignIn')}</p>
+    {!finished && <p className="setup-step">{signedIn ? t('setup.stepFinish') : t('setup.stepSignIn')}</p>}
     <h1>{signedIn ? finished ? t('navigation.settings') : t('setup.signedIn') : t('setup.welcome')}</h1>
     {error && <p className="notice" role="alert">{error}</p>}
     {!signedIn ? <>
@@ -400,9 +422,9 @@ function ManagedSettings({ state, back, backTo, refresh, history }: SettingsProp
     </> : <>
       <p className="setup-success" role="status">{t('setup.ready')}</p>
       {state.active ? <p className="notice">{t('setup.meetingInProgress')}</p>
-        : <p>{t('setup.keepSettings')}</p>}
-      <p className="quiet">{form.autoStart ? t('setup.autoStartOn') : t('setup.autoStartOff')}</p>
-      <details className="setup-options" onToggle={e => { if (e.currentTarget.open) void loadDevices() }}>
+        : !finished && <p>{t('setup.keepSettings')}</p>}
+      {!finished && <p className="quiet">{form.autoStart ? t('setup.autoStartOn') : t('setup.autoStartOff')}</p>}
+      <details className="setup-options" open={finished || undefined} onToggle={e => { if (e.currentTarget.open) void loadDevices() }}>
         <summary>{t('settings.adjust')} <span>{t('settings.optional')}</span></summary>
         <fieldset disabled={state.active || busy}>
           <label className="checkbox"><input type="checkbox" checked={form.autoStart} onChange={e => setForm({ ...form, autoStart: e.target.checked })} />{t('settings.autoStartTeams')}</label>
@@ -420,7 +442,7 @@ function ManagedSettings({ state, back, backTo, refresh, history }: SettingsProp
       </details>
       <CompanyContext />
     <IntegrationSettings />
-      <p className="quiet">{t('settings.reopenLater')}</p>
+      {!finished && <p className="quiet">{t('settings.reopenLater')}</p>}
     </>}
   </Popup>
 }
@@ -477,9 +499,6 @@ function CommunitySettings({ state, back, backTo, refresh, history }: SettingsPr
 }
 
 function UtilityPage({ kind, close }: { kind: 'help' | 'usage'; close: () => void }) {
-  useEffect(() => {
-    windowFit = windowFit.then(() => post('/api/notes/fit', {height: 700, expanded: false, compact: false})).then(() => {}, () => {})
-  }, [])
   return kind === 'help' ? <DocsDialog onClose={close} /> : <UsageDialog onClose={close} />
 }
 
@@ -488,9 +507,6 @@ function CompactRecorder({ state, review, error, busy, action, expand, configure
   action: (url: string) => Promise<void>; expand: () => void; configure: () => void; history: () => void; refresh: () => Promise<void>
 }) {
   const [integration, setIntegration] = useState<'jira' | 'crm' | 'onenote' | null>(null)
-  useEffect(() => {
-    if (integration) windowFit = windowFit.then(() => post('/api/notes/fit', {height: 700, expanded: false, compact: false})).then(() => {}, () => {})
-  }, [integration])
   const live = state.active, activeReview = state.reviews.find(r => r.id === state.currentId), processing = !live && !!activeReview?.busy
   const exportReady = !!review?.ended && !!review.draft && !review.busy && !review.storeError && !error
   const oneNote = review?.onenote || {mode: 'local', status: 'ready'} as OneNoteState
@@ -503,18 +519,18 @@ function CompactRecorder({ state, review, error, busy, action, expand, configure
   </WorkspaceChrome>
   const issue = error || state.error || review?.error || review?.warning || review?.storeError
   const status = live ? t('meeting.status.inProgress') : processing ? t('meeting.status.processing') : review?.phase === 'complete' ? t('meeting.status.notesReady') : canStart(state) ? t('workspace.readyCompact') : t('idle.setUpNotes')
-  return <Popup compact storage={state.storagePath} saved="" onFolder={() => {}}
-    footer={<>
-      {live ? <button className="primary mini-stop" disabled={busy} onClick={() => void action('/api/stop')}>{busy ? t('common.pleaseWait') : t('meeting.stop')}</button>
-        : canStart(state) ? <button className="primary" disabled={busy} onClick={() => void action('/api/start')}>{busy ? t('common.pleaseWait') : t('idle.startNow')}</button>
+  return <Popup compact storage={state.storagePath} saved="" onFolder={() => {}} footer={null}>
+    <section className={'recorder-hero' + (live ? ' is-recording' : '')} aria-label={t('workspace.overview')}>
+      <div className="hero-state"><span className={'status-label' + (error || state.error ? ' notes-error' : '')}><span className="status-dot" />{status}</span><span>{state.autoStart ? t('workspace.autoOn') : t('workspace.autoOff')}</span></div>
+      <h1 className="mini-title">{live || processing ? activeReview?.displayTitle || activeReview?.title || t('workspace.workspace') : t('compactActions.nextMeeting')}</h1>
+      {live && activeReview && <span className="mini-timer">{elapsed(activeReview.started)}</span>}
+      {live || canStart(state) ? <><button className={'recorder-control' + (live ? ' recording' : '')} disabled={busy} aria-label={busy ? t('common.pleaseWait') : live ? t('meeting.stop') : t('idle.startNow')} onClick={() => void action(live ? '/api/stop' : '/api/start')}><RecorderIcon recording={live} /></button><span className="hero-caption" aria-hidden="true">{busy ? t('common.pleaseWait') : live ? t('meeting.stop') : t('idle.startNow')}</span></>
         : <button className="primary" onClick={configure}>{t('common.openSettings')}</button>}
-      <button onClick={expand}>{t('workspace.expand')}</button>
-    </>}>
-    <div className="mini-status"><span className={'status-label' + (issue ? ' notes-error' : '')}><span className="status-dot" />{status}</span>{live && activeReview && <span className="mini-timer">{elapsed(activeReview.started)}</span>}</div>
-    <h1 className="mini-title">{live || processing ? activeReview?.displayTitle || activeReview?.title || t('workspace.workspace') : t('workspace.readyCompact')}</h1>
+    </section>
+    {!review?.ended && <button className="recorder-details-link" onClick={expand}>{t('workspace.expand')}</button>}
     {issue && <p className="notice" role="alert">{issue}</p>}
     {review?.ended && <section className="compact-meeting-actions" aria-label={t('compactActions.label')}>
-      <div className="compact-meeting-title"><strong>{review.displayTitle || review.title}</strong><button className="meeting-switch-icon" aria-label={t('compactActions.change')} title={t('compactActions.change')} onClick={history}>⇄</button></div>
+      <div className="compact-meeting-title"><MeetingTitle key={review.id} review={review} refresh={refresh} /><button className="meeting-switch-icon" aria-label={t('compactActions.change')} title={t('compactActions.change')} onClick={history}>⇄</button></div>
       <p className="compact-meeting-date">{new Date(review.started).toLocaleString(uiLocale(), {dateStyle:'short',timeStyle:'short'})}</p>
       <div className="compact-action-row">
         <button onClick={expand}>{t('compactActions.minutes')}</button>
@@ -523,10 +539,9 @@ function CompactRecorder({ state, review, error, busy, action, expand, configure
         <button disabled={!exportReady} onClick={() => setIntegration('crm')}>{t('compactActions.crm')}</button>
       </div>
     </section>}
-    <p className="mini-mode">{state.autoStart ? t('workspace.autoOn') : t('workspace.autoOff')}</p>
-    {!live && <details className="mini-privacy"><summary>{t('workspace.beforeStart')}</summary><p>{t('insights.participantNotice')}</p></details>}
+    {!live && <details className="mini-privacy"><summary>{t('workspace.beforeStart')}</summary><p>{t('insights.participantNotice')}</p><p>{t('workspace.audioStartHint')}</p></details>}
     {live && state.currentId && <button className="mini-privacy-stop" disabled={busy} onClick={() => void action(`/api/notes/insights/${state.currentId}/stop-processing`)}>{t('insights.stopProcessing')}</button>}
-    <span className="mini-source-hint">{live ? t('workspace.audioActive') : t('workspace.audioStartHint')}</span>
+    {live && <span className="mini-source-hint">{t('workspace.audioActive')}</span>}
   </Popup>
 }
 
@@ -580,15 +595,15 @@ export function MeetingNotes() {
   const needsSetup = state?.options.managed === true && (!state.options.setupComplete || !state.options.onboardingComplete)
   const visibleScreen = needsSetup ? 'settings' : screen
   const compact = (compactChoice ?? state?.compact ?? false) && visibleScreen === 'meeting' && !needsSetup
-  async function chooseLayout(value: boolean) {
+  async function chooseLayout(value: boolean, resize = false) {
     const previous = compactChoice
     setCompactChoice(value); setMessage('')
-    try { await post('/api/notes/layout', { compact: value }); await refresh() }
+    try { await post('/api/notes/layout', { compact: value }); if (resize) await post('/api/notes/fit', {height: 392, compact: value, expanded: false}); await refresh() }
     catch (e) { setCompactChoice(previous); setMessage(errorText(e)) }
   }
-  const navigation = { refresh, openSettings: state && visibleScreen !== 'settings' ? configure : null,
-    overview: () => { setScreen('meeting'); void chooseLayout(true) }, history, help: () => setUtility('help'), usage: state?.usageEnabled ? () => setUtility('usage') : undefined,
-    compact: visibleScreen === 'meeting' ? () => void chooseLayout(true) : undefined, current: visibleScreen, hidden: !!utility, onboarding: needsSetup }
+  const navigation = { refresh, openSettings: state && (visibleScreen !== 'settings' || utility) ? () => { setUtility(null); configure() } : null,
+    overview: () => { setUtility(null); setScreen('meeting'); void chooseLayout(true) }, history: () => { setUtility(null); history() }, help: () => setUtility('help'), usage: state?.usageEnabled ? () => setUtility('usage') : undefined,
+    compact: visibleScreen === 'meeting' && !utility ? () => void chooseLayout(true, true) : undefined, current: visibleScreen, utility, hidden: !!utility, onboarding: needsSetup }
   const historyReviews = state?.reviews.filter(r => (r.title + ' ' + new Date(r.started).toLocaleDateString(uiLocale())).toLocaleLowerCase().includes(search.toLocaleLowerCase())) || []
   async function action(url: string) {
     if (actionPending.current) return
@@ -618,7 +633,7 @@ export function MeetingNotes() {
     </Popup>
   }
   return <Navigation.Provider value={navigation}>
-    {utility && <WorkspaceChrome><div className="notes-utility"><UtilityPage kind={utility} close={() => setUtility(null)} /></div></WorkspaceChrome>}
+    {utility && <Popup storage={state?.storagePath || ''} saved="" onFolder={() => {}} footer={null}><div className="notes-utility"><UtilityPage kind={utility} close={() => setUtility(null)} /></div></Popup>}
     <div className="notes-main-surface" hidden={!!utility}>
     {compact && state && <CompactRecorder key={displayedId || 'empty'} state={state} review={state.reviews.find(r => r.id === displayedId)} error={connectionError || message} busy={actionBusy}
       action={action} expand={() => void chooseLayout(false)} configure={configure} history={history} refresh={refresh} />}
@@ -634,7 +649,7 @@ export function MeetingNotes() {
       {!state.reviews.length && <p className="quiet">{t('history.empty')}</p>}
       {state.reviews.length >= 100 && <p className="quiet">{t('history.last100')}</p>}
       {!!state.reviews.length && !historyReviews.length && <p className="quiet">{t('history.noMatch')}</p>}
-      {historyReviews.map(r => <div className="history-row" key={r.id}><div><strong>{r.title}</strong><p className="quiet">{new Date(r.started).toLocaleString(uiLocale())}</p>
+      {historyReviews.map(r => <div className="history-row" key={r.id}><div><MeetingTitle review={r} refresh={refresh} /><p className="quiet">{new Date(r.started).toLocaleString(uiLocale())}</p>
         <p className="quiet">{r.onenote?.status === 'saved' ? t('history.savedToOneNote') : r.onenote?.mode === 'onenote' ? r.onenote.error || r.onenote.status === 'uncertain' ? t('common.savedLocallyOneNoteUnconfirmed') : t('history.oneNotePending') : r.ended && r.phase === 'complete' && !r.storeError ? t('history.savedOnPc') : t('history.preliminary')}</p>
         {(r.error || r.storeError) && <p className="notes-error">{r.storeError ? t('common.notSaved') : t('history.incomplete')}</p>}</div>
         <button onClick={() => { setSelected(r.id); setScreen('meeting') }}>{t('common.open')}</button></div>)}

@@ -3744,7 +3744,6 @@ def _present_notes_window(activate: bool) -> None:
     try:
         from engine.notes_window import present
         present(window, activate)
-        _fit_notes_window(STATE.notes_content_height)
     except Exception:
         NOTES.error = t("notes.errors.windowShowFailed")
 

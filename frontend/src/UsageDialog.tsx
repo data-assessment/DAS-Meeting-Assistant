@@ -1,3 +1,4 @@
+import { t as tr, uiLocale } from './i18n'
 import { useEffect, useState } from 'react'
 
 interface UsageGroup {
@@ -15,10 +16,9 @@ interface UsageData {
   operations: Record<'chat' | 'batch_stt' | 'realtime_stt', UsageGroup>
 }
 
-const integer = new Intl.NumberFormat()
 
 function minutes(seconds: number): string {
-  return `${(Number(seconds || 0) / 60).toFixed(1)} min`
+  return `${new Intl.NumberFormat(uiLocale(), {minimumFractionDigits:1, maximumFractionDigits:1}).format(Number(seconds || 0) / 60)} min`
 }
 
 function UsageCard({ title, group, kind }: {
@@ -26,6 +26,7 @@ function UsageCard({ title, group, kind }: {
   group: UsageGroup
   kind: 'tokens' | 'audio' | 'session'
 }) {
+  const integer = new Intl.NumberFormat(uiLocale())
   const value = kind === 'tokens'
     ? integer.format(group.totalTokens || group.inputTokens + group.outputTokens)
     : minutes(kind === 'audio' ? group.audioSeconds : group.sessionSeconds)
@@ -33,9 +34,9 @@ function UsageCard({ title, group, kind }: {
     <section className="usage-card">
       <span>{title}</span>
       <strong>{value}</strong>
-      <small>{integer.format(group.requests)} successful request{group.requests === 1 ? '' : 's'}</small>
+      <small>{tr('toolUI.requests', {count: group.requests})}</small>
       {kind === 'tokens' && (
-        <small>{integer.format(group.inputTokens)} input · {integer.format(group.outputTokens)} output</small>
+        <small>{tr('toolUI.tokenBreakdown', {input: integer.format(group.inputTokens), output: integer.format(group.outputTokens)})}</small>
       )}
       {kind !== 'tokens' && group.totalTokens > 0 && (
         <small>{integer.format(group.totalTokens)} tokens</small>
@@ -55,10 +56,10 @@ export function UsageDialog({ onClose }: { onClose: () => void }) {
     fetch('/api/usage/summary')
       .then((response) => response.json())
       .then((value) => {
-        if (!value.ok) throw new Error(value.error || 'Usage unavailable')
+        if (!value.ok) throw new Error(value.error || tr('toolUI.usageUnavailable'))
         setData(value)
       })
-      .catch((err) => setError(err instanceof Error ? err.message : 'Usage unavailable'))
+      .catch((err) => setError(err instanceof Error ? err.message : tr('toolUI.usageUnavailable')))
       .finally(() => setLoading(false))
   }
 
@@ -71,30 +72,30 @@ export function UsageDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="settings workspace-panel usage-dialog">
-      <div className="settings-head"><span>Usage</span></div>
+      <div className="settings-head"><span>{tr('toolUI.usage')} </span></div>
       <div className="settings-body usage-body">
         {loading && !data ? (
-          <div className="dialog-loading" role="status"><span className="spinner" />Loading usage…</div>
+          <div className="dialog-loading" role="status"><span className="spinner" />{tr('toolUI.loadingUsage')} </div>
         ) : error ? (
           <div className="dialog-error"><pre className="dialog-error-text">{error}</pre></div>
         ) : data ? (
           <>
-            <div className="usage-period">{data.period} · your usage</div>
+            <div className="usage-period">{data.period}</div>
             <div className="usage-grid">
-              <UsageCard title="LLM" group={data.operations.chat || empty} kind="tokens" />
-              <UsageCard title="Batch transcription" group={data.operations.batch_stt || empty} kind="audio" />
-              <UsageCard title="Live transcription" group={data.operations.realtime_stt || empty} kind="session" />
+              <UsageCard title={tr('toolUI.lLM')} group={data.operations.chat || empty} kind="tokens" />
+              <UsageCard title={tr('toolUI.batchTranscription')} group={data.operations.batch_stt || empty} kind="audio" />
+              <UsageCard title={tr('toolUI.liveTranscription')} group={data.operations.realtime_stt || empty} kind="session" />
             </div>
-            <p className="usage-note">Usage metadata only. Audio, prompts, transcripts, and model responses are not recorded.</p>
-            {!!data.pendingEvents && <p className="usage-note">{data.pendingEvents} event(s) are waiting to upload.</p>}
+            <p className="usage-note">{tr('toolUI.usageMetadataOnlyAudioPromptsTranscriptsAndModelResponsesAreNotRecorded')} </p>
+            {!!data.pendingEvents && <p className="usage-note">{tr('toolUI.pendingEvents', {count:data.pendingEvents})}</p>}
           </>
         ) : null}
       </div>
       <div className="settings-foot">
-        <span className="settings-status">Current calendar month (UTC)</span>
+        <span className="settings-status">{tr('toolUI.currentCalendarMonthUTC')} </span>
         <span className="settings-buttons">
-          <button className="ghost" onClick={load} disabled={loading}>Refresh</button>
-          <button className="ghost" onClick={onClose}>Close</button>
+          <button className="ghost" onClick={load} disabled={loading}>{tr('toolUI.refresh')} </button>
+          <button className="ghost" onClick={onClose}>{tr('toolUI.close')} </button>
         </span>
       </div>
     </div>

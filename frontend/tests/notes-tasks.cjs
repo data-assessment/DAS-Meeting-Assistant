@@ -60,7 +60,7 @@ const clone = value => JSON.parse(JSON.stringify(value));
  const storageBeforeSummary=()=>page.evaluate(()=>document.querySelector('.notes-onenote').getBoundingClientRect().top<document.querySelector('.summary-card').getBoundingClientRect().top);
  assert.equal(await storageBeforeSummary(),true);
  assert.equal(await page.getByRole('button',{name:'Verkleinern',exact:true}).getAttribute('aria-expanded'),'true');
- assert.ok(fits.some(size=>size.expanded&&size.height===960));
+ assert.equal(fits.length,0,'Expanding minutes preserves the native window size');
  if(process.env.NOTES_SCREENSHOT)await page.screenshot({path:process.env.NOTES_SCREENSHOT.replace('.png','-expanded-live.png')});
 
  assert.equal(await page.getByRole('button',{name:'Bearbeiten',exact:true}).count(),0);
@@ -181,7 +181,7 @@ const clone = value => JSON.parse(JSON.stringify(value));
  assert.equal(await page.locator('main:visible').count(),1);assert.deepEqual(errors,[]);
  await page.getByRole('button',{name:'Meeting-Fenster schließen',exact:true}).click();
  assert.equal(closes.length,1);
- assert.equal(fits.at(-1).expanded,false);
+ assert.equal(fits.length,0,'Closing minutes does not resize the window');
  assert.equal(await page.getByRole('button',{name:'Zur Übersicht',exact:true}).count(),0);
  if(process.env.NOTES_SCREENSHOT) await page.screenshot({path:process.env.NOTES_SCREENSHOT,fullPage:true});
  console.log('PASS: Markdown copy success/failure, visible searchable meeting history, direct summary editor, explicit save receipt, green completion despite warning, four phases, fixed summary, task edits through finalization without focus loss, selection, long full-document editor,  inline/blur-click, persistent choices, person selection/add, optional fields collapsed, Escape, delayed save queue, reload, retry, narrow layout.');

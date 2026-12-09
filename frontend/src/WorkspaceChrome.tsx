@@ -9,7 +9,7 @@ export function WorkspaceChrome({ children, onBack }: { children: ReactNode; onB
   useEffect(() => subscribeAppLanguage(render), [])
   return <div className="workspace-chrome">
     <header className="product-header">
-      <span className="product-brand"><DasLogo /><span>DAS <b>Meeting Assistant</b></span></span>
+      <span className="product-brand"><DasLogo /></span>
       {onBack && <button className="chrome-back" onClick={onBack}>{t('workspace.back')}</button>}
       <LanguageSwitch />
     </header>

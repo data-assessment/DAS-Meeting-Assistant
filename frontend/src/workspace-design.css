@@ -113,3 +113,70 @@
 .export-meeting-context { padding:8px 16px; border-bottom:1px solid #dce5e9; font-size:13px; overflow-wrap:anywhere; }
 .compact-onenote { padding:12px; overflow:auto; }
 @media(pointer:coarse){.meeting-notes .compact-action-row button,.meeting-notes .meeting-switch-icon,.meeting-notes .recorder-navigation button{min-height:44px}}
+
+/* A single tab bar and quiet, compact surfaces across every workspace page. */
+.meeting-notes .recorder-navigation.notes-navigation { align-items:center; padding:6px 10px; min-height:44px; gap:3px; }
+.recorder-navigation .das-logo { width:22px; height:22px; margin-right:4px; }
+.recorder-navigation .language-switch { margin-left:auto; }
+.language-toggle > span { display:none; }
+.recorder-navigation .language-toggle { display:flex; align-items:center; gap:6px; padding:5px 6px; }
+.recorder-navigation .settings-button svg { display:none; }
+.recorder-navigation .language-error { flex-basis:100%; margin:0; }
+.recorder-navigation .language-menu { left:auto; right:0; min-width:140px; }
+.meeting-notes.notes-mini { background:#f3f6f8; }
+.meeting-notes.notes-mini .notes-content { padding:12px; }
+.recorder-hero { display:flex; flex-direction:column; align-items:center; gap:7px; padding:15px 12px; background:white; border:1px solid #dce5e9; border-radius:12px; text-align:center; }
+.recorder-hero .hero-state { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:7px; font-size:11px; color:#62727c; }
+.recorder-hero .status-label { border-radius:5px; background:#eaf5f2; color:#087c73; padding:3px 6px; font-size:11px; }
+.recorder-hero .status-dot { background:currentColor; width:6px; height:6px; }
+.recorder-hero.is-recording .status-label { color:#b63838; background:#fff0ee; }
+.recorder-hero .status-label.notes-error { color:#a53432; background:#fff0ee; }
+.meeting-notes.notes-mini .recorder-hero .mini-title { margin:2px 0; font-size:17px; font-weight:600; }
+.meeting-notes .recorder-control { width:48px; height:48px; min-height:48px; border:0; border-radius:50%; padding:0; display:grid; place-items:center; color:white; background:#087f78; box-shadow:0 3px 9px #087f7825; }
+.meeting-notes .recorder-control.recording { background:#ce3d3d; }
+.recorder-hero .hero-caption { font-size:11px; color:#62727c; }
+.meeting-notes .recorder-details-link { margin:6px 0 0; border:0; padding:4px 0; min-height:25px; background:transparent; color:#087c73; font-size:12px; }
+.meeting-notes .notes-content { padding:14px; }
+.meeting-notes .notes-content h1 { font-size:20px; letter-spacing:0; margin:4px 0 10px; }
+.meeting-notes .history-row { margin:5px 0; padding:10px 12px; border-radius:8px; }
+.meeting-notes .history-row p { margin:3px 0; font-size:12px; }
+.meeting-notes .setup-options { margin:10px 0; padding:10px 12px; border-radius:8px; }
+.meeting-notes .setup-options > fieldset { display:grid; gap:8px; margin:10px 0 0; padding:0; }
+.meeting-notes .setup-options fieldset > label:not(.checkbox) { display:grid; grid-template-columns:minmax(110px,1fr) minmax(0,1.3fr); gap:5px 12px; align-items:center; margin:0; }
+.meeting-notes .setup-options fieldset > label > .quiet { grid-column:1/-1; font-size:11px; }
+.meeting-notes .setup-options select { margin:0; min-width:0; padding:5px 7px; }
+.meeting-notes .company-context { margin:10px 0; padding:12px; border-radius:8px; }
+.meeting-notes .company-context h2 { margin:0 0 5px; font-size:14px; }
+.meeting-notes .context-fields { gap:12px; }
+.meeting-notes .context-fields textarea { min-height:70px; height:80px; }
+.meeting-notes .company-context .quiet { font-size:11px; line-height:1.5; }
+.meeting-notes .integration-launch { padding:10px 12px!important; margin:8px 0!important; }
+.meeting-notes .notes-onenote,.meeting-notes .notes-calendar,.meeting-notes .notes-insights { padding:10px 12px; margin:8px 0; border-radius:8px; }
+.meeting-notes .summary-card,.meeting-notes .notes-task { padding:12px; border-radius:8px; }
+.meeting-notes .notes-utility { display:block; }
+.notes-utility .workspace-panel { height:auto; min-height:0; }
+.notes-utility .settings-head { padding:0 0 10px; background:transparent; }
+.notes-utility .settings-body { padding:10px 0; overflow:visible; }
+.notes-utility .settings-foot { padding:10px 0 0; background:transparent; flex-wrap:wrap; }
+.workspace-panel .usage-grid { display:grid; grid-template-columns:1fr; gap:8px; }
+.workspace-panel .usage-card { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:3px 12px; padding:12px; border-radius:8px; }
+.workspace-panel .usage-card > strong { grid-column:2; grid-row:1/4; align-self:center; font-size:22px; }
+.workspace-panel .usage-card > span,.workspace-panel .usage-card > small { grid-column:1; }
+.workspace-panel .usage-card > span { font-size:13px; font-weight:600; }
+.workspace-panel .usage-card > small { font-size:11px; }
+.workspace-panel .settings-group,.workspace-panel .jira-topic,.workspace-panel .crm-preview { padding:10px 12px; border-radius:8px; }
+.workspace-panel .settings-field { gap:8px; padding:4px 0; }
+.workspace-panel .docs-content { padding:12px; }
+.workspace-panel .jira-draft { border:1px solid #dce5e9; border-radius:8px; padding:10px 12px; margin:10px 0; min-width:0; }
+.workspace-panel .jira-draft legend { padding:0 5px; font-size:13px; font-weight:600; }
+.workspace-panel .jira-draft-select { display:flex; align-items:center; gap:7px; padding-bottom:6px; }
+.workspace-panel textarea.jira-desc { min-height:90px; height:110px; resize:vertical; }
+.notes-settings-page .notes-content > fieldset { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 14px; }
+.notes-settings-page .notes-content > fieldset > .checkbox,.notes-settings-page .notes-content > fieldset > button { grid-column:1/-1; }
+.notes-settings-page .notes-content > fieldset > h2,.notes-settings-page .notes-content > fieldset > p,.notes-settings-page .notes-content > fieldset > .notes-more { grid-column:1/-1; }
+.meeting-notes .recorder-navigation button[aria-current=page] { opacity:1; }
+@media(max-width:480px){.notes-settings-page .notes-content > fieldset{grid-template-columns:1fr}}
+@media(max-width:480px){.meeting-notes .recorder-navigation.notes-navigation{padding:5px 7px;gap:2px}.meeting-notes .recorder-navigation button{font-size:11px;padding:5px}.meeting-notes .recorder-navigation .language-toggle{padding:5px}.recorder-navigation .das-logo{width:20px;height:20px;margin-right:1px}.meeting-notes .notes-content{padding:10px}.meeting-notes .context-fields{grid-template-columns:1fr}.meeting-notes .setup-options fieldset>label:not(.checkbox){grid-template-columns:minmax(100px,1fr) minmax(0,1fr)}}
+.meeting-title-editor { display:flex; align-items:center; gap:6px; flex-wrap:wrap; min-width:0; } .meeting-title-editor form { display:flex; align-items:center; gap:4px; flex-wrap:wrap; } .meeting-title-editor input { min-width:100px; flex:1; width:180px; }
+.notes-shell .docs-body, .docs-dialog .docs-body { display:grid; grid-template-columns: minmax(100px, 28%) minmax(0, 1fr); align-items:start; gap:10px; } .docs-body > .dialog-error { grid-column:1 / -1; } .docs-nav { min-width:0; } .docs-nav button { width:100%; text-align:left; padding:8px; overflow-wrap:anywhere; } .docs-nav button span { font-size:11px; } .docs-panel { min-width:0; padding:12px; overflow-wrap:anywhere; } .docs-panel h1 { font-size:18px; }
+.docs-panel .docs-content { border:0; padding:0; background:transparent; box-shadow:none; } .meeting-title-editor h1 { margin:0; } .setup-options fieldset > button { justify-self:start; width:auto; } .setup-options fieldset { gap:8px; }

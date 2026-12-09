@@ -512,6 +512,15 @@ def install(app):
         except Exception:
             return {"ok": False, "error": t("api.errors.clipboardUnavailable")}
 
+    @api.post("/api/notes/{review_id}/rename")
+    async def rename(review_id: str, request: Request):
+        try:
+            result = app.NOTES.rename(review_id, await body(request))
+            await app.broadcast()
+            return {"ok": True, **result}
+        except ValueError:
+            return {"ok": False, "error": t("api.errors.changeConflict")}
+
     @api.post("/api/notes/{review_id}/edit")
     async def edit(review_id: str, request: Request):
         try:

@@ -41,3 +41,15 @@ def test_size_api_accepts_explicit_mode_and_legacy_height(monkeypatch):
 def test_size_api_rejects_invalid_mode_without_changing_window(monkeypatch, expanded):
     monkeypatch.setattr(app, '_fit_notes_window', lambda *a, **kw: pytest.fail('invalid resize'))
     assert not TestClient(app.api).post('/api/notes/fit', json={'height': 700, 'expanded': expanded}).json()['ok']
+
+
+def test_present_preserves_user_window_size(monkeypatch):
+    state = app.AppState()
+    state.notes_window = object()
+    state.notes_visible = True
+    monkeypatch.setattr(app, 'STATE', state)
+    calls = []
+    monkeypatch.setattr(notes_window, 'present', lambda window, activate: calls.append(activate))
+    monkeypatch.setattr(app, '_fit_notes_window', lambda *args: pytest.fail('Showing a window must not resize it'))
+    app._present_notes_window(True)
+    assert calls == [True]

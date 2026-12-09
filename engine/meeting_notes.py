@@ -244,6 +244,7 @@ class Review:
     erased_content: set = field(default_factory=set)
     privacy_epoch: int = 0
     processing_stopped: bool = False
+    title_manual: bool = False
 
     @property
     def id(self):
@@ -599,7 +600,7 @@ class Notes:
         payload = {"documentHash": document_hash, "documentPath": document_path, "schemaVersion": 11, "language": review.language, "onenote": review.onenote,"calendarSelected": review.calendar_selected,
                    "calendarCandidates": review.calendar_candidates, "calendarNote": review.calendar_note,
                    "calendarAccessNeeded": review.calendar_access_needed,
-                   "documentName": review.document_name, "meetingId": review.id, "title": review.title,
+                   "documentName": review.document_name, "meetingId": review.id, "title": review.title, "titleManual": review.title_manual,
                    "startedAt": review.started, "endedAt": review.ended, "captureWarning": review.warning,
                    "reviewed": False, "edited": review.edited, "phase": review.phase,
                    "revision": review.revision, "savedAt": saved_at, "error": review.error,
@@ -659,6 +660,7 @@ class Notes:
                 review = Review(session, str(data["title"]), str(data["startedAt"]), {},
                                 language=notes_i18n.normalize(data.get("language")))
                 review.erased_content = notes_privacy._erased(data)
+                review.title_manual = data.get("titleManual") is True
                 review.retention_started = notes_privacy.retention_start(data.get("retentionStartedAt"), data.get("startedAt", ""))
                 deadline = data.get("retentionDeadline", 0)
                 review.retention_deadline = float(deadline) if isinstance(deadline, (int, float)) and 0 < deadline < float("inf") else 1
@@ -752,6 +754,7 @@ class Notes:
                           "savedAt": review.saved_at, "storeError": review.store_error}
 
     def set_meeting_title(self, review, title):
+        if review.title_manual: return
         if not title or title == review.title: return
         old = Path(review.document_path) if review.document_path else None
         review.title = title[:500]
@@ -764,6 +767,22 @@ class Notes:
                 if not target.exists(): old.replace(target)
             except OSError:
                 pass  # The current document is saved; retain the old copy if locked.
+
+    def rename(self, review_id, data):
+        if not isinstance(data, dict): raise ValueError("Invalid rename request")
+        review = self.reviews.get(review_id)
+        title = data.get("title")
+        if review is None or review.discarded or not isinstance(title, str):
+            raise ValueError("Invalid meeting title")
+        title = title.strip()
+        if not title or len(title) > 200 or any(ord(c) < 32 or ord(c) == 127 for c in title):
+            raise ValueError("Invalid meeting title")
+        if data.get("expectedTitle") != review.title:
+            raise ValueError("Meeting title changed")
+        # Keep document identity and existing exports. Only local content changes.
+        review.title, review.title_manual = title, True
+        result = self.persist(review)
+        return {"title": review.title, "saved": result is not None, "storeError": review.store_error}
 
     def patch(self, review_id, data):
         review = self.reviews.get(review_id)

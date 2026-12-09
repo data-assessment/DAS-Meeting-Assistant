@@ -43,6 +43,7 @@ def calendar_context(review):
 
 
 def meeting_title(review):
+    if getattr(review, "title_manual", False): return review.title
     context = calendar_context(review)
     # A fallback title ("Kalendertermin") is a message: shown in the language being rendered.
     return localize((context or {}).get("title")) or review.title

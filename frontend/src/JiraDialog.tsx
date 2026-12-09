@@ -1,3 +1,4 @@
+import { t as tr } from './i18n'
 import { useEffect, useState } from 'react'
 import { SearchableSelect } from './SearchableSelect'
 
@@ -20,7 +21,7 @@ interface Context {
   defaultIssueType?: string
 }
 interface JiraTopic { id: string; title: string }
-interface JiraDraft { title: string; description: string; evidence?: string }
+interface JiraDraft { title: string; description: string; evidence?: string; included?: boolean }
 interface CreateResult { title: string; key?: string; url?: string; orgSet?: boolean; error?: string }
 
 function transcriptLabel(transcript: TranscriptOption): string {
@@ -84,7 +85,7 @@ export function JiraDialog({ onClose, initialTranscriptId = "" }: { onClose: () 
     fetch(`/api/jira/context${suffix}`).then((r) => r.json()).then((d) => {
       if (!d.ok) {
         if (d.needsConnect) setNeedsConnect(true)
-        else setErr(d.error || 'Jira unavailable')
+        else setErr(d.error || tr('toolUI.jiraUnavailable'))
         return
       }
       setCtx(d)
@@ -95,15 +96,15 @@ export function JiraDialog({ onClose, initialTranscriptId = "" }: { onClose: () 
       setIssueType(d.defaultIssueType || '')
       setTitle(d.title || '')
       setDescription(d.description || '')
-    }).catch(() => setErr('Failed to load Jira context'))
+    }).catch(() => setErr(tr('toolUI.failedToLoadJiraContext')))
       .finally(() => setLoading(false))
   }
   useEffect(() => { load(initialTranscriptId) }, [])
 
   const connect = () => {
-    setConnectMsg('Opening browser — complete the Atlassian consent…')
+    setConnectMsg(tr('toolUI.openingBrowserCompleteTheAtlassianConsent'))
     fetch('/api/jira/connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then((r) => r.json()).then((d) => {
-      if (!d.ok) { setConnectMsg(d.error || 'connect failed'); return }
+      if (!d.ok) { setConnectMsg(d.error || tr('toolUI.connectFailed')); return }
       // Poll until connected, then load the form automatically.
       let tries = 0
       const id = window.setInterval(() => {
@@ -113,7 +114,7 @@ export function JiraDialog({ onClose, initialTranscriptId = "" }: { onClose: () 
           else if (tries > 40) window.clearInterval(id)
         }).catch(() => {})
       }, 3000)
-    }).catch(() => setConnectMsg('connect failed'))
+    }).catch(() => setConnectMsg(tr('toolUI.connectFailed')))
   }
 
   const createIssue = (nextTitle: string, description: string): Promise<CreateResult> => {
@@ -174,7 +175,7 @@ export function JiraDialog({ onClose, initialTranscriptId = "" }: { onClose: () 
     const confirmed = topics
       .map((item) => ({ ...item, title: item.title.trim() }))
       .filter((item) => item.title)
-    if (!confirmed.length) { setErr('Add at least one topic title'); return }
+    if (!confirmed.length) { setErr(tr('toolUI.addAtLeastOneTopicTitle')); return }
     setBusy(true); setErr(''); setResults([])
     const drafts = await fetch('/api/jira/drafts', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -182,11 +183,11 @@ export function JiraDialog({ onClose, initialTranscriptId = "" }: { onClose: () 
     })
       .then((r) => r.json())
       .then((d) => {
-        if (!d.ok) throw new Error(d.error || 'Ticket drafting failed')
+        if (!d.ok) throw new Error(d.error || tr('toolUI.ticketDraftingFailed'))
         return (Array.isArray(d.tickets) ? d.tickets : []) as JiraDraft[]
       })
       .catch((exc) => {
-        setErr(exc instanceof Error ? exc.message : 'Ticket drafting failed')
+        setErr(exc instanceof Error ? exc.message : tr('toolUI.ticketDraftingFailed'))
         return []
       })
     if (!drafts.length) { setBusy(false); return }
@@ -196,7 +197,7 @@ export function JiraDialog({ onClose, initialTranscriptId = "" }: { onClose: () 
   const createReviewedDrafts = async () => {
     setBusy(true); setErr('')
     const nextResults: CreateResult[] = []
-    for (const item of drafts) {
+    for (const item of drafts.filter(draft => draft.included !== false)) {
       const nextResult = await createIssue(item.title, item.description)
       nextResults.push(nextResult)
     }
@@ -205,12 +206,12 @@ export function JiraDialog({ onClose, initialTranscriptId = "" }: { onClose: () 
 
   return (
     <div className="settings workspace-panel integration-dialog">
-      <div className="settings-head"><span>Create Jira ticket</span></div>
+      <div className="settings-head"><span>{tr('toolUI.createJiraTicket')} </span></div>
       <div className="settings-body">
         {err && (
           <div className="jira-error">
             <pre className="jira-errtext">⚠️ {err}</pre>
-            <button className="ghost" onClick={() => navigator.clipboard?.writeText(err)}>Copy</button>
+            <button className="ghost" onClick={() => navigator.clipboard?.writeText(err)}>{tr('toolUI.copy')} </button>
           </div>
         )}
         {results.length ? (
@@ -225,31 +226,31 @@ export function JiraDialog({ onClose, initialTranscriptId = "" }: { onClose: () 
                 ) : (
                   <span>{item.key}</span>
                 )}
-                {item.orgSet === false && <div className="jira-msg">Organization couldn’t be attached.</div>}
+                {item.orgSet === false && <div className="jira-msg">{tr('toolUI.organizationCouldnTBeAttached')} </div>}
               </div>
             ))}
           </div>
         ) : needsConnect ? (
           <div className="jira-connect-prompt">
-            <p className="muted">Jira isn’t connected yet. Sign in to Atlassian (separate from the Microsoft sign-in) to create tickets.</p>
+            <p className="muted">{tr('toolUI.jiraIsnTConnectedYetSignInToAtlassianSeparateFromTheMicrosoftSignInToCreateTickets')} </p>
             <span className="settings-buttons">
-              <button className="primary" onClick={connect}>Connect Jira</button>
-              <button className="ghost" onClick={() => load(initialTranscriptId)}>I’ve connected</button>
+              <button className="primary" onClick={connect}>{tr('toolUI.connectJira')} </button>
+              <button className="ghost" onClick={() => load(initialTranscriptId)}>{tr('toolUI.iVeConnected')} </button>
             </span>
             {connectMsg && <div className="jira-msg">{connectMsg}</div>}
           </div>
         ) : !ctx ? (
           <div className="dialog-loading" role="status" aria-live="polite">
             <span className="spinner" aria-hidden="true" />
-            <span>{loading ? 'Loading Jira data...' : 'Loading...'}</span>
+            <span>{loading ? tr('toolUI.loadingJiraData') : tr('toolUI.loading')}</span>
           </div>
         ) : (
           <>
             {(ctx.transcripts?.length ?? 0) > 1 && (
               <>
-                <div className="dialog-section">Source</div>
+                <div className="dialog-section">{tr('toolUI.source')} </div>
                 <label className="settings-field field-block compact-field">
-                  <span className="settings-flabel">Transcript</span>
+                  <span className="settings-flabel">{tr('toolUI.transcript')} </span>
                   <select value={transcriptId} onChange={(e) => load(e.target.value, ctx.projectKey || '')}>
                     {(ctx.transcripts ?? []).map((t) => (
                       <option key={t.id} value={t.id}>{transcriptLabel(t)}</option>
@@ -258,10 +259,10 @@ export function JiraDialog({ onClose, initialTranscriptId = "" }: { onClose: () 
                 </label>
               </>
             )}
-            <div className="dialog-section">Destination</div>
+            <div className="dialog-section">{tr('toolUI.destination')} </div>
             {(ctx.spaces?.length ?? 0) > 1 && (
               <label className="settings-field field-block compact-field">
-                <span className="settings-flabel">Space</span>
+                <span className="settings-flabel">{tr('toolUI.space')} </span>
                 <SearchableSelect
                   value={ctx.projectKey || ''}
                   options={(ctx.spaces ?? []).map((space) => ({
@@ -273,19 +274,19 @@ export function JiraDialog({ onClose, initialTranscriptId = "" }: { onClose: () 
                     rememberProject(projectKey, transcriptId)
                     load(transcriptId, projectKey)
                   }}
-                  placeholder="Search Jira spaces…"
+                  placeholder={tr('toolUI.searchJiraSpaces')}
                 />
               </label>
             )}
             {spaceReason && (
-              <span className="field-reason">Suggested — {spaceReason}</span>
+              <span className="field-reason">{tr('toolUI.suggested')} {spaceReason}</span>
             )}
             <label className="settings-field field-block compact-field">
-              <span className="settings-flabel">Customer organization</span>
+              <span className="settings-flabel">{tr('toolUI.customerOrganization')} </span>
               <SearchableSelect
                 value={orgId}
                 options={[
-                  { value: '', label: '(none)' },
+                  { value: '', label: tr('toolUI.none') },
                   ...(ctx.organizations ?? []).map((org) => ({ value: org.id, label: org.name })),
                 ]}
                 onChange={(nextOrgId) => {
@@ -295,21 +296,21 @@ export function JiraDialog({ onClose, initialTranscriptId = "" }: { onClose: () 
                     nextOrgId, issueType, ctx.projectKey || '', transcriptId,
                   )
                 }}
-                placeholder="Search customer organizations…"
+                placeholder={tr('toolUI.searchCustomerOrganizations')}
               />
             </label>
-            <label className="settings-field field-block"><span>Description</span><textarea aria-label="Description" className="jira-desc" value={description} onChange={e => setDescription(e.target.value)} disabled={busy} /></label>
-            {drafts.length > 0 && <section><h3>Review ticket drafts</h3><p>Check all titles, details and evidence before creating tickets.</p>
-              {drafts.map((draft, index) => <fieldset disabled={busy} key={index}><label className="settings-field field-block"><span>Title</span><input aria-label="Title" maxLength={255} value={draft.title} onChange={e => setDrafts(old => old.map((d,i) => i === index ? {...d,title:e.target.value} : d))} /></label>
-                <label className="settings-field field-block"><span>Description</span><textarea aria-label="Description" className="jira-desc" rows={8} value={draft.description} onChange={e => setDrafts(old => old.map((d,i) => i === index ? {...d,description:e.target.value} : d))} /></label>
-                {draft.evidence && <p>Model-proposed evidence (verify): {draft.evidence}</p>}
+            <label className="settings-field field-block"><span>{tr('toolUI.description')} </span><textarea aria-label={tr('toolUI.description')} className="jira-desc" value={description} onChange={e => setDescription(e.target.value)} disabled={busy} /></label>
+            {drafts.length > 0 && <section><h3>{tr('toolUI.reviewTicketDrafts')} </h3><p>{tr('toolUI.checkAllTitlesDetailsAndEvidenceBeforeCreatingTickets')} </p>
+              {drafts.map((draft, index) => <fieldset className="jira-draft" disabled={busy} key={index}><legend>{tr('toolUI.ticketNumber', {number: index + 1})}</legend><label className="jira-draft-select"><input type="checkbox" checked={draft.included !== false} onChange={e => setDrafts(old => old.map((d,i) => i === index ? {...d,included:e.target.checked} : d))} />{tr('toolUI.createThisTicket')}</label><label className="settings-field field-block"><span>{tr('toolUI.title')} </span><input aria-label={tr('toolUI.title')} maxLength={255} value={draft.title} onChange={e => setDrafts(old => old.map((d,i) => i === index ? {...d,title:e.target.value} : d))} /></label>
+                <label className="settings-field field-block"><span>{tr('toolUI.description')} </span><textarea aria-label={tr('toolUI.description')} className="jira-desc" rows={8} value={draft.description} onChange={e => setDrafts(old => old.map((d,i) => i === index ? {...d,description:e.target.value} : d))} /></label>
+                {draft.evidence && <p>{tr('toolUI.modelProposedEvidenceVerify')} {draft.evidence}</p>}
               </fieldset>)}
             </section>}
             {orgReason && (
-              <span className="field-reason">Suggested — {orgReason}</span>
+              <span className="field-reason">{tr('toolUI.suggested')} {orgReason}</span>
             )}
             <label className="settings-field">
-              <span className="settings-flabel">Issue type</span>
+              <span className="settings-flabel">{tr('toolUI.issueType')} </span>
               <select value={issueType} onChange={(e) => {
                 setIssueType(e.target.value)
                 rememberChoice(
@@ -320,7 +321,7 @@ export function JiraDialog({ onClose, initialTranscriptId = "" }: { onClose: () 
               </select>
             </label>
             <label className="settings-field field-block compact-field">
-              <span className="settings-flabel">Title</span>
+              <span className="settings-flabel">{tr('toolUI.title')} </span>
               <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} />
             </label>
             {topicMsg && <div className="jira-topic-msg">{topicMsg}</div>}
@@ -339,15 +340,15 @@ export function JiraDialog({ onClose, initialTranscriptId = "" }: { onClose: () 
                     ) : (
                       <button className="jira-topic-card" title={topic.title}
                         onClick={() => setEditingTopicId(topic.id)}>
-                        {topic.title || 'Untitled Jira topic'}
+                        {topic.title || tr('toolUI.untitledJiraTopic')}
                       </button>
                     )}
-                    <button className="mini jira-topic-delete" title="Delete topic"
+                    <button className="mini jira-topic-delete" title={tr('toolUI.deleteTopic')}
                       onClick={() => {
                         setDrafts([])
                         setTopics((prev) => prev.filter((item) => item.id !== topic.id))
                         if (editingTopicId === topic.id) setEditingTopicId('')
-                      }}>Delete</button>
+                      }}>{tr('toolUI.delete')} </button>
                   </div>
                 ))}
               </div>
@@ -357,9 +358,9 @@ export function JiraDialog({ onClose, initialTranscriptId = "" }: { onClose: () 
       </div>
       <div className="settings-foot">
         <span className="settings-status">
-          {loading ? 'Loading Jira data...'
-            : topicBusy ? 'Detecting topics...'
-              : busy ? 'Creating Jira tickets...'
+          {loading ? tr('toolUI.loadingJiraData')
+            : topicBusy ? tr('toolUI.detectingTopics')
+              : busy ? tr('toolUI.creatingJiraTickets')
                 : ''}
         </span>
         <span className="settings-buttons">
@@ -368,22 +369,22 @@ export function JiraDialog({ onClose, initialTranscriptId = "" }: { onClose: () 
               onClick={() => load(transcriptId, ctx?.projectKey || '', true)}
               disabled={busy || topicBusy || loading}>
               {loading && <span className="spinner button-spinner" aria-hidden="true" />}
-              <span>{loading ? 'Refreshing...' : 'Refresh'}</span>
+              <span>{loading ? tr('toolUI.refreshing') : tr('toolUI.refresh')}</span>
             </button>
           )}
-          <button className="ghost" onClick={onClose}>{results.length ? 'Close' : 'Cancel'}</button>
-          {!results.length && ctx && topics.length > 0 && <button className="ghost" onClick={addTopic} disabled={busy}>Add topic</button>}
+          <button className="ghost" onClick={onClose}>{results.length ? tr('toolUI.close') : tr('toolUI.cancel')}</button>
+          {!results.length && ctx && topics.length > 0 && <button className="ghost" onClick={addTopic} disabled={busy}>{tr('toolUI.addTopic')} </button>}
           {!results.length && ctx && <button className="ghost" onClick={detectTopics} disabled={busy || topicBusy || loading}>
             {topicBusy && <span className="spinner button-spinner" aria-hidden="true" />}
-            <span>{topicBusy ? 'Detecting...' : 'Detect topics'}</span>
+            <span>{topicBusy ? tr('toolUI.detecting') : tr('toolUI.detectTopics')}</span>
           </button>}
-          {!results.length && ctx && topics.length > 0 && <button className="primary" onClick={drafts.length ? createReviewedDrafts : draftTopics} disabled={busy || loading || !issueType}>
+          {!results.length && ctx && topics.length > 0 && <button className="primary" onClick={drafts.length ? createReviewedDrafts : draftTopics} disabled={busy || loading || !issueType || (drafts.length > 0 && !drafts.some(draft => draft.included !== false))}>
             {busy && <span className="spinner button-spinner" aria-hidden="true" />}
-            <span>{busy ? 'Creating...' : drafts.length ? `Create ${drafts.length} reviewed tickets` : 'Prepare editable drafts'}</span>
+            <span>{busy ? tr('toolUI.creating') : drafts.length ? tr('toolUI.createTickets', {count: drafts.filter(draft => draft.included !== false).length}) : tr('toolUI.prepareEditableDrafts')}</span>
           </button>}
           {!results.length && ctx && topics.length === 0 && <button className="primary" onClick={create} disabled={busy || loading || !issueType}>
             {busy && <span className="spinner button-spinner" aria-hidden="true" />}
-            <span>{busy ? 'Creating...' : 'Create one ticket'}</span>
+            <span>{busy ? tr('toolUI.creating') : tr('toolUI.createOneTicket')}</span>
           </button>}
         </span>
       </div>

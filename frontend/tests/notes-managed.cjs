@@ -69,7 +69,7 @@ const serveDist = require('./serve-dist.cjs');
     assert.equal(closes, 1);
     assert.deepEqual(settings, {enabled:true, language:'de-DE', mic:'', loopback:'', autoStart:true});
     await page.setViewportSize({width:680,height:800});
-    await page.locator('summary').click();
+    if (!await page.locator('details.setup-options').evaluate(el=>el.open)) await page.locator('summary').click();
     await page.getByLabel('Meeting-Sprache', {exact:true}).selectOption('en-US');
     await page.getByLabel('Mikrofon', {exact:true}).selectOption('Headset');
     await page.getByLabel('Bei Teams-Anrufen automatisch starten').uncheck();

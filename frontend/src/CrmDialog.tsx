@@ -1,3 +1,4 @@
+import { t as tr } from './i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { SearchableSelect } from './SearchableSelect'
 
@@ -48,7 +49,7 @@ function transcriptLabel(transcript: TranscriptOption): string {
 }
 
 function targetTypeLabel(targetType: TargetType): string {
-  return { opportunity: 'Opportunity', account: 'Account', contact: 'Contact' }[targetType]
+  return { opportunity: tr('toolUI.opportunity'), account: tr('toolUI.account'), contact: tr('toolUI.contact') }[targetType]
 }
 
 function targetLabel(target: CrmTarget, targetType: TargetType): string {
@@ -104,7 +105,7 @@ export function CrmDialog({ onClose, initialTranscriptId = "" }: { onClose: () =
       .then((data) => {
         if (!data.ok) {
           if (data.needsConnect) setNeedsConnect(true)
-          else setErr(data.error || 'CRM unavailable')
+          else setErr(data.error || tr('toolUI.cRMUnavailable'))
           return
         }
         const next = data as Context
@@ -193,7 +194,7 @@ export function CrmDialog({ onClose, initialTranscriptId = "" }: { onClose: () =
   if (result) {
     return (
       <div className="settings workspace-panel crm-dialog integration-dialog">
-        <div className="settings-head"><span>CRM phone call created</span></div>
+        <div className="settings-head"><span>{tr('toolUI.cRMPhoneCallCreated')} </span></div>
         <div className="settings-body">
           <div className="onenote-default">
             <span className="settings-flabel">{targetTypeLabel(result.targetType || targetType)}</span>
@@ -208,10 +209,10 @@ export function CrmDialog({ onClose, initialTranscriptId = "" }: { onClose: () =
           )}
         </div>
         <div className="settings-foot">
-          <span className="settings-status">Done</span>
+          <span className="settings-status">{tr('toolUI.done')} </span>
           <span className="settings-buttons">
-            <button className="ghost" onClick={() => window.open(result.url, '_blank')}>Open phone call</button>
-            <button className="primary" onClick={onClose}>Close</button>
+            <button className="ghost" onClick={() => window.open(result.url, '_blank')}>{tr('toolUI.openPhoneCall')} </button>
+            <button className="primary" onClick={onClose}>{tr('toolUI.close')} </button>
           </span>
         </div>
       </div>
@@ -220,24 +221,21 @@ export function CrmDialog({ onClose, initialTranscriptId = "" }: { onClose: () =
 
   return (
     <div className="settings workspace-panel crm-dialog integration-dialog">
-      <div className="settings-head"><span>Add phone call to Dynamics 365</span></div>
+      <div className="settings-head"><span>{tr('toolUI.addPhoneCallToDynamics365')} </span></div>
       <div className="settings-body">
         {loading && (
           <div className="dialog-loading" role="status" aria-live="polite">
             <span className="spinner" aria-hidden="true" />
-            <span>Loading accessible CRM records...</span>
+            <span>{tr('toolUI.loadingAccessibleCRMRecords')} </span>
           </div>
         )}
         {err && <div className="jira-error"><pre className="jira-errtext">⚠️ {err}</pre></div>}
         {needsConnect && (
           <div className="jira-connect-prompt">
-            <p className="muted">
-              Dynamics 365 isn’t connected yet. Sign in to grant this app access to
-              your CRM records.
-            </p>
+            <p className="muted">{tr('toolUI.dynamics365IsnTConnectedYetSignInToGrantThisAppAccessToYourCRMRecords')} </p>
             <span className="settings-buttons">
-              <button className="primary" onClick={connect}>Connect CRM</button>
-              <button className="ghost" onClick={() => load(initialTranscriptId)}>I’ve connected</button>
+              <button className="primary" onClick={connect}>{tr('toolUI.connectCRM')} </button>
+              <button className="ghost" onClick={() => load(initialTranscriptId)}>{tr('toolUI.iVeConnected')} </button>
             </span>
             {connectMsg && <div className="jira-msg">{connectMsg}</div>}
           </div>
@@ -246,9 +244,9 @@ export function CrmDialog({ onClose, initialTranscriptId = "" }: { onClose: () =
           <>
             {(ctx.transcripts?.length ?? 0) > 1 && (
               <>
-                <div className="dialog-section">Source</div>
+                <div className="dialog-section">{tr('toolUI.source')} </div>
                 <label className="settings-field field-block compact-field">
-                  <span className="settings-flabel">Transcript</span>
+                  <span className="settings-flabel">{tr('toolUI.transcript')} </span>
                   <select value={transcriptId} onChange={(event) => load(event.target.value)}>
                     {ctx.transcripts.map((item) => (
                       <option key={item.id} value={item.id}>{transcriptLabel(item)}</option>
@@ -257,17 +255,17 @@ export function CrmDialog({ onClose, initialTranscriptId = "" }: { onClose: () =
                 </label>
               </>
             )}
-            <div className="dialog-section">Destination</div>
+            <div className="dialog-section">{tr('toolUI.destination')} </div>
             {Boolean(ctx.targetWarnings?.length) && (
               <div className="jira-msg">{ctx.targetWarnings?.join(' · ')}</div>
             )}
             <label className="settings-field">
-              <span className="settings-flabel">Regarding type</span>
+              <span className="settings-flabel">{tr('toolUI.regardingType')} </span>
               <select value={targetType}
                 onChange={(event) => changeTargetType(event.target.value as TargetType)}>
-                <option value="opportunity" disabled={!ctx.targets.opportunity.length}>Opportunity</option>
-                <option value="account" disabled={!ctx.targets.account.length}>Account (company)</option>
-                <option value="contact" disabled={!ctx.targets.contact.length}>Contact (person)</option>
+                <option value="opportunity" disabled={!ctx.targets.opportunity.length}>{tr('toolUI.opportunity')} </option>
+                <option value="account" disabled={!ctx.targets.account.length}>{tr('toolUI.accountCompany')} </option>
+                <option value="contact" disabled={!ctx.targets.contact.length}>{tr('toolUI.contactPerson')} </option>
               </select>
             </label>
             <label className="settings-field field-block compact-field">
@@ -279,49 +277,46 @@ export function CrmDialog({ onClose, initialTranscriptId = "" }: { onClose: () =
                   label: targetLabel(item, targetType),
                 }))}
                 onChange={(nextTargetId) => rememberTarget(targetType, nextTargetId)}
-                placeholder={`Search ${targetTypeLabel(targetType).toLocaleLowerCase()}s…`}
+                placeholder={tr('toolUI.searchRecords')}
                 maxVisibleOptions={100}
               />
             </label>
-            {reason && <span className="field-reason">Suggested — {reason}</span>}
+            {reason && <span className="field-reason">{tr('toolUI.suggested')} {reason}</span>}
             <label className="settings-field">
-              <span className="settings-flabel">Direction</span>
+              <span className="settings-flabel">{tr('toolUI.direction')} </span>
               <select value={direction} onChange={(event) => setDirection(event.target.value as 'incoming' | 'outgoing')}>
-                <option value="outgoing">Outgoing</option>
-                <option value="incoming">Incoming</option>
+                <option value="outgoing">{tr('toolUI.outgoing')} </option>
+                <option value="incoming">{tr('toolUI.incoming')} </option>
               </select>
             </label>
-            <div className="jira-msg">
-              Call from: {direction === 'outgoing' ? 'signed-in CRM user' : (selectedTarget?.contactName || selectedTarget?.name || 'selected CRM record')}
-              {' '}· Call to: {direction === 'outgoing' ? (selectedTarget?.contactName || selectedTarget?.name || 'selected CRM record') : 'signed-in CRM user'}
+            <div className="jira-msg">{tr('toolUI.callFrom')} {direction === 'outgoing' ? tr('toolUI.signedInCRMUser') : (selectedTarget?.contactName || selectedTarget?.name || tr('toolUI.selectedCRMRecord'))}
+              {' '}{tr('toolUI.callTo')} {direction === 'outgoing' ? (selectedTarget?.contactName || selectedTarget?.name || tr('toolUI.selectedCRMRecord')) : tr('toolUI.signedInCRMUser')}
             </div>
             <label className="settings-field field-block compact-field">
-              <span className="settings-flabel">Subject</span>
+              <span className="settings-flabel">{tr('toolUI.subject')} </span>
               <input type="text" maxLength={200} value={subject} onChange={(event) => setSubject(event.target.value)} />
             </label>
-            <label className="settings-field field-block"><span>Description</span><textarea aria-label="Description" value={description} onChange={e => setDescription(e.target.value)} /></label>
-            <label><input type="checkbox" checked={attachSource} onChange={e => setAttachSource(e.target.checked)} />Attach source ({ctx.sourceKind})</label>
-            {attachSource && <details><summary>Attachment preview</summary><pre style={{whiteSpace: "pre-wrap"}}>{ctx.sourceText}</pre></details>}
-            <div className="jira-msg">
-              The reviewed description is added to the phone call. Only the selected source is attached when you enable the checkbox.
-              {' '}Creates a completed {ctx.durationMinutes}-minute phone call only after you confirm below.
+            <label className="settings-field field-block"><span>{tr('toolUI.description')} </span><textarea aria-label={tr('toolUI.description')} value={description} onChange={e => setDescription(e.target.value)} /></label>
+            <label><input type="checkbox" checked={attachSource} onChange={e => setAttachSource(e.target.checked)} />{tr('toolUI.attachSource')}{ctx.sourceKind})</label>
+            {attachSource && <details><summary>{tr('toolUI.attachmentPreview')} </summary><pre style={{whiteSpace: "pre-wrap"}}>{ctx.sourceText}</pre></details>}
+            <div className="jira-msg">{tr('toolUI.theReviewedDescriptionIsAddedToThePhoneCallOnlyTheSelectedSourceIsAttachedWhenYouEnableTheCheckbox')} {' '}{tr('toolUI.callRecordHint', {minutes: ctx.durationMinutes})}
             </div>
           </>
         )}
       </div>
       <div className="settings-foot">
-        <span className="settings-status">{busy ? 'Creating CRM phone call...' : ''}</span>
+        <span className="settings-status">{busy ? tr('toolUI.creatingCRMPhoneCall') : ''}</span>
         <span className="settings-buttons">
           <button className="ghost" onClick={() => load(transcriptId, true)}
             disabled={busy || loading}>
             {loading && <span className="spinner button-spinner" aria-hidden="true" />}
-            <span>{loading ? 'Refreshing...' : 'Refresh'}</span>
+            <span>{loading ? tr('toolUI.refreshing') : tr('toolUI.refresh')}</span>
           </button>
-          <button className="ghost" onClick={onClose} disabled={busy}>Cancel</button>
+          <button className="ghost" onClick={onClose} disabled={busy}>{tr('toolUI.cancel')} </button>
           {!needsConnect && <button className="primary" onClick={create}
             disabled={busy || loading || !ctx || !targetId || !subject.trim()}>
             {busy && <span className="spinner button-spinner" aria-hidden="true" />}
-            <span>{busy ? 'Creating...' : 'Create phone call'}</span>
+            <span>{busy ? tr('toolUI.creating') : tr('toolUI.createPhoneCall')}</span>
           </button>}
         </span>
       </div>

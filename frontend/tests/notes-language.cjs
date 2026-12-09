@@ -53,7 +53,7 @@ const serveDist = require('./serve-dist.cjs');
     // The gear opens settings and is hidden there; the meeting language keeps its own setting.
     await page.getByRole('button', {name:'Settings', exact:true}).click();
     await page.getByRole('heading', {name:'Settings', exact:true}).waitFor();
-    assert.equal(await page.getByRole('button', {name:'Settings', exact:true}).count(), 0);
+    assert.equal(await page.getByRole('button', {name:'Settings', exact:true}).getAttribute('aria-current'), 'page');
     assert.equal(await page.getByLabel('Meeting language', {exact:true}).inputValue(), 'de-DE');
 
     // A failed save is shown and the language stays as it was.
@@ -149,9 +149,9 @@ const serveDist = require('./serve-dist.cjs');
     await page.getByRole('button', {name:'Meetings', exact:true}).click();
     await page.getByRole('heading', {name:'Meetings', exact:true}).waitFor();
     await page.getByRole('button', {name:'Einstellungen', exact:true}).click();
-    await page.getByRole('button', {name:'Zurück zu allen Meetings', exact:true}).click();
+    await page.getByRole('button', {name:'Zurück zu Meetings', exact:true}).click();
     await page.getByRole('heading', {name:'Meetings', exact:true}).waitFor();
-    await page.locator('.history-row').filter({hasText:'Kickoff'}).getByRole('button').click();
+    await page.locator('.history-row').filter({hasText:'Kickoff'}).getByRole('button',{name:'\u00d6ffnen',exact:true}).click();
     await page.getByRole('heading', {name:'Kickoff', exact:true}).waitFor();
     await page.getByRole('button', {name:'Einstellungen', exact:true}).click();
     // The common languages are always listed; Community adds "Other …" for e.g. Swiss German.
