@@ -253,6 +253,8 @@
 .meeting-notes .reference-settings button.action { display:inline-flex; align-items:center; justify-content:center; gap:8px; font:500 12px/18px 'Segoe UI',sans-serif; min-height:0; padding:4px 8px; margin:0; border:1px solid #dce5eb; border-radius:8px; background:white; color:#203343; }
 .meeting-notes .reference-settings button.text-action { font:500 12px/18px 'Segoe UI',sans-serif; padding:4px 0; margin:0; min-height:0; border:0; border-radius:0; color:#087f78; background:transparent; text-align:left; }
 .reference-settings .connection-dense { display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:12px; }
+.settings-shortcuts { display:flex; gap:6px; flex-wrap:wrap; }
+.settings-readonly { border:0; margin:0; padding:0; min-width:0; }
 .reference-settings .connection-dense > span { flex:1; }
 .meeting-notes .reference-settings p.fine { font:400 11px/18px 'Segoe UI',sans-serif; margin:0; color:#5f7c8a; }
 .reference-settings .chip-terms { display:flex; gap:5px; flex-wrap:wrap; margin:5px 0; }

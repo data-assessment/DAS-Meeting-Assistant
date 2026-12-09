@@ -18,6 +18,10 @@ PAGES = [
     ("audio", "Audio-Diagnose", None), ("usage", "Nutzung", "usage"), ("help", "Hilfe", "help"),
 ]
 images = {}
+voice_updates = {
+    "audio": ("voice-nov-audio.png", "Voice Transcriber 0.32.0 · Settings → Test devices · simulierte Eingangspegel."),
+    "recording": ("voice-nov-live.png", "Voice Transcriber 0.32.0 · Mic und Speaker während der Aufnahme · simulierte Eingangspegel."),
+}
 def embed(path):
     data = path.read_bytes()
     key = hashlib.sha256(data).hexdigest()[:20]
@@ -38,7 +42,14 @@ for case, label, voice in PAGES:
         states.setdefault(name.removeprefix(case).strip("-") or "standard", {})[item["width"]] = dict(**item, **{"images": screenshots})
     if not states or any(set(widths) != {400,469,905} for widths in states.values()):
         raise ValueError(f"Missing comparison for {label}")
-    rows.append(dict(case=case, label=label, states=states, voice=embed(REPORTS / "comparison" / f"voice-{voice}.png") if voice else None))
+    image = REPORTS / "comparison" / f"voice-{voice}.png" if voice else None
+    caption = ""
+    if case in voice_updates:
+        filename, november_caption = voice_updates[case]
+        updated = REPORTS / "comparison" / filename
+        if updated.is_file():
+            image, caption = updated, november_caption
+    rows.append(dict(case=case, label=label, states=states, voice=embed(image) if image else None, voiceCaption=caption))
 
 menus = {lang:{width:{side:embed(REPORTS / f"menu-{lang}-{width}-{side}.png") for side in ('app','mockup')}
                for width in (400,469,905)} for lang in ('de','en')}

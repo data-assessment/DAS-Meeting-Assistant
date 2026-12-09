@@ -615,7 +615,7 @@
     "loading": "Loading…"
   },
   "compactActions": {
-    "label": "Actions for the selected meeting",
+    "label": "Last recording",
     "change": "Change meeting",
     "minutes": "Protocol",
     "jira": "+ Jira ticket",

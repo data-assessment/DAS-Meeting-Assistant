@@ -279,8 +279,8 @@ const serveDist = require('./serve-dist.cjs')
           await page.locator(name==='usage' ? '.usage-card' : '.empty-state').first().waitFor()
         }
 
-        if(id==='16'){await page.getByRole('button',{name:'Verwalten',exact:true}).click();await page.getByRole('button',{name:'Technische Verbindungsdaten →'}).click();await page.locator(name==='advanced' ? '.advanced-page .model-row' : '.advanced-page .notice').first().waitFor()}
-        if(id==='14'){await page.getByRole('button',{name:'Verwalten',exact:true}).click();await page.locator('.connections-page').waitFor();await page.waitForTimeout(100)}
+        if(id==='16'){await page.getByRole('button',{name:'Erweiterte Einstellungen',exact:true}).click();await page.locator(name==='advanced' ? '.advanced-page .model-row' : '.advanced-page .notice').first().waitFor()}
+        if(id==='14'){await page.getByRole('button',{name:'Verbindungen',exact:true}).click();await page.locator('.connections-page').waitFor();await page.waitForTimeout(100)}
         if(id==='8'){await page.getByRole('button',{name:'Nächstes Meeting vorbereiten',exact:true}).click();await page.getByRole('button',{name:'Outlook-Termin wählen →',exact:true}).click();await page.locator('.calendar-page').waitFor()}
         if(['9','10','11'].includes(id)){const label=id==='9'?'+ OneNote-Seite':id==='10'?'+ Jira-Ticket':'+ CRM-Eintrag';await page.getByRole('button',{name:label,exact:true}).click();await page.locator('.'+name+'-page').waitFor();if(id==='9')await page.getByRole('button',{name:'Seite in OneNote erstellen',exact:true}).waitFor();if(id==='10'){await page.getByRole('button',{name:'Themen erkennen',exact:true}).click();await page.getByRole('button',{name:'Ticketentwürfe erstellen',exact:true}).click();await page.getByRole('heading',{name:'Ticket 1',exact:true}).waitFor()}await page.waitForTimeout(100)}
         if(id==='5'){await page.getByRole('button',{name:'Transkript',exact:true}).click();await page.locator('.transcript-page').waitFor();await page.locator(name==='transcript-empty'?'.empty-state':'.transcript-lines').waitFor()}

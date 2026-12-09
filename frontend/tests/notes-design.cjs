@@ -39,7 +39,7 @@ const serveDist = require('./serve-dist.cjs');
     await page.goto(base+'/?view=notes');
     await page.getByRole('heading',{name:'Einstellungen',exact:true}).waitFor();
     await shot('settings');
-    await page.getByRole('button',{name:'Verwalten',exact:true}).click();
+    await page.getByRole('button',{name:'Verbindungen',exact:true}).click();
     await page.getByRole('button',{name:'Technische Verbindungsdaten →',exact:true}).click();
     await page.getByRole('heading',{name:'Erweiterte Einstellungen'}).waitFor();
     const field=page.getByLabel('Maximale Aufnahmedauer in Minuten (0 = unbegrenzt)',{exact:true});

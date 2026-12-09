@@ -390,12 +390,13 @@ export function SettingsPanel({ onClose, compact = false }: { onClose: () => voi
 
   if (compact && retryOpen) return <RetryTranscriptionDialog embedded onClose={()=>setRetryOpen(false)} />
   const visibleGroups = schema.filter(g => matchesGroup(g, query))
+  const showRetry = t('retryPage.title').toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())
   const primaryGroup = visibleGroups.find(g => g.group === 'Azure OpenAI — primary connection')
   const modelField = visibleGroups.flatMap(g => g.fields).find(f => f.key === 'SUMMARY_MODELS' && isVisible(f,values))
   const models = Array.isArray(values.SUMMARY_MODELS) ? values.SUMMARY_MODELS : []
   if(compact) return <div className="mock-detail advanced-page">{loaded && envInfo.managedBuild && <section className="notice" role="status"><AtlasIcon name="info" /><div><h3>{t('profileNotice.managed')}</h3><div>{t('profileNotice.managedHint')}</div></div></section>}<div className="page-heading compact-page-heading"><h1>{t('detail.advancedTitle')}</h1><button className="action primary" disabled={!loaded} onClick={save}>{t('detail.saveSettings')}</button></div><div className="search-row"><label className="grow">{t('detail.searchSetting')}<input type="search" placeholder={t('detail.advancedSearch')} value={query} onChange={e=>setQuery(e.target.value)}/></label></div>
     {!loaded&&<p role="status">{t('advancedText.loading')}</p>}
-    {loaded&&!!query&&!schema.some(g=>matchesGroup(g,query))&&<section className="surface empty-state"><h2>{t('settingsDesign.noResults')}</h2></section>}
+    {loaded&&!!query&&!visibleGroups.length&&!showRetry&&<section className="surface empty-state"><h2>{t('settingsDesign.noResults')}</h2></section>}
     {primaryGroup && <section className="surface"><h2>{t('advancedPanel.primary')}</h2><div className="form-grid">
       {(['AOAI_ENDPOINT','AOAI_API_VERSION','AOAI_API_KEY'] as const).map((key,i)=>{
         const field=primaryGroup.fields.find(f=>f.key===key)
@@ -406,7 +407,8 @@ export function SettingsPanel({ onClose, compact = false }: { onClose: () => voi
     {modelField && <section className="surface"><div className="section-title"><h2>{t('advancedPanel.models')}</h2><span className="pill">{t('advancedPanel.first')}</span></div>
       {models.map((model,i)=><div className="model-row" key={i}><span>{String(i+1).padStart(2,'0')}</span><b>{model}</b>{i===0?<span className="pill good">{t('advancedPanel.default')}</span>:<button className="text-action" onClick={()=>{const next=models.slice();[next[i-1],next[i]]=[next[i],next[i-1]];set('SUMMARY_MODELS',next)}}>{t('advancedPanel.up')}</button>}</div>)}
       <p className="fine">{t('advancedPanel.fallback')}</p></section>}
-    {visibleGroups.length>0 && <details className="surface advanced-all" open={query.trim()?true:undefined}><summary>{t('advancedPanel.storage')}</summary><button className="text-action" onClick={()=>setRetryOpen(true)}>{t('retryPage.title')}</button>
+    {showRetry && <button className="text-action" onClick={()=>setRetryOpen(true)}>{t('retryPage.title')}</button>}
+    {visibleGroups.length>0 && <details className="surface advanced-all" open={query.trim()?true:undefined}><summary>{t('advancedPanel.storage')}</summary>
     {visibleGroups.map((g,index)=><details className="surface" open={index===0||!!query} key={g.group}><summary>{groupLabel(g.group)}</summary><div className="form-grid">{g.fields.filter(f=>isVisible(f,values)).map(f=><label key={f.key} className={['list','textarea','secret'].includes(f.type)?'full':f.type==='bool'?'check':''}>{fieldLabel(f)}<FieldInput field={f} value={values[f.key]} secretSet={!!secretsSet[f.key]} onChange={v=>set(f.key,v)}/>{f.help&&<small>{f.help}</small>}</label>)}</div>{g.group==='Microsoft sign-in (Graph)'&&<GraphConnect/>}{g.group==='Jira'&&<JiraConnect/>}{g.group==='Dynamics 365 CRM'&&<CrmConnect/>}{g.group==='Managed service'&&<p>{t('settingsDesign.managedHint')}</p>}</details>)}</details>}
     {status&&<p role="status">{status}</p>}</div>
   return (

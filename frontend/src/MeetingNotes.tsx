@@ -533,9 +533,9 @@ function UtilityPage({ kind, close, usageAvailable, directEntra, connections }: 
   return kind === 'help' ? <DocsDialog onClose={close} /> : <UsageDialog onClose={close} available={usageAvailable} directEntra={directEntra} onConnections={connections} embedded />
 }
 
-function CompactRecorder({ state, visible, review, error, busy, action, openProtocol, configure, history, refresh }: {
+function CompactRecorder({ state, visible, review, error, busy, action, openProtocol, configure, refresh }: {
   state: NotesState; visible: boolean; review?: Review; error: string; busy: boolean;
-  action: (url: string) => Promise<void>; openProtocol: (id: string) => void; configure: (start?: 'home' | 'connections' | 'integrations') => void; history: () => void; refresh: () => Promise<void>
+  action: (url: string) => Promise<void>; openProtocol: (id: string) => void; configure: (start?: 'home' | 'connections' | 'integrations') => void; refresh: () => Promise<void>
 }) {
   const [integration, setIntegration] = useState<'jira' | 'crm' | 'onenote' | null>(null)
   const [prepare, setPrepare] = useState(false)
@@ -561,9 +561,9 @@ function CompactRecorder({ state, visible, review, error, busy, action, openProt
     </section></div>
   </Popup>
   if (integration && review) return <Popup saved="" storage={state.storagePath} onFolder={()=>{}} footer={null}>
-    {integration === 'jira' ? <JiraDialog onSettings={()=>configure('integrations')} meeting={{label:`${review.title} · ${new Date(review.started).toLocaleDateString(uiLocale(),{day:'2-digit',month:'2-digit',year:'numeric'})} · ${meetingDuration(review)}`,change:history}} initialTranscriptId={'notes:' + review.id} onClose={closeIntegration} />
-      : integration === 'crm' ? <CrmDialog onSettings={()=>configure('integrations')} meeting={{label:`${review.title} · ${new Date(review.started).toLocaleDateString(uiLocale(),{day:'2-digit',month:'2-digit',year:'numeric'})} · ${meetingDuration(review)}`,change:history}} initialTranscriptId={'notes:' + review.id} onClose={closeIntegration} />
-      : <div className="compact-onenote"><NotesOneNote presentation={{title:review.title,label:`${review.title} · ${new Date(review.started).toLocaleDateString(uiLocale(),{day:'2-digit',month:'2-digit',year:'numeric'})} · ${meetingDuration(review)}`,tasks:review.draft?.tasks.filter(task=>task.included!==false).length||0,change:history,back:closeIntegration}} key={review.id} id={review.id} value={oneNote} complete={review.phase === 'complete' && !review.busy} ended={!!review.ended} savedLocally={!!review.savedPath && !review.storeError} revision={review.revision} disabled={!exportReady} refresh={refresh} storage={state.storagePath} onFolder={() => void action('/api/notes/open-folder')} openOnMount={oneNote.mode === 'local' && exportReady} /></div>}
+    {integration === 'jira' ? <JiraDialog onSettings={()=>configure('integrations')} meeting={{label:`${review.title} · ${new Date(review.started).toLocaleDateString(uiLocale(),{day:'2-digit',month:'2-digit',year:'numeric'})} · ${meetingDuration(review)}`}} initialTranscriptId={'notes:' + review.id} onClose={closeIntegration} />
+      : integration === 'crm' ? <CrmDialog onSettings={()=>configure('integrations')} meeting={{label:`${review.title} · ${new Date(review.started).toLocaleDateString(uiLocale(),{day:'2-digit',month:'2-digit',year:'numeric'})} · ${meetingDuration(review)}`}} initialTranscriptId={'notes:' + review.id} onClose={closeIntegration} />
+      : <div className="compact-onenote"><NotesOneNote presentation={{title:review.title,label:`${review.title} · ${new Date(review.started).toLocaleDateString(uiLocale(),{day:'2-digit',month:'2-digit',year:'numeric'})} · ${meetingDuration(review)}`,tasks:review.draft?.tasks.filter(task=>task.included!==false).length||0,back:closeIntegration}} key={review.id} id={review.id} value={oneNote} complete={review.phase === 'complete' && !review.busy} ended={!!review.ended} savedLocally={!!review.savedPath && !review.storeError} revision={review.revision} disabled={!exportReady} refresh={refresh} storage={state.storagePath} onFolder={() => void action('/api/notes/open-folder')} openOnMount={oneNote.mode === 'local' && exportReady} /></div>}
   </Popup>
   if (detailView && !visible) return null
   if (detailView) return <Popup saved="" storage={state.storagePath} onFolder={()=>{}} footer={null}>
@@ -592,7 +592,7 @@ function CompactRecorder({ state, visible, review, error, busy, action, openProt
     {live && state.currentId && <button className="mini-privacy-stop" disabled={busy} onClick={() => setConfirmStop(true)}>{t('recorder.privacyStop')}</button>}
     {issue && <p className="notice" role="alert">{issue}</p>}
     {!live && review?.ended && <section className="compact-meeting-actions" aria-label={t('compactActions.label')}>
-      <div className="compact-meeting-title"><MeetingTitle key={review.id} review={review} refresh={refresh} /><button className="meeting-switch-icon" aria-label={t('compactActions.change')} title={t('compactActions.change')} onClick={history}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m8 3-4 4 4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg></button></div>
+      <div className="compact-meeting-title"><MeetingTitle key={review.id} review={review} refresh={refresh} /></div>
       <span className="compact-meeting-date"><time dateTime={review.started}>{new Date(review.started).toLocaleDateString(uiLocale(), {day:'2-digit',month:'2-digit',year:'numeric'})} · {startTime(review.started)}</time> · {meetingDuration(review)}</span>
       <div className="compact-action-row">
         <button onClick={()=>openProtocol(review.id)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>{t('compactActions.minutes')}</button>
@@ -662,6 +662,12 @@ export function MeetingNotes() {
   // Set before children render, so every screen of this pass uses the saved app language.
   setAppLanguage(state?.options.uiLanguage)
   const currentId = state?.currentId || state?.reviews[0]?.id
+  // Restored files can arrive in modification order after an older protocol was edited.
+  const recorderReview = state?.active ? state.reviews.find(r => r.id === state.currentId) :
+    state?.reviews.reduce<Review | undefined>((latest, r) => {
+      if (!r.ended) return latest
+      return !latest || Date.parse(r.started) > Date.parse(latest.started) ? r : latest
+    }, undefined)
   const displayedId = selected || currentId
   const needsSetup = state?.options.managed === true && (!state.options.setupComplete || !state.options.onboardingComplete)
   const visibleScreen = needsSetup ? 'settings' : screen
@@ -709,8 +715,8 @@ export function MeetingNotes() {
   return <Navigation.Provider value={navigation}>
     {utility && <Popup storage={state?.storagePath || ''} saved="" onFolder={() => {}} footer={null}><div className="notes-utility"><UtilityPage kind={utility} close={() => setUtility(null)} usageAvailable={state?.usageEnabled === true} directEntra={state?.directEntra === true} connections={() => { setUtility(null); configure('connections') }} /></div></Popup>}
     <div className="notes-main-surface" hidden={!!utility}>
-    {compact && state && <CompactRecorder visible={!utility} key={displayedId || 'empty'} state={state} review={state.reviews.find(r => r.id === displayedId)} error={connectionError || message} busy={actionBusy}
-      action={action} openProtocol={openProtocol} configure={configure} history={history} refresh={refresh} />}
+    {compact && state && <CompactRecorder visible={!utility} key={recorderReview?.id || 'empty'} state={state} review={recorderReview} error={connectionError || message} busy={actionBusy}
+      action={action} openProtocol={openProtocol} configure={configure} refresh={refresh} />}
     {state?.reviews.map(review => <ReviewPanel key={review.id} review={review} state={state}
       visible={protocolVisible && !utility && review.id === displayedId} current={!selected} configure={configure} refresh={refresh} connectionError={connectionError}
       history={history} />)}

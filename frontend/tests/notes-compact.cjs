@@ -10,6 +10,7 @@ const actions=[],fits=[];let failLayout=false;
 const segments=Array.from({length:80},(_,i)=>({id:String(i),source:'mic',speaker:'Alex',seconds:i,text:'Synthetic line '+i}));
 await page.route('**/api/**',async route=>{const p=new URL(route.request().url()).pathname;
  if(p==='/api/notes')return route.fulfill({json:state});
+ if(p==='/api/notes/ui-language')state.options.uiLanguage=route.request().postDataJSON().language;
  if(p==='/api/notes/insights/demo')return route.fulfill({json:{ok:true,context:{},segments,
    diagnostics:{devices:[{source:'mic',device:'Test headset',receiving:true,dbfs:-32}],segmentCount:80,lastSpeechSeconds:79}}});
  if(p==='/api/notes/layout'){if(failLayout)return route.fulfill({json:{ok:false,error:'Synthetic layout failure'}});state.compact=route.request().postDataJSON().compact;}
@@ -36,6 +37,13 @@ await page.getByRole('button',{name:'Start meeting',exact:true}).click();
 await page.getByText('Synthetic active meeting',{exact:true}).waitFor();
 assert.deepEqual(actions,['/api/start']);
 await page.getByText('Started at 16:07',{exact:true}).waitFor();
+await page.getByRole('button',{name:'App language: English',exact:true}).click();
+await page.getByRole('menuitemradio',{name:'Deutsch'}).click();
+await page.getByRole('button',{name:'Vorläufiges Protokoll',exact:true}).click();
+await page.locator('.protocol-page').waitFor();
+await page.locator('.recorder-navigation:visible').getByRole('button',{name:'Recorder',exact:true}).click();
+await page.locator('.language-flag').click();
+await page.getByRole('menuitemradio',{name:'English'}).click();
 const transcriptButton=page.getByRole('button',{name:'Transcript',exact:true});
 const shadow=await transcriptButton.evaluate(el=>getComputedStyle(el).boxShadow);
 await transcriptButton.hover();

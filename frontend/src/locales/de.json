@@ -323,7 +323,7 @@
     "expand": "Vergrößern",
     "editLabel": "Zusammenfassung direkt bearbeiten",
     "appearsAutomatically": "Die Zusammenfassung erscheint hier automatisch.",
-    "noInterim": "Es liegt noch kein Zwischenstand vor. Bitte warten Sie auf den Abschluss.",
+    "noInterim": "Es liegt noch kein vorläufiges Protokoll vor. Das Protokoll erscheint nach Abschluss der Verarbeitung.",
     "tasksKept": "Vorhandene Aufgabenvorschläge bleiben erhalten.",
     "saving": "Speichert …",
     "savedAt": "Gespeichert um {{time}}",
@@ -615,7 +615,7 @@
     "loading": "Wird geladen …"
   },
   "compactActions": {
-    "label": "Aktionen für das ausgewählte Meeting",
+    "label": "Letzte Aufnahme",
     "change": "Meeting wechseln",
     "minutes": "Protokoll",
     "jira": "+ Jira-Ticket",
@@ -928,7 +928,7 @@
     "startedAt": "Beginn {{time}} Uhr",
     "live": "Aufnahme läuft",
     "audio": "Audio prüfen",
-    "interim": "Zwischenstand",
+    "interim": "Vorläufiges Protokoll",
     "privacyStop": "Verarbeitung stoppen & Quelle löschen",
     "stop": "Aufnahme stoppen"
   },

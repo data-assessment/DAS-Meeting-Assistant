@@ -60,7 +60,7 @@ function targetLabel(target: CrmTarget, targetType: TargetType): string {
   return `${target.name}${details.length ? ` — ${details.join(' · ')}` : ''}`
 }
 
-export function CrmDialog({ onClose, onSettings, initialTranscriptId = "", meeting }: { onClose: () => void; onSettings?: () => void; initialTranscriptId?: string; meeting?: {label:string; change:()=>void} }) {
+export function CrmDialog({ onClose, onSettings, initialTranscriptId = "", meeting }: { onClose: () => void; onSettings?: () => void; initialTranscriptId?: string; meeting?: {label:string; change?:()=>void} }) {
   const [ctx, setCtx] = useState<Context | null>(null)
   const [transcriptId, setTranscriptId] = useState('')
   const [targetType, setTargetType] = useState<TargetType>('opportunity')
@@ -200,7 +200,7 @@ export function CrmDialog({ onClose, onSettings, initialTranscriptId = "", meeti
     error={err} meeting={meeting?.label} close={onClose} settings={onSettings && (() => onSettings())} connect={connect}
     retry={() => load(transcriptId || initialTranscriptId, true)} />
   if (meeting && ctx && !needsConnect && !result) return <div className="mock-detail crm-page">
-    <div className="page-heading"><h1>{tr('exportUI.crmTitle')}</h1></div><div className="meeting-context"><strong>{meeting.label}</strong><button className="text-action" onClick={meeting.change}>{tr('compactActions.change')}</button></div><p className="fine">{tr('exportUI.crmHint')}</p>
+    <div className="page-heading"><h1>{tr('exportUI.crmTitle')}</h1></div><div className="meeting-context"><strong>{meeting.label}</strong>{meeting.change && <button className="text-action" onClick={meeting.change}>{tr('compactActions.change')}</button>}</div><p className="fine">{tr('exportUI.crmHint')}</p>
     {err&&<p role="alert">{err}</p>}
     <section className="surface"><div className="form-grid"><label>{tr('exportUI.recordType')}<select disabled={busy} value={targetType} onChange={e=>changeTargetType(e.target.value as TargetType)}>{(['opportunity','account','contact'] as const).map(type=><option value={type} key={type} disabled={!ctx.targets[type].length}>{tr('exportUI.'+type)}</option>)}</select></label>
       <label>{tr('exportUI.record')}<SearchableSelect disabled={busy} ariaLabel={tr('exportUI.record')} value={targetId} options={ctx.targets[targetType].map(item=>({value:item.id,label:targetLabel(item,targetType)}))} onChange={id=>rememberTarget(targetType,id)} placeholder={tr('toolUI.searchRecords')}/></label>

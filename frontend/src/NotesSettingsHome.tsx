@@ -250,7 +250,10 @@ export function NotesSettingsHome(p: Props) {
   if (view !== 'home') return <>
     <DetailBack key={view} label={view === 'audioText' ? t('detail.backAudio') : title('backSettings')}
       onBack={view === 'audioText' ? () => setView('audio') : () => void returnHome()} />
-    {detail[view]}
+    {p.active && (view === 'advanced' || view === 'connections') ? <>
+      <p className="notice">{t('settings.changeAfterMeeting')}</p>
+      <fieldset disabled className="settings-readonly">{detail[view]}</fieldset>
+    </> : detail[view]}
   </>
   return (
     <div className="reference-settings">
@@ -261,6 +264,10 @@ export function NotesSettingsHome(p: Props) {
           <button className="action primary" disabled={!loaded || busy || p.active} onClick={() => void save()}>{t('rename.save')}</button>
         </div>
       </div>
+      <nav className="settings-shortcuts" aria-label={t('navigation.settings')}>
+        <button className="action" data-settings-detail="connections" onClick={() => openDetail('connections')}>{t('connections.title')}</button>
+        <button className="action" data-settings-detail="advanced" onClick={() => openDetail('advanced')}>{t('detail.advancedTitle')}</button>
+      </nav>
       {saved && <p role="status">{title('saved')}</p>}
       {error && (
         <p role="alert" className="notice">
@@ -450,12 +457,6 @@ export function NotesSettingsHome(p: Props) {
         )}
         {row(title('offerCRM'), <input type="checkbox" checked={crm}
           ref={input => { if (input) input.indeterminate = !loaded }} onChange={e => setCrm(e.target.checked)} />)}
-        <div className="dense-row">
-          <span>Dynamics 365</span>
-          <button className="action" data-settings-detail="connections" onClick={() => openDetail('connections')}>
-            {title('manage')}
-          </button>
-        </div>
         <div className="dense-row">
           <span>{title('oneNote')}</span>
           <button className="action" data-settings-detail="onenote" onClick={() => openDetail('onenote')}>

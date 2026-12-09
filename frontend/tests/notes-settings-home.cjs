@@ -189,6 +189,7 @@ const serveDist = require('./serve-dist.cjs')
           },
         })
       }
+      if (p === '/api/retry-transcription/recordings') return route.fulfill({json:{ok:true,recordings:[]}})
       return route.fulfill({ json: { ok: true, devices: [] } })
     })
 
@@ -324,6 +325,34 @@ const serveDist = require('./serve-dist.cjs')
       ),
       false,
     )
+    for (const managed of [true, false]) {
+      state.options.managed = managed
+      state.active = managed
+      state.options.uiLanguage = managed ? 'de' : 'en'
+      state.uiView = 'meeting'
+      state.reviews = []
+      const buttons = managed
+        ? ['Einstellungen','Verbindungen','Erweiterte Einstellungen','Aufnahme erneut verarbeiten','Zurück zu Einstellungen']
+        : ['Settings','Connections','Advanced settings','Reprocess recording','Back to Settings']
+      await page.goto(`http://127.0.0.1:${server.address().port}/?view=notes&lang=${state.options.uiLanguage}`)
+      await page.locator('.recorder-navigation:visible').getByRole('button',{name:buttons[0],exact:true}).click()
+      for (const name of buttons.slice(1,3)) {
+        await settings.getByRole('button',{name,exact:true}).click()
+        await page.getByRole('heading',{name,exact:true}).waitFor()
+        if (name === buttons[2]) {
+          if (state.active) {
+            assert(await page.locator('.advanced-page button.primary').isDisabled())
+          } else {
+            await page.getByRole('searchbox').fill(buttons[3])
+            await page.locator('.advanced-page').getByRole('button',{name:buttons[3],exact:true}).click()
+            await page.locator('.retry-page .empty-state').waitFor()
+            await page.locator('.retry-page .empty-state button').click()
+          }
+        }
+        await page.getByRole('button',{name:buttons[4],exact:true}).click()
+        assert(await settings.getByRole('button',{name,exact:true}).evaluate(el=>el===document.activeElement))
+      }
+    }
     assert.deepEqual(errors, [])
     console.log(
       'Settings: visible groups, real saves, playback option, preserved privacy, refresh preserves edits, failure visible, no exports, narrow layout passed',

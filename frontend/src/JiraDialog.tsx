@@ -54,7 +54,7 @@ function rememberProject(projectKey: string, transcriptId = '') {
   }).catch(() => {})
 }
 
-export function JiraDialog({ onClose, onSettings, initialTranscriptId = "", meeting }: { onClose: () => void; onSettings?: () => void; initialTranscriptId?: string; meeting?: {label:string; change:()=>void} }) {
+export function JiraDialog({ onClose, onSettings, initialTranscriptId = "", meeting }: { onClose: () => void; onSettings?: () => void; initialTranscriptId?: string; meeting?: {label:string; change?:()=>void} }) {
   const [ctx, setCtx] = useState<Context | null>(null)
   const [err, setErr] = useState('')
   const [orgId, setOrgId] = useState('')
@@ -213,7 +213,7 @@ export function JiraDialog({ onClose, onSettings, initialTranscriptId = "", meet
     error={err} meeting={meeting?.label} close={onClose} settings={onSettings && (() => onSettings())} connect={connect}
     retry={() => load(transcriptId || initialTranscriptId, '', true)} />
   if (meeting && ctx && !needsConnect && !results.length) return <div className="mock-detail jira-page">
-    <div className="page-heading"><h1>{tr('toolUI.createJiraTicket')}</h1></div><div className="meeting-context"><strong>{meeting.label}</strong><button className="text-action" onClick={meeting.change}>{tr('compactActions.change')}</button></div>
+    <div className="page-heading"><h1>{tr('toolUI.createJiraTicket')}</h1></div><div className="meeting-context"><strong>{meeting.label}</strong>{meeting.change && <button className="text-action" onClick={meeting.change}>{tr('compactActions.change')}</button>}</div>
     {err&&<p role="alert">{err}</p>}
     <section className="surface"><div className="form-grid three">
       <label>{tr('exportUI.project')}<select disabled={busy||loading} value={ctx.projectKey||''} onChange={e=>{rememberProject(e.target.value,transcriptId);load(transcriptId,e.target.value)}}>{ctx.spaces?.length?ctx.spaces.map(space=><option key={space.key} value={space.key}>{space.key} · {space.name}</option>):<option value={ctx.projectKey}>{ctx.projectKey}</option>}</select></label>

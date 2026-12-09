@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { SearchableSelect } from './SearchableSelect'
 import { t } from './i18n'
 import { detailRequest } from './MeetingPreparation'
-type Presentation={title:string;label:string;tasks:number;change:()=>void;back:()=>void}
+type Presentation={title:string;label:string;tasks:number;change?:()=>void;back:()=>void}
 
 export type OneNoteState = { mode: 'local' | 'onenote'; status: 'ready' | 'preparing' | 'sending' | 'uncertain' | 'saved';
   taskSync?: { status: 'saved' | 'pending' | 'sending' | 'uncertain' | 'error' | 'conflict'; error?: string };
@@ -100,7 +100,7 @@ function DestinationDialog({ base, value, complete, disabled, onClose, onSaved, 
   const selectedBook = targets?.notebooks.find(b => b.sectionsUrl === book)
   const selectedSection = sections.find(s => s.id === section)
   const canFinish = !saving && !disabled && !loading && !loadingSections && !!selectedBook && !!selectedSection
-  if(presentation) return <div className="mock-detail onenote-page"><div className="page-heading"><h1>{t('exportUI.oneNoteTitle')}</h1></div><div className="meeting-context"><strong>{presentation.label}</strong><button className="text-action" onClick={presentation.change}>{t('compactActions.change')}</button></div>
+  if(presentation) return <div className="mock-detail onenote-page"><div className="page-heading"><h1>{t('exportUI.oneNoteTitle')}</h1></div><div className="meeting-context"><strong>{presentation.label}</strong>{presentation.change && <button className="text-action" onClick={presentation.change}>{t('compactActions.change')}</button>}</div>
     {error&&<p role="alert">{error}</p>}{loading&&<p role="status">{t('oneNote.destination.loadingNotebooks')}</p>}
     <section className="surface"><div className="choice-row"><button className="choice selected">OneNote</button><button className="choice" disabled={saving || disabled} onClick={()=>void keepLocal()}>{t('exportUI.localOnly')}</button></div>
       <div className="form-grid"><label>{t('oneNote.destination.notebook')}<select aria-label={t('oneNote.destination.notebook')} value={book} disabled={loading||saving} onChange={e=>setBook(e.target.value)}><option value="">{t('oneNote.destination.notebookPlaceholder')}</option>{targets?.notebooks.map(b=><option key={b.id} value={b.sectionsUrl}>{b.label}</option>)}</select></label><label>{t('oneNote.destination.section')}<select aria-label={t('oneNote.destination.section')} value={section} disabled={loadingSections||saving||!book} onChange={e=>setSection(e.target.value)}><option value="">{t('oneNote.destination.sectionPlaceholder')}</option>{sections.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label></div>
