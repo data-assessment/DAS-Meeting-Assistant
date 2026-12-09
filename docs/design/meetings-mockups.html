@@ -27,15 +27,32 @@ dialog{border:1px solid var(--line);border-radius:10px;max-width:min(360px,92vw)
 html[lang=de]{--flag:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1IDMiIGFyaWEtaGlkZGVuPSJ0cnVlIiBmb2N1c2FibGU9ImZhbHNlIj48cGF0aCBmaWxsPSIjMDAwIiBkPSJNMCAwaDV2MUgweiIgLz48cGF0aCBmaWxsPSIjZGQwMDAwIiBkPSJNMCAxaDV2MUgweiIgLz48cGF0aCBmaWxsPSIjZmZjZTAwIiBkPSJNMCAyaDV2MUgweiIgLz48L3N2Zz4=)}
 html[lang=en]{--flag:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2MCAzMCIgYXJpYS1oaWRkZW49InRydWUiIGZvY3VzYWJsZT0iZmFsc2UiPgogICAgPGNsaXBQYXRoIGlkPSJmbGFnLWdiIj48cGF0aCBkPSJNMzAgMTVoMzB2MTV6djE1SDB6SDBWMHpWMGgzMHoiIC8+PC9jbGlwUGF0aD4KICAgIDxwYXRoIGZpbGw9IiMwMTIxNjkiIGQ9Ik0wIDBoNjB2MzBIMHoiIC8+CiAgICA8cGF0aCBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNiIgZD0iTTAgMGw2MCAzMG0wLTMwTDAgMzAiIC8+CiAgICA8cGF0aCBzdHJva2U9IiNjODEwMmUiIHN0cm9rZS13aWR0aD0iNCIgY2xpcC1wYXRoPSJ1cmwoI2ZsYWctZ2IpIiBkPSJNMCAwbDYwIDMwbTAtMzBMMCAzMCIgLz4KICAgIDxwYXRoIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIxMCIgZD0iTTMwIDB2MzBNMCAxNWg2MCIgLz4KICAgIDxwYXRoIHN0cm9rZT0iI2M4MTAyZSIgc3Ryb2tlLXdpZHRoPSI2IiBkPSJNMzAgMHYzME0wIDE1aDYwIiAvPgogIDwvc3ZnPg==)}
 </style>
+<style>
+.meeting-tools,.row-tools,.action-pair,.form-actions{display:flex;align-items:center;gap:6px}
+.meeting-tools{position:sticky;top:0;z-index:2;justify-content:space-between;margin-bottom:8px;background:#f5f8f7;padding:2px 0}.meeting-tools .back{margin:0}
+.row-tools>.rowbtn{flex:1;min-width:0;border-bottom:0}.row-tools .pill{flex-shrink:0}
+.variant-priority .dots{font:700 19px/1 "Segoe UI",sans-serif;width:30px;height:30px;padding:0}
+.variant-priority .export-toggle{font-size:12px;font-weight:600;min-height:30px}
+.menu-float{position:fixed;z-index:5;overflow:auto;background:white;border:1px solid var(--line);border-radius:9px;padding:4px;box-shadow:0 6px 24px #25433929;min-width:min(210px,95vw);max-width:95vw}
+.menu-float[hidden]{display:none}.menu-float button{display:block;width:100%;text-align:left;border:0;padding:7px 10px}.menu-float button:focus{background:#e8f3ef}.menu-float small{display:block;color:var(--muted);font-size:11px}.menu-float button[aria-disabled=true]{color:var(--muted);cursor:default}.menu-float .remove{color:#9e342b;border-top:1px solid var(--line);border-radius:0 0 5px 5px}
+.variant-priority .detail-head{margin-bottom:9px}.variant-priority .tabs{margin-top:8px}
+.details-card .labelbar{margin:0 0 5px}.details-card dl{display:grid;grid-template-columns: minmax(72px,auto) 1fr;gap:5px 10px;margin:6px 0}.details-card dt{color:var(--muted);font-size:12px}.details-card dd{margin:0;white-space:pre-line;overflow-wrap:anywhere}
+.variant-priority .meeting-form{display:grid;gap:8px}.meeting-form label{display:grid;gap:3px;font-size:12px;font-weight:600}.meeting-form input,.meeting-form textarea,.meeting-form select{min-width:0;width:100%;font:400 14px "Segoe UI",sans-serif;border:1px solid #b9ccc3;border-radius:6px;padding:6px 8px;background:white}.meeting-form textarea{resize:vertical;min-height:49px}.form-actions{justify-content:flex-end;flex-wrap:wrap}.form-actions .primary,.variant-priority .primary{background:var(--teal);color:white}.form-actions .danger{color:#fff;background:#973d34}.follow-status{font-size:12px;color:#18614e;margin:5px 0}.follow-status:empty{display:none}
+.variant-priority h2,.row-tools b{overflow-wrap:anywhere}.review-preview{margin:7px 0}.review-preview p{white-space:pre-line;overflow-wrap:anywhere}
+</style>
 <header class="studio"><b>DAS Design Studio</b><span id="galleryTitle"></span></header>
 <main><aside><h1 id="conceptTitle"></h1><nav class="concepts" id="concepts" aria-label="Entwürfe"></nav><p class="note" id="description"></p><label class="control"><span id="pageLabel"></span><select id="pageChoice"></select></label><label class="control"><span id="stateLabel"></span><select id="stateChoice"></select></label></aside>
 <div><div class="window"><div class="caption"><i class="brand" aria-hidden="true"></i>DAS Meeting Assistant<span class="winmarks" aria-hidden="true">− □ ×</span></div><div class="nav" id="appbar"></div><section class="screen" id="screen"></section></div><div class="pager"><button id="prev" aria-label="Previous">←</button><output id="count"></output><button id="next" aria-label="Next">→</button></div><p class="footnote" id="sample"></p></div></main>
 <dialog id="dialog"><form method="dialog"><div id="dialogText"></div><button id="closeDialog">OK</button></form></dialog>
+<div class="menu-float" id="action-menu" role="menu" hidden></div>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
 const concepts = ['timeline','ledger','priority','split','daybook'];
 const pages = ['meetings','summary','tasks'];
+const priorityDesign = concepts.indexOf('priority');
+const screensFor = index => index === priorityDesign ? [...pages,'details'] : pages;
+const gallery = concepts.flatMap((_,index)=>screensFor(index).map(screen=>({index,screen})));
 const names = [['Zeitlinie','Timeline'],['Kompaktliste','Compact list'],['Nachfassen','Follow-up'],['Geteilte Ansicht','Split view'],['Tagesmappe','Daybook']];
 const descriptions = [
  ['Meetings nach Tag, Protokolle nach Tagesordnung und Aufgaben nach Frist.','Meetings by day, protocol by agenda and tasks by due date.'],
@@ -46,51 +63,69 @@ const descriptions = [
 ];
 let lang='de',design=0,page='meetings',empty=false,meeting=0,query='',openOnly=false,day=9,section=0,person='all';
 const edits=new Map(), completed=new Set();
+const followEdits=new Map(), preparations=new Map(), removed=new Set();
+const recordKey = id => (empty?'empty:':'standard:')+id;
+const followTitle = id => followEdits.get(recordKey(id))?.title ?? tx(data[id].title);
+const hasProtocol = id => {
+ const edit=followEdits.get(recordKey(id));
+ return !empty || [edit?.summary,edit?.decision,edit?.question].some(Boolean);
+};
+const hasAudio = id => !empty && id === 1;
+let panel='',notice='',menuOpener=null,fromList=false;
 const tr=(de,en)=>lang==='en'?en:de;
 const tx=pair=>tr(...pair);
-const pt=()=>[tr('Meetings','Meetings'),tr('Zusammenfassung','Summary'),tr('Aufgaben','Tasks')];
+const pt=()=>[tr('Meetings','Meetings'),tr('Zusammenfassung','Summary'),tr('Aufgaben','Tasks'),'Details'];
 const esc=value=>String(value).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const data=[
  {title:['Projekt Atlas · Wochenabstimmung','Project Atlas · Weekly review'],short:'Atlas',day:9,time:'17:26',duration:32,client:'Nordlicht',summary:['Das Team gibt den ersten Testlauf mit 50 Datensätzen frei. Zwei Feldzuordnungen sind noch zu prüfen.','The team approved a first test run with 50 records. Two field mappings still need review.'],decision:['Testlauf auf 50 Datensätze begrenzen.','Limit the test run to 50 records.'],question:['Wer übernimmt die Freigabe für den Rollback?','Who will approve the rollback?'],tasks:[[['Feldzuordnungen prüfen','Review field mappings'],'Mara',10,['Daten','Data']],[['Rollback-Plan ergänzen','Update rollback plan'],'Jonas',11,['Betrieb','Operations']]]},
  {title:['Workshop · Kundenportal','Workshop · Customer portal'],short:'Portal',day:9,time:'10:00',duration:54,client:'Nordlicht',summary:['Der neue Anmeldeweg ist abgestimmt. Das Team sammelt Rückmeldungen zum ersten Entwurf.','The sign-in flow is agreed. The team is gathering feedback on the first draft.'],decision:['Den Entwurf mit dem Support testen.','Test the draft with Support.'],question:['Welche Kunden nehmen am Pilot teil?','Which customers will join the pilot?'],tasks:[[['Support zum Test einladen','Invite Support to test'],'Lena',11,['Pilot','Pilot']]]},
  {title:['Übergabe · Designsystem','Handover · Design system'],short:'Design',day:8,time:'14:30',duration:18,client:'Meridian',summary:['Das Designsystem wurde an das Produktteam übergeben.','The design system was handed over to the product team.'],decision:['Freigegebene Komponenten ab Januar verwenden.','Use approved components from January.'],question:null,tasks:[]}
 ];
-function cleanView(){query='';openOnly=false;section=0;person='all'}
-function route(){const p=new URLSearchParams(location.hash.slice(1));design=Math.max(0,concepts.indexOf(p.get('design')));page=pages.includes(p.get('page'))?p.get('page'):'meetings';empty=p.get('state')==='empty';lang=p.get('lang')==='en'?'en':'de';meeting=Math.min(2,Math.max(0,Number(p.get('meeting'))||0));if(!Number.isInteger(meeting))meeting=0;cleanView();day=data[meeting].day;render()}
-function save(){const h=new URLSearchParams({design:concepts[design],page,state:empty?'empty':'standard',lang,meeting:String(meeting)});if(location.hash.slice(1)!==h.toString())location.hash=h.toString();else render()}
+function cleanView(){closeMenu(false);panel='';notice='';fromList=false;query='';openOnly=false;section=0;person='all'}
+function route(){const p=new URLSearchParams(location.hash.slice(1));design=p.has('design')?Math.max(0,concepts.indexOf(p.get('design'))):priorityDesign;page=screensFor(design).includes(p.get('page'))?p.get('page'):'meetings';empty=p.get('state')==='empty';lang=p.get('lang')==='en'?'en':'de';meeting=Math.min(2,Math.max(0,Number(p.get('meeting'))||0));if(!Number.isInteger(meeting))meeting=0;cleanView();if(design===priorityDesign&&removed.has(recordKey(meeting)))page='meetings';day=data[meeting].day;render()}
+function address(){return '#'+new URLSearchParams({design:concepts[design],page,state:empty?'empty':'standard',lang,meeting:String(meeting)})}
+function save(){if(location.hash!==address())location.hash=address();else render()}
 function move(p,id=meeting){page=p;meeting=id;cleanView();save()}
 function button(a,label,cls='',attrs=''){return '<button type="button" class="'+cls+'" data-act="'+a+'" '+attrs+'>'+label+'</button>'}
 function choose(v,label,active){return button(v,label,'','aria-pressed="'+active+'"')}
-function tabbar(m){return '<div class="tabs">'+choose('page-summary',pt()[1],page==='summary')+choose('page-tasks',pt()[2]+' · '+(empty?0:m.tasks.length),page==='tasks')+'</div>'}
-function date(n){return lang==='de'?n+'. Dez.': 'Dec '+n}
+function tabbar(m){return '<div class="tabs">'+choose('page-summary',pt()[1],page==='summary')+choose('page-tasks',pt()[2]+' · '+(empty?0:m.tasks.length),page==='tasks')+(design===priorityDesign?choose('page-details','Details',page==='details'):'')+'</div>'}
+function date(n){
+ if(typeof n==='string')return n?new Intl.DateTimeFormat(lang,{day:'numeric',month:'short',year:n.slice(0,4)==='2026'?undefined:'numeric'}).format(new Date(n+'T12:00:00')):tr('Ohne Frist','No due date');
+ return lang==='de'?n+'. Dez.': 'Dec '+n;
+}
 function meta(m){return date(m.day)+' · '+m.time+' · '+m.duration+' min'}
 function remaining(id){return data[id].tasks.filter((_,i)=>!completed.has(id+'-'+i)).length}
 function tile(m){return '<span class="datebox"><b>'+String(m.day).padStart(2,'0')+'</b><small>'+tr('DEZ','DEC')+'</small></span>'}
 function plainRow(id){const m=data[id];return button('open-'+id,tile(m)+'<span class="grow"><b>'+esc(tx(m.title))+'</b><span class="meta">'+m.time+' · '+m.duration+' min · '+m.client+'</span></span><span class="chev" aria-hidden="true">›</span>','rowbtn')}
 function emptyBox(symbol,title,description){return '<div class="panel empty"><span class="marker" aria-hidden="true">'+symbol+'</span><h3>'+title+'</h3><p>'+description+'</p></div>'}
-function results(){let ids=data.map((_,i)=>i).filter(i=>(tx(data[i].title)+' '+data[i].client+' '+date(data[i].day)+' '+data[i].time).toLowerCase().includes(query.toLowerCase()));if(openOnly)ids=ids.filter(i=>remaining(i));if(design===4)ids=ids.filter(i=>data[i].day===day);
+function results(){let ids=data.map((_,i)=>i).filter(i=>design!==priorityDesign||!removed.has(recordKey(i))).filter(i=>((design===priorityDesign?followTitle(i):tx(data[i].title))+' '+data[i].client+' '+date(data[i].day)+' '+data[i].time).toLowerCase().includes(query.toLowerCase()));if(openOnly)ids=ids.filter(i=>remaining(i));if(design===4)ids=ids.filter(i=>data[i].day===day);
  if(!ids.length)return '<p class="emptylist">'+tr('Keine Treffer','No matches')+'</p>';
  if(design===0)return [...new Set(ids.map(i=>data[i].day))].map(d=>'<div class="labelbar"><b>'+date(d)+' 2026</b></div><div class="timeline">'+ids.filter(i=>data[i].day===d).map(i=>'<div class="event">'+button('open-'+i,'<span class="clock">'+data[i].time+'</span><span class="grow"><b>'+tx(data[i].title)+'</b><span class="meta">'+data[i].duration+' min · '+data[i].client+'</span></span><span class="chev">›</span>','rowbtn')+'</div>').join('')+'</div>').join('');
  if(design===1)return '<div class="panel"><div class="gridrow head"><span>'+tr('Beginn','Start')+'</span><span>Meeting</span><span>'+tr('Dauer','Length')+'</span></div>'+ids.map(i=>button('open-'+i,'<span class="clock">'+data[i].time+'</span><span><b>'+tx(data[i].title)+'</b><span class="meta">'+date(data[i].day)+' · '+data[i].client+'</span></span><span>'+data[i].duration+' min</span>','gridrow')).join('')+'</div>';
- if(design===2)return ids.map(i=>'<div class="panel">'+button('open-'+i,'<span class="grow"><b>'+tx(data[i].title)+'</b><span class="meta">'+meta(data[i])+'</span></span><span class="pill '+(remaining(i)?'warm':'')+'">'+(remaining(i)?remaining(i)+' '+tr('offen','open'):tr('Geprüft','Reviewed'))+'</span>','rowbtn')+'</div>').join('');
+ if(design===priorityDesign)return ids.map(i=>'<div class="panel row-tools">'+button('open-'+i,'<span class="grow"><b>'+esc(followTitle(i))+'</b><span class="meta">'+meta(data[i])+'</span></span><span class="pill '+(remaining(i)?'warm':'')+'">'+(remaining(i)?remaining(i)+' '+tr('offen','open'):tr('Keine Aufgaben','No tasks'))+'</span>','rowbtn')+moreButton(i)+'</div>').join('');
  if(design===3){const id=ids.includes(meeting)?meeting:ids[0],m=data[id];return '<div class="split"><nav>'+ids.map(i=>choose('peek-'+i,'<b>'+data[i].short+'</b><span class="meta">'+data[i].time+'</span>',id===i)).join('')+'</nav><div class="reading"><h3>'+tx(m.title)+'</h3><span class="meta">'+meta(m)+'</span><p>'+tx(m.summary)+'</p>'+button('open-'+id,tr('Protokoll öffnen →','Open protocol →'),'textbtn')+'</div></div>'}
  return '<div class="panel">'+ids.map(plainRow).join('')+'</div>'}
 function list(){let h='<div class="titleline"><h2>Meetings</h2>'+button('folder',tr('Ordner öffnen','Open folder'))+'</div>';
  h+='<div class="toolbar"><input id="search" class="search" type="search" aria-label="'+tr('Meetings suchen','Search meetings')+'" placeholder="'+tr('Titel, Kunde oder Datum','Title, client or date')+'" value="'+esc(query)+'"></div>';
- if(empty)return h+emptyBox('▤',tr('Noch keine Meetings','No meetings yet'),tr('Nach dem ersten Meeting finden Sie hier das Protokoll.','Your first meeting protocol will appear here.'));
+ if(empty || (design===priorityDesign && data.every((_,i)=>removed.has(recordKey(i)))))return h+emptyBox('▤',tr('Noch keine Meetings','No meetings yet'),tr('Nach dem ersten Meeting finden Sie hier das Protokoll.','Your first meeting protocol will appear here.'));
  if(design===2)h+='<div class="filter">'+choose('all',tr('Alle','All'),!openOnly)+choose('open',tr('Mit offenen Aufgaben','With open tasks'),openOnly)+'</div>';
  if(design===4)h+='<div class="days">'+[8,9].map(n=>choose('day-'+n,'<small>'+tr('DEZ','DEC')+'</small><b>'+n+'</b>',n===day)).join('')+'</div>';
  return h+'<div id="results">'+results()+'</div>'}
-function sections(m){return [[pt()[1],edits.get(lang+meeting)||tx(m.summary)],[tr('Beschluss','Decision'),tx(m.decision)],[tr('Offene Frage','Open question'),m.question?tx(m.question):tr('Keine offenen Fragen.','No open questions.')]]}
+function sections(m){
+ const own=design===priorityDesign, saved=own?followEdits.get(recordKey(meeting)):null, blank=own&&empty;
+ return [[pt()[1],saved?.summary??(blank?'':own?tx(m.summary):edits.get(lang+meeting)||tx(m.summary))],
+   [tr('Beschluss','Decision'),saved?.decision??(blank?'':tx(m.decision))],
+   [tr('Offene Frage','Open question'),saved?.question??(blank?'':m.question?tx(m.question):tr('Keine offenen Fragen.','No open questions.'))]];
+}
 function article(s){return '<article><h3>'+s[0]+'</h3><p>'+esc(s[1])+'</p></article>'}
-function summary(m){if(empty)return emptyBox('≡',tr('Noch kein Protokoll','No protocol yet'),tr('Für dieses Meeting liegt noch keine Zusammenfassung vor.','There is no summary for this meeting yet.'));
+function summary(m){if(empty && (design!==priorityDesign || !hasProtocol(meeting)))return emptyBox('≡',tr('Noch kein Protokoll','No protocol yet'),tr('Für dieses Meeting liegt noch keine Zusammenfassung vor.','There is no summary for this meeting yet.'));
  const s=sections(m);
  if(design===0)return '<div class="timeline">'+s.map(v=>'<div class="event">'+article(v)+'</div>').join('')+'</div>';
  if(design===1)return '<div class="book">'+s.map(article).join('')+'</div>';
- if(design===2)return '<div class="focusbox">'+article(s[2])+'</div><div class="panel">'+article(s[1])+article(s[0])+'</div>';
+ if(design===priorityDesign)return (s[2][1]?'<div class="focusbox">'+article(s[2])+'</div>':'')+'<div class="panel">'+s.slice(0,2).reverse().filter(v=>v[1]).map(article).join('')+'</div>';
  if(design===3)return '<div class="split"><nav>'+s.map((v,i)=>choose('section-'+i,v[0],section===i)).join('')+'</nav><div class="reading">'+article(s[section])+'</div></div>';
  return '<div class="book">'+s.map((v,i)=>'<details '+(!i?'open':'')+'><summary>'+v[0]+'</summary><p>'+esc(v[1])+'</p></details>').join('')+'</div>'}
-function taskRow(t,i,mode=''){const id=meeting+'-'+i,checked=completed.has(id);const info=mode==='owner'?date(t[2]):mode==='due'?t[1]:t[1]+' · '+date(t[2]);return '<label class="task"><input type="checkbox" data-task="'+id+'" '+(checked?'checked':'')+'><span class="grow"><b>'+tx(t[0])+'</b><span class="meta">'+info+'</span></span>'+(mode==='table'?'<span class="initial">'+t[1][0]+'</span>':'')+'</label>'}
+function taskRow(t,i,mode=''){const id=meeting+'-'+i,checked=completed.has(id);const info=mode==='owner'?date(t[2]):mode==='due'?t[1]:[t[1],date(t[2])].filter(Boolean).join(' · ');return '<label class="task"><input type="checkbox" data-task="'+id+'" '+(checked?'checked':'')+'><span class="grow"><b>'+esc(tx(t[0]))+'</b><span class="meta">'+esc(info)+'</span></span>'+(mode==='table'?'<span class="initial">'+esc(t[1][0]||'')+'</span>':'')+'</label>'}
 function tasks(m){if(empty||!m.tasks.length)return emptyBox('✓',tr('Keine Aufgaben vereinbart','No tasks agreed'),tr('Für dieses Meeting sind keine Aufgaben festgehalten.','This meeting has no recorded action items.'));
  const items=m.tasks.map((t,i)=>({t,i}));const rows=(entries,mode)=>entries.map(({t,i})=>taskRow(t,i,mode)).join('');
  const group=(title,body)=>'<div class="group"><div class="labelbar"><b>'+title+'</b></div><div class="panel">'+body+'</div></div>';
@@ -99,15 +134,174 @@ function tasks(m){if(empty||!m.tasks.length)return emptyBox('✓',tr('Keine Aufg
  if(design===2)return [false,true].map(done=>{const a=items.filter(x=>completed.has(meeting+'-'+x.i)===done);return a.length?group(done?tr('Erledigt','Done'):tr('Offen','Open'),rows(a)):''}).join('');
  if(design===3){const owners=[...new Set(m.tasks.map(t=>t[1]))];return '<div class="split"><nav>'+['all',...owners].map(n=>choose('person-'+n,n==='all'?tr('Alle','All'):n,n===person)).join('')+'</nav><div class="reading">'+rows(items.filter(x=>person==='all'||x.t[1]===person),'owner')+'</div></div>'}
  return [...new Set(m.tasks.map(t=>tx(t[3])))].map(topic=>group(topic,rows(items.filter(x=>tx(x.t[3])===topic)))).join('')}
-function detail(){const m=data[meeting];return '<div class="spread">'+button('list','← Meetings','back')+(empty?'':button('export',tr('Exportieren …','Export …'),'textbtn'))+'</div>'+'<div class="titleline"><h2>'+tx(m.title)+'</h2></div><div class="meta">'+meta(m)+' · '+m.client+'</div>'+tabbar(m)+(page==='tasks'?tasks(m):summary(m))+(!empty&&page==='summary'?'<div class="foot">'+button('edit',tr('Bearbeiten','Edit'))+'</div>':'')}
+function detail(){const m=data[meeting];if(design===priorityDesign)return followDetail(m);return '<div class="spread">'+button('list','← Meetings','back')+(empty?'':button('export',tr('Exportieren …','Export …'),'textbtn'))+'</div>'+'<div class="titleline"><h2>'+tx(m.title)+'</h2></div><div class="meta">'+meta(m)+' · '+m.client+'</div>'+tabbar(m)+(page==='tasks'?tasks(m):summary(m))+(!empty&&page==='summary'?'<div class="foot">'+button('edit',tr('Bearbeiten','Edit'))+'</div>':'')}
+const calendarEvents = [
+ {name:['Atlas · Pilotabstimmung','Atlas · Pilot review'],time:['9. Dez. · 17:15–18:00','Dec 9 · 17:15–18:00']},
+ {name:['Kundenportal · Workshop','Customer portal · Workshop'],time:['9. Dez. · 10:00–11:00','Dec 9 · 10:00–11:00']},
+ {name:['Designsystem · Übergabe','Design system · Handover'],time:['8. Dez. · 14:30–15:00','Dec 8 · 14:30–15:00']}
+];
+function preparation(){
+ const existing=preparations.get(recordKey(meeting));
+ if(existing)return existing;
+ if(empty || meeting!==0)return {project:'',agenda:'',background:'',vocabulary:'',event:''};
+ return {project:'Atlas', agenda:tr('Testlauf freigeben\nRollback klären','Approve pilot run\nClarify rollback'),
+  background:tr('Pilot mit dem ersten Kundendatensatz.','Pilot using the first customer dataset.'),vocabulary:'Atlas, Rollback',event:'0'};
+}
+const prepFields=()=>[['project',tr('Projekt','Project')],['agenda',tr('Agenda','Agenda')],['background',tr('Hintergrund','Background')],['vocabulary',tr('Wichtige Begriffe','Key terms')]];
+function moreButton(id){
+ const label=esc(tr('Weitere Aktionen für ','More actions for ')+followTitle(id));
+ return button('more-'+id,'⋮','dots','aria-label="'+label+'" title="'+label+'" aria-haspopup="menu" aria-controls="action-menu" aria-expanded="false"');
+}
+function menuItem(action,label,disabledReason='',cls=''){
+ const attrs='role="menuitem" tabindex="-1"'+(disabledReason?' aria-disabled="true"':'');
+ return button(action,esc(label)+(disabledReason?'<small>'+esc(disabledReason)+'</small>':''),cls,attrs);
+}
+function closeMenu(restore=true){
+ const pop=$('action-menu');
+ if(!pop||pop.hidden)return;
+ pop.hidden=true;
+ if(menuOpener){menuOpener.setAttribute('aria-expanded','false');if(restore&&menuOpener.isConnected)menuOpener.focus()}
+ menuOpener=null;
+}
+function openMenu(trigger,id,kind){
+ const pop=$('action-menu'),same=trigger===menuOpener;
+ closeMenu(false);if(same)return;
+ const noAudio=hasAudio(id)?'':tr('Kein Audio gespeichert','No saved audio');
+ const noContent=hasProtocol(id)?'':tr('Noch kein Protokoll','No protocol yet');
+ const noTasks=!empty&&data[id].tasks.length?'':tr('Keine Aufgaben vorhanden','No tasks available');
+ pop.dataset.meeting=id;
+ pop.setAttribute('aria-label',kind==='more'?tr('Meeting-Aktionen','Meeting actions'):tr('Exportieren','Export'));
+ pop.innerHTML=kind==='more'
+  ?menuItem('follow-edit',tr('Bearbeiten','Edit'))+menuItem('follow-reprocess',tr('Aufnahme erneut verarbeiten','Reprocess recording'),noAudio)+menuItem('follow-delete',tr('Meeting löschen','Delete meeting'),'','remove')
+  :menuItem('follow-copy',tr('Protokoll kopieren','Copy protocol'),noContent)+menuItem('follow-jira',tr('Jira-Ticket erstellen','Create Jira ticket'),noTasks)+menuItem('follow-onenote',tr('In OneNote speichern','Save to OneNote'),noContent)+menuItem('follow-crm',tr('Telefonanruf in Dynamics 365','Add Dynamics 365 phone call'),noContent);
+ pop.hidden=false;menuOpener=trigger;trigger.setAttribute('aria-expanded','true');
+ const anchor=trigger.getBoundingClientRect(),width=document.documentElement.clientWidth,height=document.documentElement.clientHeight;
+ pop.style.maxHeight=(height-12)+'px';
+ pop.style.left=Math.max(6,Math.min(anchor.right-pop.offsetWidth,width-pop.offsetWidth-6))+'px';
+ pop.style.top=(height-anchor.bottom>=pop.offsetHeight+6 ? anchor.bottom+3 : Math.max(6,anchor.top-pop.offsetHeight-3))+'px';
+ pop.querySelector('button').focus();
+}
+function field(name,label,value,kind='text',required=false){
+ const attrs=' name="'+name+'"'+(required?' required':'');
+ return '<label>'+esc(label)+(kind==='area'?'<textarea rows="2"'+attrs+'>'+esc(value)+'</textarea>':'<input type="'+kind+'"'+attrs+' value="'+esc(value)+'">')+'</label>';
+}
+function formButtons(saveLabel){
+ return '<div class="form-actions">'+button('follow-cancel',tr('Abbrechen','Cancel'))+'<button type="submit" class="primary">'+saveLabel+'</button></div>';
+}
+function selectedTasks(){
+ if(empty)return [];
+ return followEdits.get(recordKey(meeting))?.tasks??data[meeting].tasks;
+}
+function editForm(){
+ const s=sections(data[meeting]),rows=selectedTasks();
+ let html=field('title',tr('Meetingtitel','Meeting title'),followTitle(meeting),'text',true)+field('summary',pt()[1],s[0][1],'area')+
+  field('decision',s[1][0],s[1][1],'area')+field('question',s[2][0],s[2][1],'area');
+ if(rows.length)html+='<details '+(page==='tasks'?'open':'')+'><summary>'+pt()[2]+' · '+rows.length+'</summary>'+rows.map(([name,owner,due],i)=>
+  '<fieldset><legend>'+tr('Aufgabe ','Task ')+(i+1)+'</legend>'+field('task'+i,tr('Titel','Title'),tx(name),'text',true)+field('owner'+i,tr('Verantwortlich','Owner'),owner)+field('due'+i,tr('Fällig am','Due date'),typeof due==='number'?'2026-12-'+due:due,'date')+'</fieldset>').join('')+'</details>';
+ return '<form id="follow-edit" class="meeting-form panel"><h3>'+tr('Meeting bearbeiten','Edit meeting')+'</h3>'+formButtons(tr('Speichern','Save'))+html+'</form>';
+}
+function preparationView(){
+ const prep=preparation(),event=calendarEvents[prep.event],fields=prepFields();
+ if(panel==='prep')return '<form id="follow-prep" class="meeting-form panel"><div class="labelbar"><h3>'+tr('Meeting-Vorbereitung','Meeting preparation')+'</h3>'+formButtons(tr('Speichern','Save'))+'</div>'+fields.map(([name,label])=>field(name,label,prep[name],['agenda','background'].includes(name)?'area':'text')).join('')+'</form>';
+ if(panel==='calendar')return '<form id="follow-calendar" class="meeting-form panel"><h3>'+tr('Outlook-Termin wählen','Choose Outlook event')+'</h3><label>'+tr('Kalendertermin','Calendar event')+'<select name="event">'+options(['',...calendarEvents.map((_,i)=>String(i))],[tr('Kein Termin','No event'),...calendarEvents.map(ev=>tx(ev.name)+' · '+tx(ev.time))],prep.event)+'</select></label>'+formButtons(tr('Übernehmen','Apply'))+'</form>';
+ const filled=fields.filter(([key])=>prep[key]);
+ return '<section class="panel details-card"><div class="labelbar"><h3>'+tr('Outlook-Termin','Outlook event')+'</h3>'+button('edit-calendar',event?tr('Ändern','Change'):tr('Termin wählen','Choose event'),'textbtn')+'</div>'+
+  (event?'<b>'+esc(tx(event.name))+'</b><span class="meta">'+tx(event.time)+'</span>':'<span class="sub">'+tr('Kein Termin verknüpft','No linked event')+'</span>')+'</section>'+
+  '<section class="panel details-card"><div class="labelbar"><h3>'+tr('Meeting-Vorbereitung','Meeting preparation')+'</h3>'+button('edit-prep',filled.length?tr('Bearbeiten','Edit'):tr('Ergänzen','Add preparation'),'textbtn')+'</div>'+
+  (filled.length?'<dl>'+filled.map(([key,label])=>'<dt>'+label+'</dt><dd>'+esc(prep[key])+'</dd>').join('')+'</dl>':'<span class="sub">'+tr('Keine Vorbereitung hinterlegt','No preparation added')+'</span>')+'</section>';
+}
+function protocolText(){
+ const blocks=[followTitle(meeting),meta(data[meeting]),...sections(data[meeting]).filter(s=>s[1]).map(s=>s.join('\n'))];
+ const rows=selectedTasks();
+ if(rows.length)blocks.push(pt()[2]+'\n'+rows.map(([label,owner,due],i)=>(completed.has(meeting+'-'+i)?'☑ ':'☐ ')+tx(label)+' · '+[owner,due&&date(due)].filter(Boolean).join(' · ')).join('\n'));
+ return blocks.join('\n\n');
+}
+function reviewPanel(){
+ if(panel==='delete')return '<section class="panel"><h3>'+tr('Meeting löschen?','Delete meeting?')+'</h3><p>'+tr('Protokoll, Aufgaben und Vorbereitung dieses Beispielmeetings werden entfernt.','The protocol, tasks and preparation for this sample meeting will be removed.')+'</p><div class="form-actions">'+button('follow-cancel',tr('Abbrechen','Cancel'))+button('confirm-delete',tr('Meeting löschen','Delete meeting'),'danger')+'</div></section>';
+ if(panel==='reprocess')return '<form id="follow-reprocess" class="panel meeting-form"><h3>'+tr('Aufnahme erneut verarbeiten','Reprocess recording')+'</h3><span class="sub">'+tr('Gespeicherte Beispieldatei','Saved sample file')+' · Workshop.wav</span><label>'+tr('Sprache der Aufnahme','Recording language')+'<select name="speech">'+options(['de','en'],['Deutsch','English'],lang)+'</select></label>'+formButtons(tr('Testlauf starten','Simulate reprocessing'))+'</form>';
+ if(panel==='manual-copy')return '<div class="panel meeting-form"><label>'+tr('Protokoll zum Kopieren','Protocol to copy')+'<textarea id="manual-copy" readonly>'+esc(protocolText())+'</textarea></label>'+button('follow-cancel',tr('Schließen','Close'))+'</div>';
+ const targets={jira:tr('Jira-Ticket','Jira ticket'),onenote:tr('OneNote-Seite','OneNote page'),crm:tr('Dynamics-365-Telefonanruf','Dynamics 365 phone call')};
+ return '<section class="panel review-preview"><div class="labelbar"><h3>'+targets[panel]+'</h3>'+button('follow-cancel',tr('Schließen','Close'),'textbtn')+'</div><span class="meta">'+tr('Exportvorschau','Export preview')+'</span><p>'+esc(panel==='jira'?selectedTasks().map(t=>'• '+tx(t[0])).join('\n'):protocolText())+'</p></section>';
+}
+function followDetail(m){
+ const toolbar='<div class="meeting-tools">'+button('list','← Meetings','back')+'<div class="action-pair">'+button('follow-export',tr('Exportieren','Export')+' <span aria-hidden="true">▾</span>','export-toggle','aria-haspopup="menu" aria-controls="action-menu" aria-expanded="false"')+moreButton(meeting)+'</div></div>';
+ let body;
+ if(panel==='edit')body=editForm();
+ else if(panel&&!['prep','calendar'].includes(panel))body=reviewPanel();
+ else if(page==='details')body=preparationView();
+ else if(page==='tasks')body=tasks({...m,tasks:selectedTasks()});
+ else body=summary(m);
+ return toolbar+'<div class="detail-head"><h2>'+esc(followTitle(meeting))+'</h2><span class="meta">'+meta(m)+' · '+m.client+'</span></div>'+tabbar(m)+'<div class="follow-status" role="status">'+esc(notice)+'</div>'+body;
+}
 function options(values,labels,current){return values.map((v,i)=>'<option value="'+v+'" '+(v===current?'selected':'')+'>'+labels[i]+'</option>').join('')}
-function render(){document.documentElement.lang=lang;$('galleryTitle').textContent=tr('Meetings · Interaktiver Vergleich','Meetings · Interactive comparison');$('conceptTitle').textContent=tr('Entwürfe vergleichen','Compare designs');$('description').textContent=tx(descriptions[design]);$('concepts').innerHTML=names.map((n,i)=>choose('design-'+i,'<small>'+String(i+1).padStart(2,'0')+'</small><b>'+tx(n)+'</b>',i===design)).join('');$('pageLabel').textContent=tr('Ansicht','Screen');$('stateLabel').textContent=tr('Beispieldaten','Sample data');$('pageChoice').innerHTML=options(pages,pt(),page);$('stateChoice').innerHTML=options(['standard','empty'],[tr('Mit Einträgen','Populated'),tr('Leerzustand','Empty state')],empty?'empty':'standard');
+function render(){closeMenu(false);document.documentElement.lang=lang;$('galleryTitle').textContent=tr('Meetings · Interaktiver Vergleich','Meetings · Interactive comparison');$('conceptTitle').textContent=tr('Entwürfe vergleichen','Compare designs');$('description').textContent=tx(descriptions[design]);$('concepts').innerHTML=names.map((n,i)=>choose('design-'+i,'<small>'+String(i+1).padStart(2,'0')+'</small><b>'+tx(n)+'</b>',i===design)).join('');$('pageLabel').textContent=tr('Ansicht','Screen');$('stateLabel').textContent=tr('Beispieldaten','Sample data');$('pageChoice').innerHTML=options(screensFor(design),pt(),page);$('stateChoice').innerHTML=options(['standard','empty'],[tr('Mit Einträgen','Populated'),tr('Leerzustand','Empty state')],empty?'empty':'standard');
  $('appbar').innerHTML='<span>Recorder</span>'+button('list','Meetings','current')+'<span>'+tr('Einstellungen','Settings')+'</span><span>'+tr('Hilfe','Help')+'</span><span>'+tr('Nutzung','Usage')+'</span><label class="langpick"><select id="language" aria-label="Deutsch / English">'+options(['de','en'],['Deutsch','English'],lang)+'</select></label>';
- $('screen').className='screen variant-'+concepts[design];$('screen').innerHTML=page==='meetings'?list():detail();$('count').textContent=(design*3+pages.indexOf(page)+1)+' / 15 · '+tx(names[design])+' · '+pt()[pages.indexOf(page)];$('sample').textContent=tr('Interaktiver Entwurf mit Beispieldaten. Änderungen gelten nur in diesem Fenster.','Interactive prototype with sample data. Changes last only in this window.');}
-function step(by){let i=(design*3+pages.indexOf(page)+by+15)%15;design=Math.floor(i/3);move(pages[i%3])}
+ $('screen').className='screen variant-'+concepts[design];$('screen').innerHTML=page==='meetings'?list():detail();$('count').textContent=(galleryIndex()+1)+' / '+gallery.length+' · '+tx(names[design])+' · '+pt()[screensFor(design).indexOf(page)];$('sample').textContent=tr('Interaktiver Entwurf mit Beispieldaten. Änderungen gelten nur in diesem Fenster.','Interactive prototype with sample data. Changes last only in this window.');}
+function galleryIndex(){return gallery.findIndex(entry=>entry.index===design&&entry.screen===page)}
+function step(by){const entry=gallery[(galleryIndex()+by+gallery.length)%gallery.length];design=entry.index;move(entry.screen)}
 function modal(html){$('dialogText').innerHTML=html;$('dialog').showModal()}
-document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
- if(a.startsWith('design-')){design=Number(a.slice(7));cleanView();save()}
+function setPanel(next){
+ notice='';panel=next;render();
+ const root=$('screen');
+ root.scrollTop=0;
+ (root.querySelector('form input:not([type=hidden]), form select, form textarea') || root.querySelector('.review-preview button,.form-actions button,.dots'))?.focus({preventScroll:true});
+}
+async function copyProtocol(){
+ const key=recordKey(meeting),copy=protocolText();
+ let copied=false;
+ try{await navigator.clipboard.writeText(copy);copied=true}catch{
+  const buffer=document.createElement('textarea');buffer.value=copy;buffer.style.cssText='position:fixed;left:-10000px;top:0';
+  document.body.append(buffer);buffer.select();try{copied=document.execCommand('copy')}catch{}finally{buffer.remove()}
+ }
+ if(design!==priorityDesign||recordKey(meeting)!==key||page==='meetings')return;
+ if(copied){notice=tr('Protokoll kopiert.','Protocol copied.');panel='';render();document.querySelector('[data-act="follow-export"]')?.focus()}
+ else{setPanel('manual-copy');$('manual-copy').select()}
+}
+function actOnMeeting(action,id){
+ fromList=page==='meetings';
+ if(fromList){meeting=id;page='summary';history.pushState(null,'',address())}
+ if(action==='copy'){void copyProtocol();return}
+ setPanel(action);
+}
+document.addEventListener('submit',e=>{
+ const form=e.target;if(!['follow-edit','follow-prep','follow-calendar','follow-reprocess'].includes(form.id))return;
+ e.preventDefault();const values=new FormData(form),value=k=>String(values.get(k)||'').trim(),key=recordKey(meeting);
+ if(form.id==='follow-edit'){
+  if(!value('title')){form.elements.title.focus();return}
+  const rows=selectedTasks().map((t,i)=>{const label=value('task'+i);return [label===tx(t[0])?t[0]:[label,label],value('owner'+i),value('due'+i),t[3]]});
+  const prior=followEdits.get(key)||{},now={...prior,tasks:rows},protocol=sections(data[meeting]);
+  for(const [name,old] of [['title',followTitle(meeting)],['summary',protocol[0][1]],['decision',protocol[1][1]],['question',protocol[2][1]]]){
+    if(value(name)!==old)now[name]=value(name);
+  }
+  followEdits.set(key,now);
+ }else if(form.id==='follow-prep'){
+  preparations.set(key,{...preparation(),...Object.fromEntries(prepFields().map(([name])=>[name,value(name)]))});
+ }else if(form.id==='follow-calendar'){preparations.set(key,{...preparation(),event:value('event')})}
+ notice=form.id==='follow-reprocess'?tr('Testlauf mit Workshop.wav abgeschlossen.','Simulation completed using Workshop.wav.'):tr('Gespeichert.','Saved.');
+ panel='';render();document.querySelector('.tabs [aria-pressed=true]')?.focus({preventScroll:true});
+});
+document.addEventListener('keydown',e=>{
+ const pop=$('action-menu');
+ if(pop.hidden){if(e.key==='ArrowDown'&&e.target.matches('[aria-haspopup=menu]')){e.preventDefault();e.target.click()}return}
+ const items=[...pop.querySelectorAll('button')],i=items.indexOf(document.activeElement);
+ if(e.key==='Escape'){e.preventDefault();closeMenu();return}
+ if(e.key==='Tab'){closeMenu();return}
+ const next={ArrowDown:(i+1)%items.length,ArrowUp:(i+items.length-1)%items.length,Home:0,End:items.length-1}[e.key];
+ if(next!==undefined){e.preventDefault();items[next].focus()}
+});
+window.addEventListener('resize',()=>closeMenu());
+document.addEventListener('scroll',e=>{if(!$('action-menu').contains(e.target))closeMenu(false)},true);
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act]'),a=el?.dataset.act||'';
+ if(a.startsWith('more-')||a==='follow-export'){openMenu(el,a==='follow-export'?meeting:Number(a.slice(5)),a==='follow-export'?'export':'more');return}
+ if($('action-menu').contains(el)){
+   if(el.getAttribute('aria-disabled')==='true')return;
+   const id=Number($('action-menu').dataset.meeting);closeMenu(false);actOnMeeting(a.slice('follow-'.length),id);return;
+ }
+ closeMenu(false);if(!el)return;
+ if(a==='edit-prep'||a==='edit-calendar'){setPanel(a.slice(5));return}
+ if(a==='follow-cancel'){if(fromList){fromList=false;move('meetings')}else setPanel('');return}
+ if(a==='confirm-delete'){removed.add(recordKey(meeting));move('meetings');return}
+ if(a.startsWith('design-')){design=Number(a.slice(7));if(!screensFor(design).includes(page))page='summary';cleanView();save()}
  else if(a.startsWith('open-'))move('summary',Number(a.slice(5)));
  else if(a.startsWith('peek-')){meeting=Number(a.slice(5));render()}
  else if(a.startsWith('page-'))move(a.slice(5));
