@@ -1,3 +1,4 @@
+import { EmptyStateIcon } from './EmptyStateIcon'
 import { useEffect, useState } from 'react'
 import { t, uiLocale } from './i18n'
 import { detailRequest } from './MeetingPreparation'
@@ -46,7 +47,7 @@ export function RetryTranscriptionDialog({ onClose, embedded = false }: { onClos
     <div className="page-heading"><h1>{t('retryPage.title')}</h1></div>
     {error && <p role="alert">{error} {!recordings && <button onClick={()=>setAttempt(a=>a+1)}>{t('common.retry')}</button>}</p>}
     {!recordings && !error && <p role="status">{t('common.pleaseWait')}</p>}
-    {recordings?.length === 0 && <section className="surface empty-state"><div className="symbol" aria-hidden="true"/><h2>{t('retryPage.empty')}</h2><p>{t('retryPage.emptyHint')}</p><button className="action primary" onClick={onClose}>{t('retryPage.back')}</button></section>}
+    {recordings?.length === 0 && <section className="surface empty-state"><EmptyStateIcon /><h2>{t('retryPage.empty')}</h2><p>{t('retryPage.emptyHint')}</p><button className="action primary" onClick={onClose}>{t('retryPage.back')}</button></section>}
     {selected && <section className="surface"><label>{t('retryPage.recording')}<select disabled={busy} value={selectedId} onChange={e=>setSelectedId(e.target.value)}>
       {recordings?.map(r=><option key={r.id} value={r.id}>{[r.title,r.startedAt && new Date(r.startedAt).toLocaleDateString(uiLocale(),{day:'2-digit',month:'2-digit',year:'numeric'}),duration(r)].filter(Boolean).join(' · ')}</option>)}
     </select></label><div className="document-preview"><i aria-hidden="true"/><div><h2>{selected.id}</h2><p>{[t('retryPage.file'),duration(selected)].filter(Boolean).join(' · ')}</p></div></div>

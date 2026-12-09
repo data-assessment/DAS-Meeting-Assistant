@@ -30,7 +30,11 @@ has a separate Tasks view. Other pages have one standard layout, with live data.
 The reference uses Protocol/Protokoll, actual retention wording and a proposed-source
 label for Jira. Sample-data labels are omitted. The standalone mockup leaves its
 stop icon as an unpainted Lucide placeholder. The recording fixture includes the
-white stop square shown in the approved recording screenshot. Empty retry uses
+white stop square shown in the approved recording screenshot. Empty views specify
+an inbox icon rendered at 17 CSS pixels. The offline fixtures inline that glyph so the placeholder does
+not render as a blank tile. The English Recorder empty fixture comes from the
+atlas language switch. The comparison also checks the five visible tabs and that
+the flag is the last navigation control in both languages. Empty retry uses
 Protokoll-Modus. The settings fixtures use the same synthetic schema and permissions
 as the corresponding run. Managed installations omit organization-controlled fields. Matching synthetic
 meeting, connection and usage data are supplied to the application. Production data,

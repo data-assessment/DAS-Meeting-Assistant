@@ -232,10 +232,13 @@ const serveDist = require('./serve-dist.cjs')
         ['5','transcript-empty','meeting'],
         ['7','meetings-empty','history'],
         ['2','recorder-empty','meeting'],
+        ['2','recorder-empty-en','meeting'],
         ['19','usage-empty','meeting'],
       ]) {
         if(process.env.PIXEL_PAGES && !process.env.PIXEL_PAGES.split(',').includes(name)) continue
         currentCase = name
+        const emptyRecorder = name === 'recorder-empty' || name === 'recorder-empty-en'
+        state.options.uiLanguage = name === 'recorder-empty-en' ? 'en' : 'de'
         state.reviews = structuredClone(populatedReviews)
         state.options.setupComplete=name!=='signin'
         state.options.onboardingComplete=name!=='signin'
@@ -246,13 +249,13 @@ const serveDist = require('./serve-dist.cjs')
           id === '7'
             ? { mode: 'onenote', status: 'saved' }
             : { mode: 'local', status: 'ready' }
-        if(['meetings-empty','recorder-empty'].includes(name))state.reviews=[]
+        if(name==='meetings-empty' || emptyRecorder)state.reviews=[]
         state.compact = !['6','6t'].includes(id)
         state.uiView = view
         state.uiRequest++
         await page.setViewportSize({ width, height: 1600 })
         await page.goto(
-          `http://127.0.0.1:${server.address().port}/?view=${id==='17'?'retry':'notes'}&lang=de`,
+          `http://127.0.0.1:${server.address().port}/?view=${id==='17'?'retry':'notes'}&lang=${state.options.uiLanguage}`,
         )
         if (id==='17') await page.locator(name==='retry-empty'?'.empty-state':'.document-preview').waitFor()
         else if (['12','13','14','15','16','18'].includes(id))
@@ -260,7 +263,7 @@ const serveDist = require('./serve-dist.cjs')
         else if (id==='1')await page.locator('.signin-page').waitFor()
         else if (id === '7') await page.locator(name==='meetings-empty'?'.empty-state':'.meeting-list').waitFor()
         else if (['6','6t'].includes(id)) await page.locator('.protocol-page').waitFor()
-        else await page.locator(name==='recorder-empty'?'.recorder-empty':'.recorder-hero').waitFor()
+        else await page.locator(emptyRecorder?'.recorder-empty':'.recorder-hero').waitFor()
         if (id === '20') {
           await page.getByRole('button', { name: 'Hilfe', exact: true }).click()
           await page.locator('.docs-panel h1').waitFor()
@@ -282,6 +285,14 @@ const serveDist = require('./serve-dist.cjs')
         if(name==='privacy') {await page.getByRole('button',{name:/Aufbewahrung & Freigaben/}).click();await page.locator('.privacy-page input').first().waitFor();await page.waitForTimeout(100)}
         if(name==='audio') {await page.getByRole('button',{name:/Audio-Diagnose öffnen/}).click();await page.locator('.audio-bars').first().waitFor()}
         if(name==='prepare') {await page.getByRole('button',{name:'Nächstes Meeting vorbereiten',exact:true}).click();await page.locator('.preparation-page input').first().waitFor()}
+        if (emptyRecorder) {
+          const nav = page.locator('.recorder-navigation:visible')
+          const tabs = state.options.uiLanguage === 'en'
+            ? ['Recorder', 'Meetings', 'Settings', 'Help', 'Usage']
+            : ['Recorder', 'Meetings', 'Einstellungen', 'Hilfe', 'Nutzung']
+          assert.deepEqual(await nav.locator(':scope > button').allInnerTexts(), tabs)
+          assert(await nav.locator(':scope > .language-switch:last-child .language-toggle').isVisible())
+        }
         await page.mouse.move(0,0)
         fs.writeFileSync(
           `reports/pixel-${name}-${width}-implementation.json`,

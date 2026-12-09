@@ -1,3 +1,4 @@
+import { EmptyStateIcon } from './EmptyStateIcon'
 import { AudioDiagnostics, PrivacySettings } from './SettingsDetails'
 import { MeetingPreparation } from './MeetingPreparation'
 import { ProtocolTasks } from './ProtocolTasks'
@@ -143,7 +144,7 @@ function useDraft(review: Review) {
 }
 
 // Provided by MeetingNotes to the always-visible navigation controls in every Popup.
-const Navigation = createContext<{ refresh: () => Promise<void>; openSettings: (() => void) | null; overview?: () => void; history?: () => void; help?: () => void; usage?: () => void; compact?: () => void; current?: Screen; utility?: 'help' | 'usage' | null; hidden?: boolean; onboarding?: boolean }>({
+const Navigation = createContext<{ refresh: () => Promise<void>; openSettings: (() => void) | null; overview?: () => void; history?: () => void; help?: () => void; usage?: () => void; current?: Screen; utility?: 'help' | 'usage' | null; hidden?: boolean; onboarding?: boolean }>({
   refresh: async () => {}, openSettings: null,
 })
 
@@ -176,7 +177,6 @@ function Popup({ children, storage, saved, error, onFolder, onHistory, documentN
       {navigation.usage && <button aria-current={navigation.utility === 'usage' ? 'page' : undefined} onClick={navigation.usage}>{t('workspace.usage')}</button>}
       </>}
       <LanguageSwitch refresh={navigation.refresh} />
-      {!compact && navigation.compact && <button className="compact-toggle" onClick={navigation.compact}>{t('workspace.compact')}</button>}
     </nav>
     <div className="notes-workspace">
       <div className="notes-scroll"><div className="notes-content">{children}</div></div>
@@ -542,7 +542,7 @@ function CompactRecorder({ state, review, error, busy, action, expand, configure
     {detailView === 'privacy' && <PrivacySettings reviews={state.reviews} targetId={(activeReview || review)?.id} />}
   </Popup>
   if (prepare) return <Popup saved="" storage={state.storagePath} onFolder={() => {}} footer={null}><MeetingPreparation back={() => setPrepare(false)} /></Popup>
-  if(!live&&!processing&&!state.reviews.length&&!prepared&&canStart(state)) return <Popup saved="" storage={state.storagePath} onFolder={()=>{}} footer={null}><div className="mock-detail recorder-empty"><div className="page-heading"><h1>Recorder</h1></div><section className="surface empty-state"><div className="symbol"><i aria-hidden="true"/></div><h2>{t('emptyViews.recorder')}</h2><p>{t('emptyViews.recorderHint')}</p><button className="action primary" onClick={()=>{setPrepared(true);setPrepare(true)}}>{t('preparation.title')}</button></section><button className="action" onClick={history}>{t('emptyViews.chooseMeeting')}</button></div></Popup>
+  if(!live&&!processing&&!state.reviews.length&&!prepared&&canStart(state)) return <Popup saved="" storage={state.storagePath} onFolder={()=>{}} footer={null}><div className="mock-detail recorder-empty"><div className="page-heading"><h1>Recorder</h1></div><section className="surface empty-state"><EmptyStateIcon /><h2>{t('emptyViews.recorder')}</h2><p>{t('emptyViews.recorderHint')}</p><button className="action primary" onClick={()=>{setPrepared(true);setPrepare(true)}}>{t('preparation.title')}</button></section><button className="action" onClick={history}>{t('emptyViews.chooseMeeting')}</button></div></Popup>
   const issue = error || state.error || review?.storeError || ((live || processing) && (activeReview?.error || activeReview?.warning))
   const status = live ? t('recorder.live') : processing ? t('meeting.status.processing') : canStart(state) ? t('mockup.ready') : t('idle.setUpNotes')
   return <Popup compact storage={state.storagePath} saved="" onFolder={() => {}} footer={null}>
@@ -624,15 +624,15 @@ export function MeetingNotes() {
   const needsSetup = state?.options.managed === true && (!state.options.setupComplete || !state.options.onboardingComplete)
   const visibleScreen = needsSetup ? 'settings' : screen
   const compact = (compactChoice ?? state?.compact ?? false) && visibleScreen === 'meeting' && !needsSetup
-  async function chooseLayout(value: boolean, resize = false) {
+  async function chooseLayout(value: boolean) {
     const previous = compactChoice
     setCompactChoice(value); setMessage('')
-    try { await post('/api/notes/layout', { compact: value }); if (resize) await post('/api/notes/fit', {height: 392, compact: value, expanded: false}); await refresh() }
+    try { await post('/api/notes/layout', { compact: value }); await refresh() }
     catch (e) { setCompactChoice(previous); setMessage(errorText(e)) }
   }
   const navigation = { refresh, openSettings: state && (visibleScreen !== 'settings' || utility) ? () => { setUtility(null); configure() } : null,
     overview: () => { window.dispatchEvent(new Event('notes:recorder-home')); setUtility(null); setScreen('meeting'); void chooseLayout(true) }, history: () => { setUtility(null); history() }, help: () => setUtility('help'), usage: () => setUtility('usage'),
-    compact: visibleScreen === 'meeting' && !utility ? () => void chooseLayout(true, true) : undefined, current: visibleScreen, utility, hidden: !!utility, onboarding: needsSetup }
+    current: visibleScreen, utility, hidden: !!utility, onboarding: needsSetup }
   function openProtocol(id: string) {
     setUtility(null); setMessage(''); setSelected(id); setCompactChoice(false); setScreen('meeting')
   }
@@ -678,7 +678,7 @@ export function MeetingNotes() {
       <h1>{t('navigation.allMeetings')}</h1>
       {!!state.reviews.length && <div className="meeting-search-row"><label>{t('history.search')}<input className="history-search" type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder={t('history.searchPlaceholder')} /></label><button onClick={() => void action('/api/notes/open-folder')}>{t('common.openFolder')}</button></div>}
       {message && <p className="notice">{message}</p>}
-      {!state.reviews.length && <section className="surface empty-state"><div className="symbol"><i aria-hidden="true" /></div><h2>{t('emptyViews.meetings')}</h2><p>{t('emptyViews.meetingsHint')}</p><button className="action primary" onClick={()=>{setScreen('meeting');void chooseLayout(true).then(()=>window.dispatchEvent(new Event('notes:prepare')))}}>{t('preparation.title')}</button></section>}
+      {!state.reviews.length && <section className="surface empty-state"><EmptyStateIcon /><h2>{t('emptyViews.meetings')}</h2><p>{t('emptyViews.meetingsHint')}</p><button className="action primary" onClick={()=>{setScreen('meeting');void chooseLayout(true).then(()=>window.dispatchEvent(new Event('notes:prepare')))}}>{t('preparation.title')}</button></section>}
       {state.reviews.length >= 100 && <p className="quiet">{t('history.last100')}</p>}
       {!!state.reviews.length && !historyReviews.length && <p className="quiet">{t('history.noMatch')}</p>}
       {!!historyReviews.length && <div className="meeting-list">{historyReviews.map(r => <div className="history-row" key={r.id}>

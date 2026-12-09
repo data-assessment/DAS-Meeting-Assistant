@@ -448,7 +448,6 @@
     "help": "Help",
     "usage": "Usage",
     "minutesFirst": "Protocol & tasks first",
-    "compact": "Compact view",
     "expand": "Open notes",
     "readyCompact": "Ready to start",
     "taskCount_one": "1 task",
@@ -907,9 +906,9 @@
     "meetingsHint": "Start your first meeting. The results will appear here.",
     "usage": "No usage data yet",
     "usageHint": "No requests have been processed this month.",
-    "recorder": "Your first meeting",
-    "recorderHint": "Start a meeting or add context before recording.",
-    "chooseMeeting": "Choose meeting"
+    "recorder": "Start your first meeting",
+    "recorderHint": "Start the meeting or add context first.",
+    "chooseMeeting": "Select meeting"
   },
   "connections": {
     "title": "Connections",

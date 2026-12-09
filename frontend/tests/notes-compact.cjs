@@ -20,6 +20,10 @@ await page.goto(`http://127.0.0.1:${server.address().port}/?view=notes&lang=en`)
 await page.locator('.recorder-empty').waitFor();
 assert.equal(await page.locator('.recorder-navigation .das-logo').count(),0);
 assert(await page.locator('.language-flag').isVisible());
+await page.getByRole('heading',{name:'Start your first meeting',exact:true}).waitFor();
+await page.getByRole('button',{name:'Select meeting',exact:true}).click();
+await page.getByRole('heading',{name:'No meeting protocols yet',exact:true}).waitFor();
+await page.locator('.recorder-navigation').getByRole('button',{name:'Recorder',exact:true}).click();
 assert.equal(actions.length,0);
 await page.getByRole('button',{name:'Prepare meeting',exact:true}).click();
 await page.locator('.preparation-page').waitFor();

@@ -1,3 +1,4 @@
+import { EmptyStateIcon } from './EmptyStateIcon'
 import { t as tr, uiLocale } from './i18n'
 import { useEffect, useState } from 'react'
 
@@ -142,7 +143,7 @@ export function UsageDialog({
       ) : error ? (
         <p role="alert">{error}</p>
       ) : noEvents ? (
-        <section className="surface empty-state"><div className="symbol"><i aria-hidden="true" /></div><h2>{tr('emptyViews.usage')}</h2><p>{tr('emptyViews.usageHint')}</p></section>
+        <section className="surface empty-state"><EmptyStateIcon /><h2>{tr('emptyViews.usage')}</h2><p>{tr('emptyViews.usageHint')}</p></section>
       ) : data ? (
         <>
           <UsageCard

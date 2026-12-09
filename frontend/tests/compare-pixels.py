@@ -9,7 +9,7 @@ root = Path(__file__).resolve().parents[2]
 reports = root / 'reports'
 results = []
 for width in (905, 469, 400):
-    for name in ('settings', 'meetings', 'recorder', 'usage', 'help', 'protocol', 'protocol-tasks', 'context', 'privacy', 'audio', 'prepare', 'meetings-empty', 'usage-empty', 'recorder-empty', 'recording', 'transcript', 'transcript-empty', 'onenote', 'jira', 'crm', 'calendar', 'calendar-empty', 'signin', 'connections', 'advanced', 'retry', 'retry-empty'):
+    for name in ('settings', 'meetings', 'recorder', 'usage', 'help', 'protocol', 'protocol-tasks', 'context', 'privacy', 'audio', 'prepare', 'meetings-empty', 'usage-empty', 'recorder-empty', 'recorder-empty-en', 'recording', 'transcript', 'transcript-empty', 'onenote', 'jira', 'crm', 'calendar', 'calendar-empty', 'signin', 'connections', 'advanced', 'retry', 'retry-empty'):
         if os.environ.get('PIXEL_PAGES') and name not in os.environ['PIXEL_PAGES'].split(','): continue
         key = f'{name}-{width}'
         reference = Image.open(reports / f'pixel-{key}-reference.png').convert('RGB')
