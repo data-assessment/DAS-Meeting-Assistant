@@ -53,3 +53,27 @@ def test_present_preserves_user_window_size(monkeypatch):
     monkeypatch.setattr(app, '_fit_notes_window', lambda *args: pytest.fail('Showing a window must not resize it'))
     app._present_notes_window(True)
     assert calls == [True]
+
+
+def test_new_window_starts_compact_and_navigation_preserves_size(monkeypatch):
+    from types import SimpleNamespace
+    class Event:
+        def __iadd__(self, handler): return self
+    window = SimpleNamespace(events=SimpleNamespace(**{name: Event() for name in ('loaded', 'closing', 'closed', 'resized')}))
+    created = []
+    def create(*args, **kwargs):
+        created.append(kwargs)
+        return window
+    monkeypatch.setattr(app, 'STATE', app.AppState())
+    monkeypatch.setattr(app, 'NOTES', SimpleNamespace(managed=False))
+    monkeypatch.setattr(app, '_hide_window', lambda: None)
+    monkeypatch.setattr(app, '_ui_url', lambda path: path)
+    monkeypatch.setattr(app.webview, 'create_window', create)
+    monkeypatch.setattr(notes_window, 'present', lambda *args: None)
+    monkeypatch.setattr(notes_window, 'resize', lambda *args: pytest.fail('Navigation resized window'))
+    app._show_notes_window()
+    assert created[0]['width'] == 400 and created[0]['height'] == 420
+    assert created[0]['resizable']
+    app._show_notes_window('settings')
+    app._show_notes_window('history')
+    assert len(created) == 1

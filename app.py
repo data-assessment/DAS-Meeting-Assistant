@@ -98,12 +98,12 @@ class AppState:
         self.notes_view_request = 0
         self.notes_mini = True
         self.notes_layout_compact = False
-        self.notes_workspace_width = 680
-        self.notes_width = 680
-        self.notes_compact_width = 680
+        self.notes_workspace_width = 400
+        self.notes_width = 400
+        self.notes_compact_width = 400
         self.notes_expanded = False
         self.notes_size = None
-        self.notes_content_height = 700
+        self.notes_content_height = 372
         self.notes_starting = False
         self.recorder = None                  # engine.audio.MeetingRecorder while active
         self.background_transcription = None  # rolling batch STT session while active
@@ -3768,7 +3768,7 @@ def _show_notes_window(view: str = "meeting", activate: bool = True) -> None:
         try:
             window = webview.create_window(APP_DISPLAY_NAME,
                 url=_ui_url("?view=notes&lang=" + notes_i18n.app_language()),
-                width=680, height=750, min_size=(340, 300), resizable=True,
+                width=400, height=420, min_size=(340, 300), resizable=True,
                 hidden=True, on_top=False, focus=False, text_select=True)
             STATE.notes_window = window
             def loaded():
