@@ -1,0 +1,34 @@
+"""Compare lossless screenshots. No threshold, blur, rescaling, or masked UI regions."""
+import html
+import json
+from pathlib import Path
+from PIL import Image, ImageChops
+
+root = Path(__file__).resolve().parents[2]
+reports = root / 'reports'
+results = []
+for width in (905, 400):
+    for name in ('settings', 'meetings', 'recorder', 'usage', 'help'):
+        key = f'{name}-{width}'
+        reference = Image.open(reports / f'pixel-{key}-reference.png').convert('RGB')
+        actual = Image.open(reports / f'pixel-{key}-implementation.png').convert('RGB')
+        geometry = json.loads((reports / f'pixel-{key}-geometry.json').read_text())
+        size = (max(reference.width, actual.width), max(reference.height, actual.height))
+        a, b = Image.new('RGB', size, '#f3f6f8'), Image.new('RGB', size, '#f3f6f8')
+        a.paste(reference, (0, 0)); b.paste(actual, (0, 0))
+        diff = ImageChops.difference(a, b)
+        mask = ImageChops.lighter(ImageChops.lighter(*diff.split()[:2]), diff.split()[2])
+        different = sum(mask.histogram()[1:])
+        diff.save(reports / f'pixel-{key}-diff.png')
+        Image.blend(a, b, .5).save(reports / f'pixel-{key}-overlay.png')
+        results.append(dict(page=name, width=width, reference=reference.size,
+                            implementation=actual.size, differentPixels=different,
+                            geometryEqual=geometry['reference']==geometry['implementation']))
+(reports / 'pixel-comparison-results.json').write_text(json.dumps(results, indent=2))
+parts = ['<!doctype html><meta charset="utf-8"><title>PR 7 visual comparison</title><style>body{font:14px Segoe UI;margin:24px;color:#203343;background:#f3f6f8}section{margin:28px 0}.pair{display:flex;gap:16px;align-items:start}.pair>div{flex:1;min-width:0}img{max-width:100%;border:1px solid #dce5eb}h2{font-size:18px}</style><h1>PR 7 visual comparison</h1><p>Synthetic data, same Edge renderer, 905 and 400 CSS pixels. Exact RGB comparison, no tolerance. The native title bar and tab bar are outside the content comparison. Help uses the later requested left-section/right-article layout. Fractional final scanlines are excluded from both captures; complete CSS geometry is checked separately.</p>']
+for item in results:
+    key=f"{item['page']}-{item['width']}"
+    parts.append(f'<section><h2>{html.escape(key)} — {item["differentPixels"]} different pixels</h2><div class="pair"><div>Reference<img src="pixel-{key}-reference.png"></div><div>Implementation<img src="pixel-{key}-implementation.png"></div><div>Difference<img src="pixel-{key}-diff.png"></div></div></section>')
+(reports / 'pixel-comparison.html').write_text(''.join(parts), encoding='utf-8')
+print(json.dumps(results, indent=2))
+assert all(r['differentPixels']==0 and r['reference']==r['implementation'] and r['geometryEqual'] for r in results), 'Visual mismatch; see reports/pixel-comparison.html'

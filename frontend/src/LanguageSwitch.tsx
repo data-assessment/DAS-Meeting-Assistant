@@ -7,11 +7,11 @@ async function post(url: string, body: unknown) {
 }
 const errorText = (error: unknown) => error instanceof Error ? error.message : t('errors.actionFailed')
 function FlagDE() {
-  return <svg viewBox="0 0 5 3" aria-hidden="true" focusable="false"><path fill="#000" d="M0 0h5v1H0z" /><path fill="#dd0000" d="M0 1h5v1H0z" /><path fill="#ffce00" d="M0 2h5v1H0z" /></svg>
+  return <svg className="language-flag" preserveAspectRatio="none" viewBox="0 0 5 3" aria-hidden="true" focusable="false"><path fill="#000" d="M0 0h5v1H0z" /><path fill="#dd0000" d="M0 1h5v1H0z" /><path fill="#ffce00" d="M0 2h5v1H0z" /></svg>
 }
 function FlagGB() {
   const id = useId()
-  return <svg viewBox="0 0 60 30" aria-hidden="true" focusable="false">
+  return <svg className="language-flag" preserveAspectRatio="none" viewBox="0 0 60 30" aria-hidden="true" focusable="false">
     <clipPath id={id}><path d="M30 15h30v15zv15H0zH0V0zV0h30z" /></clipPath>
     <path fill="#012169" d="M0 0h60v30H0z" />
     <path stroke="#fff" strokeWidth="6" d="M0 0l60 30m0-30L0 30" />

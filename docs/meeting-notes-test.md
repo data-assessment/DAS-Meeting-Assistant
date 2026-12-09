@@ -42,3 +42,17 @@ own HTTP UI. Do not change `LOCALAPPDATA` or copy an existing token cache for th
 
 A synthetic smoke test cannot replace these tenant-specific end-to-end checks. Keep their
 evidence, real resource IDs, account names and operational logs outside the public repository.
+
+## Mockup regression
+
+`node frontend/tests/notes-pixel-comparison.cjs` compares the five tab content views
+with the reviewed static fixtures at 905 and 400 CSS pixels. It requires the built
+frontend, Playwright/Edge and the repository Python environment with Pillow.
+The report is `reports/pixel-comparison.html`; mismatched pixels or geometry fail the
+check. See `frontend/tests/fixtures/approved-mockup/README.md` for source provenance,
+the later Help revision and the limits of the screenshot comparison.
+
+`notes-settings-home.cjs` also checks actual save requests, visible save failures,
+playback selection and preservation of existing privacy choices. Navigation and
+language tests check the separate flag dropdown, meeting actions, renaming, sidebar
+Help and absence of native resize requests when changing tabs.

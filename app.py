@@ -103,7 +103,7 @@ class AppState:
         self.notes_compact_width = 400
         self.notes_expanded = False
         self.notes_size = None
-        self.notes_content_height = 372
+        self.notes_content_height = 412
         self.notes_starting = False
         self.recorder = None                  # engine.audio.MeetingRecorder while active
         self.background_transcription = None  # rolling batch STT session while active
@@ -3768,14 +3768,14 @@ def _show_notes_window(view: str = "meeting", activate: bool = True) -> None:
         try:
             window = webview.create_window(APP_DISPLAY_NAME,
                 url=_ui_url("?view=notes&lang=" + notes_i18n.app_language()),
-                width=400, height=420, min_size=(340, 300), resizable=True,
+                width=400, height=460, min_size=(340, 300), resizable=True,
                 hidden=True, on_top=False, focus=False, text_select=True)
             STATE.notes_window = window
             def loaded():
                 # WinForms can auto-scale the initial bounds again during load.
                 # Apply the intended outer size once, never on tab navigation.
                 from engine.notes_window import resize
-                resize(window, 400, 420)
+                resize(window, 400, 460)
                 _present_notes_window(activate)
             def closing():
                 if STATE.quitting:

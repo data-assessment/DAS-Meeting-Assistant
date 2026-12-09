@@ -1,4 +1,3 @@
-import { DasLogo } from './DasLogo'
 import { useEffect, useReducer, type ReactNode } from 'react'
 import { LanguageSwitch } from './LanguageSwitch'
 import { subscribeAppLanguage, t } from './i18n'
@@ -9,7 +8,6 @@ export function WorkspaceChrome({ children, onBack }: { children: ReactNode; onB
   useEffect(() => subscribeAppLanguage(render), [])
   return <div className="workspace-chrome">
     <header className="product-header">
-      <span className="product-brand"><DasLogo /></span>
       {onBack && <button className="chrome-back" onClick={onBack}>{t('workspace.back')}</button>}
       <LanguageSwitch />
     </header>

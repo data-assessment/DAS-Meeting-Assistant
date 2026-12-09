@@ -13,8 +13,8 @@ if(p.startsWith('/api/docs/'))return route.fulfill({json:{ok:true,content:p.ends
 if(p==='/api/usage/summary'){const group={requests:12,inputTokens:12000,outputTokens:3200,totalTokens:15200,audioSeconds:1800,sessionSeconds:3600};return route.fulfill({json:{ok:true,period:'2026-12',operations:{chat:group,batch_stt:group,realtime_stt:group}}})}
 return route.fulfill({json:{ok:true,devices:[]}})});
 await page.goto(`http://127.0.0.1:${server.address().port}/?view=notes&lang=en`);const card=page.locator('.compact-meeting-actions');await card.waitFor();
-await card.getByRole('button',{name:'Rename meeting',exact:true}).click();await card.getByRole('textbox',{name:'Meeting title'}).fill('New project name');await page.keyboard.press('Escape');assert.equal(requests.filter(r=>r.p.endsWith('/rename')).length,0);
-await card.getByRole('button',{name:'Rename meeting',exact:true}).click();await card.getByRole('textbox',{name:'Meeting title'}).fill('Atlas review');await page.keyboard.press('Enter');await card.getByText('Atlas review',{exact:true}).waitFor();
+await card.locator('.meeting-title-editor').hover();await card.getByRole('button',{name:'Rename meeting',exact:true}).click();await card.getByRole('textbox',{name:'Meeting title'}).fill('New project name');await page.keyboard.press('Escape');assert.equal(requests.filter(r=>r.p.endsWith('/rename')).length,0);
+await card.locator('.meeting-title-editor').hover();await card.getByRole('button',{name:'Rename meeting',exact:true}).click();await card.getByRole('textbox',{name:'Meeting title'}).fill('Atlas review');await page.keyboard.press('Enter');await card.getByText('Atlas review',{exact:true}).waitFor();
 await page.screenshot({path:'reports/compact-recorder-updated.png'});
 await page.getByRole('button',{name:'Prepare next meeting',exact:true}).click();
 await page.waitForFunction(()=>document.querySelector('.notes-insights')?.open===true);

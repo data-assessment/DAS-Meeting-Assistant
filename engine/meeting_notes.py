@@ -277,7 +277,7 @@ class Review:
         with notes_i18n.using(self.language):
             display_title = meeting_heading(self)  # the same title as the meeting's document
         return {"id": self.id, "title": self.title, "displayTitle": display_title, "language": self.language,
-                "started": self.started, "ended": self.ended,
+                "started": self.started, "ended": self.ended, "customer": self.meeting_context.get("project", ""),
                 "status": self.status, "error": localize(self.error),
                 "warning": localize(self.warning or getattr(self.session, "error", "") or getattr(self.session, "notice", "")
                                     or getattr(self.session, "dictionary_warning", "")),
@@ -313,7 +313,7 @@ class Notes:
         self.setup_busy = False
         # language = meeting (speech recognition) language. The app language belongs to
         # notes_i18n and is saved on its own, so it can never invalidate these options.
-        self.options = {"region": "westeurope", "language": "de-DE", "mic": "", "loopback": "",
+        self.options = {"region": "westeurope", "language": "de-DE", "mic": "", "loopback": "", "captureLoopback": "true",
                         "endpoint": "", "model": "", "speechKey": "", "chatKey": ""}
         self.reviews = {}
         self.current = None
@@ -390,7 +390,9 @@ class Notes:
                 continue
             if not isinstance(value, str) or len(value) > 2048 or any(ord(c) < 32 for c in value):
                 raise ValueError(t("settings.errors.invalid"))
-            if self.managed and key not in {"language", "mic", "loopback"}:
+            if key == "captureLoopback" and value not in ("true", "false"):
+                raise ValueError(t("settings.errors.invalid"))
+            if self.managed and key not in {"language", "mic", "loopback", "captureLoopback"}:
                 continue  # Ignore old direct-service options during upgrades.
             if not key.endswith("Key") or value:
                 options[key] = value.strip()
@@ -445,6 +447,8 @@ class Notes:
             provider = {"endpoint": endpoint, "key": o["chatKey"], "model": o["model"]}
         selected = {}
         for source in ("mic", "loopback"):
+            if source == "loopback" and o.get("captureLoopback") == "false":
+                continue
             matches = [d for d in devices if bool(d.get("isLoopbackDevice")) == (source == "loopback")
                        and (d["name"] == o[source] if o[source] else d.get("isSystemDefault"))]
             if len(matches) != 1:

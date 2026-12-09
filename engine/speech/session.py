@@ -167,7 +167,7 @@ class Session:
         self._start(region, key, language, selection)
 
     def _start(self, region, key, language, selection):
-        if set(selection) != {"mic", "loopback"}:
+        if set(selection) not in ({"mic"}, {"mic", "loopback"}):
             raise ValueError(t("speech.errors.selectDevices"))
         with self._lock:
             if self.phase != "Bereit":

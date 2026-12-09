@@ -54,7 +54,7 @@ const serveDist = require('./serve-dist.cjs');
     await page.getByRole('button', {name:'Settings', exact:true}).click();
     await page.getByRole('heading', {name:'Settings', exact:true}).waitFor();
     assert.equal(await page.getByRole('button', {name:'Settings', exact:true}).getAttribute('aria-current'), 'page');
-    assert.equal(await page.getByLabel('Meeting language', {exact:true}).inputValue(), 'de-DE');
+    assert.equal(await page.getByLabel('Recognition language', {exact:true}).inputValue(), 'de-DE');
 
     // A failed save is shown and the language stays as it was.
     failSave = true;
@@ -149,21 +149,21 @@ const serveDist = require('./serve-dist.cjs');
     await page.getByRole('button', {name:'Meetings', exact:true}).click();
     await page.getByRole('heading', {name:'Meetings', exact:true}).waitFor();
     await page.getByRole('button', {name:'Einstellungen', exact:true}).click();
-    await page.getByRole('button', {name:'Zurück zu Meetings', exact:true}).click();
+    await page.getByRole('button', {name:'Zurück', exact:true}).click();
     await page.getByRole('heading', {name:'Meetings', exact:true}).waitFor();
     await page.locator('.history-row').filter({hasText:'Kickoff'}).getByRole('button',{name:'Protokoll \u00f6ffnen',exact:true}).click();
     await page.getByRole('heading', {name:'Kickoff', exact:true}).waitFor();
     await page.getByRole('button', {name:'Einstellungen', exact:true}).click();
     // The common languages are always listed; Community adds "Other …" for e.g. Swiss German.
-    const meetingLanguage = page.getByLabel('Meeting-Sprache', {exact:true});
-    assert.deepEqual(await meetingLanguage.locator('option').allTextContents(), ['Deutsch + English', 'Deutsch', 'Englisch', 'Französisch', 'Andere …']);
+    const meetingLanguage = page.getByLabel('Erkennungssprache', {exact:true});
+    assert.deepEqual(await meetingLanguage.locator('option').allTextContents(), ['Deutsch + English', 'Deutsch', 'English', 'Français', 'Andere …']);
     await meetingLanguage.selectOption('en-US');
     assert.equal(await page.getByLabel('Sprachcode, z. B. de-CH').count(), 0);
     await meetingLanguage.selectOption('other');
     await page.getByLabel('Sprachcode, z. B. de-CH').fill('de-CH');
     assert.equal(await meetingLanguage.inputValue(), 'other');
     assert.equal(await page.getByLabel('Sprachcode, z. B. de-CH').inputValue(), 'de-CH');
-    await page.getByRole('button', {name:'Zurück zum Meeting', exact:true}).click();
+    await page.getByRole('button', {name:'Zurück', exact:true}).click();
     await page.getByRole('heading', {name:'Kickoff', exact:true}).waitFor();
     assert.deepEqual(errors, []);
     console.log('Language UI passed: flag dropdown, Escape, switch to English with saved choice, settings gear, separate meeting language, failed save inside the bar, stale poll, initial language, meeting-language notes headings, immediate switch, keyboard menu, settings return, free Community meeting language.');

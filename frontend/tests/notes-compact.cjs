@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const serveDist=require('./serve-dist.cjs');
 (async()=>{const server=await serveDist();let browser;
 try{
-browser=await chromium.launch({channel:'msedge',headless:true});const page=await browser.newPage({viewport:{width:400,height:312}});
+browser=await chromium.launch({channel:'msedge',headless:true});const page=await browser.newPage({viewport:{width:400,height:412}});
 const errors=[];page.on('pageerror',e=>errors.push(e.message));
 const state={compact:true,health:'ok',enabled:true,active:false,currentId:null,autoStart:false,error:'',storagePath:'C:/Synthetic',uiView:'meeting',uiRequest:1,options:{managed:true,setupComplete:true,onboardingComplete:true,uiLanguage:'en'},reviews:[]};
 const actions=[],fits=[];let failLayout=false;
@@ -18,9 +18,9 @@ await page.route('**/api/**',async route=>{const p=new URL(route.request().url()
 });
 await page.goto(`http://127.0.0.1:${server.address().port}/?view=notes&lang=en`);
 await page.locator('.notes-mini').waitFor();
-assert(await page.locator('.das-logo').evaluate(el=>el.complete&&el.naturalWidth>0),'existing DAS artwork loads');
+assert.equal(await page.locator('.recorder-navigation .das-logo').count(),0,'no duplicate logo in navigation');
 assert(await page.locator('.language-toggle svg').first().isVisible(),'flag remains visible');
-for(const name of ['Start now','Open notes']){const box=await page.getByRole('button',{name,exact:true}).boundingBox();assert(box&&box.y+box.height<=312,'primary actions visible in compact window');}
+for(const name of ['Start now','Open notes']){const box=await page.getByRole('button',{name,exact:true}).boundingBox();assert(box&&box.y+box.height<=412,'primary actions visible in compact window');}
 assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
 await page.getByRole('button',{name:'Start now',exact:true}).click();await page.getByText('Synthetic active meeting',{exact:true}).waitFor();
 assert.deepEqual(actions,['/api/start']);
@@ -31,5 +31,5 @@ failLayout=true;await page.getByRole('button',{name:'Open notes',exact:true}).cl
 failLayout=false;await page.setViewportSize({width:680,height:750});await page.getByRole('button',{name:'Open notes',exact:true}).click();await page.locator('.notes-full').waitFor();
 await page.getByRole('button',{name:'Compact view',exact:true}).click();await page.locator('.notes-mini').waitFor();
 assert.equal(fits.length,1,'Only the explicit Compact view control may resize');assert.equal(fits[0].compact,true);assert.equal(state.autoStart,false);assert.deepEqual(errors,[]);
-console.log('Compact UI: DAS logo, flag, fixed actions, privacy stop, layout save failure and view restoration passed');
+console.log('Compact UI: no duplicate menu logo, flag, fixed actions, privacy stop, layout save failure and view restoration passed');
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}})().catch(e=>{console.error(e);process.exitCode=1;});

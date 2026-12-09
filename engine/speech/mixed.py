@@ -346,10 +346,10 @@ class MixedCapture:
             self.silent_seconds += time.monotonic() - self.silent_since
             self.silent_since = None
         print(f"[audio] capture reopened: mic {self.current['mic']['name']!r}, "
-              f"playback {self.current['loopback']['name']!r}")
+              f"playback {self.current.get('loopback', {}).get('name', 'off')!r}")
         if self._on_fallback():
             mic = self.current["mic"]["name"]
-            playback = self.current["loopback"]["name"].removesuffix(" [Loopback]")
+            playback = self.current.get("loopback", {}).get("name", "—").removesuffix(" [Loopback]")
             self.notice = t("speech.notices.deviceChanged", microphone=mic, playback=playback)
         elif self.interruptions:
             self.notice = t("speech.notices.resumed")

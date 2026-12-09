@@ -72,7 +72,7 @@ def test_new_window_starts_compact_and_navigation_preserves_size(monkeypatch):
     monkeypatch.setattr(notes_window, 'present', lambda *args: None)
     monkeypatch.setattr(notes_window, 'resize', lambda *args: pytest.fail('Navigation resized window'))
     app._show_notes_window()
-    assert created[0]['width'] == 400 and created[0]['height'] == 420
+    assert created[0]['width'] == 400 and created[0]['height'] == 460
     assert created[0]['resizable']
     app._show_notes_window('settings')
     app._show_notes_window('history')

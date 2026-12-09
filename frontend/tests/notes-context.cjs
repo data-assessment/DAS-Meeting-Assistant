@@ -33,6 +33,8 @@ const serveDist = require('./serve-dist.cjs');
       return route.fulfill({ json:{ok:true} });
     });
     await page.goto(`http://127.0.0.1:${server.address().port}/?view=notes&lang=de`);
+    assert.equal(await page.getByLabel('Erkennungssprache',{exact:true}).isDisabled(),true);
+    await page.getByRole('button', {name:'Unternehmenskontext bearbeiten →', exact:true}).click();
     await page.getByRole('heading', {name:'Unternehmenskontext', exact:true}).waitFor();
 
     // Loaded values, editable even while a meeting runs (devices and access are locked then).
@@ -41,7 +43,6 @@ const serveDist = require('./serve-dist.cjs');
     await page.waitForFunction(() => !document.querySelector('.company-context textarea')?.disabled);
     assert.equal(await terms.inputValue(), 'decídalo');
     assert.equal(await context.inputValue(), 'Wir beraten.');
-    assert.equal(await page.locator('fieldset').first().evaluate(element => element.disabled), true);
 
     await terms.fill('decídalo\n  Review-Agent \n\nDecídalo\nData Assessment Solutions');
     const about = 'Data Assessment Solutions GmbH entwickelt decídalo.\n\nTeams: Plattform, Beratung.';

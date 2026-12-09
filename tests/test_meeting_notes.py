@@ -474,11 +474,12 @@ def test_notes_view_reuses_one_window_and_hides_legacy(notes, monkeypatch):
     monkeypatch.setattr(app, 'STATE', state)
     monkeypatch.setattr(app.webview, 'create_window', lambda *a, **k: created.append(k) or window)
     monkeypatch.setattr(app, '_present_notes_window', presented.append)
+    monkeypatch.setattr(__import__('engine.notes_window', fromlist=['resize']), 'resize', lambda *args: None)
     app._show_notes_window(activate=False)
     window.events.loaded.callback()
     assert presented == [False]
     assert created[0]['hidden'] and not created[0]['on_top'] and not created[0]['focus']
-    assert created[0]['width'] == 680
+    assert created[0]['width'] == 400
     app._on_settings(None, None)
     assert state.notes_view == 'settings'
     app._on_notes_history(None, None)
@@ -520,10 +521,10 @@ def test_notes_presentation_uses_managed_visibility_before_fitting(notes, monkey
     monkeypatch.setattr(notes_window, 'present', lambda window, activate: calls.append(('present', activate)))
     monkeypatch.setattr(app, '_fit_notes_window', lambda height: calls.append(('fit', height)))
     app._present_notes_window(False)
-    assert calls == [('present', False), ('fit', 700)]
+    assert calls == [('present', False)]
     state.notes_visible = False
     app._present_notes_window(False)
-    assert len(calls) == 2
+    assert len(calls) == 1
 
 
 def test_notes_fit_is_bounded_and_preserves_hidden_window(notes, monkeypatch):
@@ -538,9 +539,9 @@ def test_notes_fit_is_bounded_and_preserves_hidden_window(notes, monkeypatch):
     state.notes_visible=True
     app._fit_notes_window(9000)
     app._fit_notes_window(9000)
-    assert calls == [(680, 750)]
+    assert calls == [(400, 750)]
     app._fit_notes_window(20)
-    assert calls[-1] == (680, 400)
+    assert calls[-1] == (400, 400)
 
 
 def test_compact_layout_preserves_workspace_width_and_hidden_state(notes, monkeypatch):

@@ -1,0 +1,252 @@
+const { chromium } = require('playwright')
+const assert = require('node:assert/strict')
+const serveDist = require('./serve-dist.cjs')
+;(async () => {
+  const server = await serveDist()
+  let browser
+  try {
+    browser = await chromium.launch({ channel: 'msedge', headless: true })
+    const page = await browser.newPage({
+      viewport: { width: 520, height: 640 },
+    })
+    page.setDefaultTimeout(10000)
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    const review = {
+      id: 'synthetic',
+      title: 'Project Atlas',
+      started: '2026-12-09T10:00:00Z',
+      ended: '2026-12-09T10:20:00Z',
+      phase: 'complete',
+      revision: 1,
+      editable: true,
+      busy: false,
+      storeError: '',
+      error: '',
+      warning: '',
+      people: [],
+      peopleNote: '',
+      savedPath: 'synthetic.md',
+      onenote: { mode: 'local', status: 'ready' },
+      draft: {
+        summary: 'Synthetic minutes',
+        decisions: '',
+        openQuestions: '',
+        people: [],
+        tasks: [],
+      },
+    }
+    const state = {
+      compact: true,
+      health: 'ok',
+      enabled: true,
+      active: false,
+      currentId: null,
+      autoStart: false,
+      error: '',
+      storagePath: 'C:/Synthetic',
+      uiView: 'meeting',
+      uiRequest: 1,
+      usageEnabled: true,
+      options: {
+        managed: true,
+        setupComplete: true,
+        onboardingComplete: true,
+        uiLanguage: 'en',
+      },
+      reviews: [review],
+    }
+    const requests = []
+    let fail = false
+    let context = {
+      project: '',
+      background: '',
+      agenda: '',
+      vocabulary: '',
+      template: 'project',
+      outputLanguage: 'de',
+      retainTranscript: false,
+      retainEvidence: false,
+      includeTranscriptInOneNote: false,
+    }
+    await page.route('**/api/**', async (route) => {
+      const req = route.request(),
+        p = new URL(req.url()).pathname
+      const body = req.postDataJSON()
+      requests.push({ p, body })
+      if (p === '/api/notes') return route.fulfill({ json: state })
+      if (p === '/api/notes/configure')
+        return route.fulfill({
+          json: fail
+            ? { ok: false, error: 'Synthetic save failure' }
+            : { ok: true },
+        })
+      if (p === '/api/notes/insights/next') {
+        if (req.method() === 'POST') context = body
+        return route.fulfill({ json: { ok: true, editable: true, context } })
+      }
+      if (p === '/api/settings')
+        return route.fulfill({
+          json: {
+            ok: true,
+            values: {
+              MAX_RECORDING_MINUTES: '240',
+              STT_DICTIONARY: ['Atlas', 'decídalo'],
+              JIRA_ENABLED: true,
+              JIRA_SERVICE_DESK_KEY: 'ATLAS',
+            },
+            schema: [],
+          },
+        })
+      if (p === '/api/graph/status')
+        return route.fulfill({ json: { ok: true, connected: true } })
+      if (p === '/api/notes/insights/next')
+        return route.fulfill({
+          json: {
+            ok: true,
+            editable: true,
+            context: {
+              title: '',
+              customer: '',
+              project: '',
+              agenda: '',
+              template: 'project',
+              outputLanguage: 'de',
+              retainTranscript: false,
+              retainEvidence: false,
+              includeTranscriptInOneNote: false,
+            },
+          },
+        })
+      if (p.endsWith('/rename')) {
+        assert.equal(body.expectedTitle, review.title)
+        review.title = body.title
+        return route.fulfill({
+          json: { ok: true, saved: true, title: review.title },
+        })
+      }
+      if (p === '/api/notes/ui-language')
+        state.options.uiLanguage = body.language
+      if (p === '/api/docs')
+        return route.fulfill({
+          json: {
+            ok: true,
+            docs: [
+              {
+                id: 'start',
+                title: 'Getting started',
+                summary: 'Record and review',
+              },
+              {
+                id: 'privacy',
+                title: 'Privacy',
+                summary: 'Storage and retention',
+              },
+            ],
+          },
+        })
+      if (p.startsWith('/api/docs/'))
+        return route.fulfill({
+          json: {
+            ok: true,
+            content: p.endsWith('privacy')
+              ? '# Privacy\nMinutes and tasks are saved.\n- Full transcript retention is off by default.'
+              : '# Getting started\nInform participants before recording.\n- Start recording\n- Review minutes and tasks\n- Choose an export destination',
+          },
+        })
+      if (p === '/api/usage/summary') {
+        const group = {
+          requests: 12,
+          inputTokens: 12000,
+          outputTokens: 3200,
+          totalTokens: 15200,
+          audioSeconds: 1800,
+          sessionSeconds: 3600,
+        }
+        return route.fulfill({
+          json: {
+            ok: true,
+            period: '2026-12',
+            operations: {
+              chat: group,
+              batch_stt: group,
+              realtime_stt: { ...group, sessions: 12 },
+            },
+          },
+        })
+      }
+      return route.fulfill({ json: { ok: true, devices: [] } })
+    })
+
+    state.uiView = 'settings'
+    state.options.uiLanguage = 'de'
+    await page.goto(
+      `http://127.0.0.1:${server.address().port}/?view=notes&lang=de`,
+    )
+    await page.locator('.chip-terms span').first().waitFor()
+    const duration = page.getByLabel('Maximale Dauer (Minuten)', {
+      exact: true,
+    })
+    await duration.fill('180')
+    await page.getByRole('button', { name: 'Prüfen', exact: true }).click()
+    assert.equal(
+      await duration.inputValue(),
+      '180',
+      'Checking Microsoft must preserve edits',
+    )
+    await page.getByLabel('PC-Wiedergabe erfassen', { exact: true }).uncheck()
+    await page
+      .getByLabel('Sprache der Notizen', { exact: true })
+      .selectOption('en')
+    context.retainEvidence = true
+    await page.getByRole('button', { name: 'Speichern', exact: true }).click()
+    await page
+      .getByText('Einstellungen gespeichert.', { exact: true })
+      .waitFor()
+    assert.equal(
+      requests.findLast((x) => x.p === '/api/notes/configure').body
+        .captureLoopback,
+      'false',
+    )
+    assert.equal(
+      requests.findLast((x) => x.p === '/api/settings' && x.body).body.values
+        .MAX_RECORDING_MINUTES,
+      '180',
+    )
+    assert.equal(context.outputLanguage, 'en')
+    assert.equal(context.retainEvidence, true)
+    assert.equal(context.retainTranscript, false)
+    assert.equal(context.includeTranscriptInOneNote, false)
+    assert(
+      !requests.some((r) =>
+        /finish-setup|\/create|\/publish|\/api\/start/.test(r.p),
+      ),
+    )
+    fail = true
+    await duration.fill('60')
+    await page.getByRole('button', { name: 'Speichern', exact: true }).click()
+    await page.getByRole('alert').getByText('Synthetic save failure').waitFor()
+    assert.equal(await duration.inputValue(), '60')
+    await page.setViewportSize({ width: 400, height: 460 })
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      ),
+      false,
+    )
+    assert.deepEqual(errors, [])
+    console.log(
+      'Settings: visible groups, real saves, playback option, preserved privacy, refresh preserves edits, failure visible, no exports, narrow layout passed',
+    )
+  } catch (e) {
+    console.error(e)
+    process.exitCode = 1
+  } finally {
+    server.closeAllConnections()
+    if (browser) await browser.close()
+    await new Promise((r) => server.close(r))
+  }
+})().catch((e) => {
+  console.error(e)
+  process.exitCode = 1
+})
