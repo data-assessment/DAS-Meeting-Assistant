@@ -2999,7 +2999,7 @@ async def jira_context(
         # Configured (client id/secret set) but not signed in → the dialog offers an
         # inline Connect; otherwise it's a dead-end config error.
         configured, cfg_why = jira_auth.available()
-        return {"ok": False, "needsConnect": configured, "error": why if configured else cfg_why}
+        return {"ok": False, "disabled": not config.JIRA_ENABLED, "needsConnect": configured, "error": why if configured else cfg_why}
     # A dropped connection must not be stored as "Jira has no spaces": the
     # exception keeps it out of the cache so the next open retries.
     try:
@@ -3354,7 +3354,7 @@ def _suggest_crm_target(
 async def crm_context(transcript: str = "", refresh: bool = False) -> dict:
     """Load the selected transcript and open opportunities visible to the user."""
     if not config.CRM_ENABLED:
-        return {"ok": False, "notAttempted": True, "error": "CRM is disabled"}
+        return {"ok": False, "disabled": True, "notAttempted": True, "error": "CRM is disabled"}
     selected = _select_integration_record(transcript)
     if not selected:
         return {"ok": False, "notAttempted": True, "error": "no transcript to add to CRM"}
@@ -3777,7 +3777,7 @@ def _show_notes_window(view: str = "meeting", activate: bool = True) -> None:
             window = webview.create_window(APP_DISPLAY_NAME,
                 url=_ui_url("?view=notes&lang=" + notes_i18n.app_language()),
                 width=483, height=585, min_size=(340, 300), resizable=True,
-                hidden=True, on_top=False, focus=False, text_select=True)
+                hidden=True, on_top=True, focus=False, text_select=True)
             STATE.notes_window = window
             def loaded():
                 # WinForms can auto-scale the initial bounds again during load.

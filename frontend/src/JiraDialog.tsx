@@ -1,3 +1,4 @@
+import { IntegrationAvailability } from './IntegrationAvailability'
 import { t as tr } from './i18n'
 import { useEffect, useState } from 'react'
 import { SearchableSelect } from './SearchableSelect'
@@ -53,14 +54,15 @@ function rememberProject(projectKey: string, transcriptId = '') {
   }).catch(() => {})
 }
 
-export function JiraDialog({ onClose, initialTranscriptId = "", meeting }: { onClose: () => void; initialTranscriptId?: string; meeting?: {label:string; change:()=>void} }) {
+export function JiraDialog({ onClose, onSettings, initialTranscriptId = "", meeting }: { onClose: () => void; onSettings?: () => void; initialTranscriptId?: string; meeting?: {label:string; change:()=>void} }) {
   const [ctx, setCtx] = useState<Context | null>(null)
   const [err, setErr] = useState('')
   const [orgId, setOrgId] = useState('')
   const [issueType, setIssueType] = useState('')
   const [transcriptId, setTranscriptId] = useState('')
   const [title, setTitle] = useState('')
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [unavailable, setUnavailable] = useState(false)
   const [busy, setBusy] = useState(false)
   const [topicBusy, setTopicBusy] = useState(false)
   const [topics, setTopics] = useState<JiraTopic[]>([])
@@ -76,6 +78,7 @@ export function JiraDialog({ onClose, initialTranscriptId = "", meeting }: { onC
 
   const load = (selectedTranscriptId = '', selectedProjectKey = '', refresh = false) => {
     setDrafts([]); setErr(''); setNeedsConnect(false); setCtx(null); setTopics([]); setEditingTopicId(''); setTopicMsg(''); setResults([])
+    setUnavailable(false)
     setLoading(true)
     const params = new URLSearchParams()
     if (selectedTranscriptId) params.set('transcript', selectedTranscriptId)
@@ -84,6 +87,7 @@ export function JiraDialog({ onClose, initialTranscriptId = "", meeting }: { onC
     const suffix = params.toString() ? `?${params.toString()}` : ''
     fetch(`/api/jira/context${suffix}`).then((r) => r.json()).then((d) => {
       if (!d.ok) {
+        setUnavailable(d.disabled === true)
         if (d.needsConnect) setNeedsConnect(true)
         else setErr(d.error || tr('toolUI.jiraUnavailable'))
         return
@@ -204,6 +208,10 @@ export function JiraDialog({ onClose, initialTranscriptId = "", meeting }: { onC
     setResults(nextResults); setBusy(false)
   }
 
+  if (!ctx && !results.length && (meeting || unavailable || (!loading && err && !needsConnect))) return <IntegrationAvailability
+    service="jira" disabled={unavailable} loading={loading} needsConnect={needsConnect} message={connectMsg}
+    error={err} meeting={meeting?.label} close={onClose} settings={onSettings && (() => onSettings())} connect={connect}
+    retry={() => load(transcriptId || initialTranscriptId, '', true)} />
   if (meeting && ctx && !needsConnect && !results.length) return <div className="mock-detail jira-page">
     <div className="page-heading"><h1>{tr('toolUI.createJiraTicket')}</h1></div><div className="meeting-context"><strong>{meeting.label}</strong><button className="text-action" onClick={meeting.change}>{tr('compactActions.change')}</button></div>
     {err&&<p role="alert">{err}</p>}

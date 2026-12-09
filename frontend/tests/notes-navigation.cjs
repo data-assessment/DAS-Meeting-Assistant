@@ -21,7 +21,7 @@ await page.screenshot({path:'reports/compact-recorder-updated.png'});
 await page.getByRole('button',{name:'Prepare next meeting',exact:true}).click();
 await page.locator('.preparation-page').waitFor();
 assert(requests.some(r=>r.p==='/api/notes/insights/next'));
-await page.getByRole('button',{name:'Back',exact:true}).click();
+await page.getByRole('button',{name:'Back to Recorder',exact:true}).click();
 const nav=page.locator('.recorder-navigation');await nav.getByRole('button',{name:'Meetings',exact:true}).click();await page.locator('.history-row').getByText('Atlas review',{exact:true}).waitFor();await page.screenshot({path:'reports/compact-meetings-updated.png'});
 for(const width of [400,830]){await page.setViewportSize({width,height:420});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert(await page.locator('.meeting-date-tile').isVisible());await page.screenshot({path:`reports/mockup-meetings-${width}.png`})}
 

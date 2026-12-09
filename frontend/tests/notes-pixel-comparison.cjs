@@ -287,7 +287,7 @@ const serveDist = require('./serve-dist.cjs')
         if(name==='protocol-tasks') await page.getByRole('tab',{name:/Aufgaben/}).click()
         if(name==='context') {await page.getByRole('button',{name:/Unternehmenskontext bearbeiten/}).click();await page.locator('.company-context textarea').first().waitFor();await page.waitForTimeout(100)}
         if(id==='15') {await page.getByRole('button',{name:/Aufbewahrung & Freigaben/}).click();await page.locator('.privacy-page input').first().waitFor();await page.waitForTimeout(100)}
-        if(name==='audio') {await page.getByRole('button',{name:/Audio-Diagnose öffnen/}).click();await page.locator('.audio-bars').first().waitFor()}
+        if(name==='audio') {await page.getByRole('button',{name:/Audio-Diagnose öffnen/}).click();await page.locator('.audio-level').first().waitFor()}
         if(name==='prepare') {await page.getByRole('button',{name:'Nächstes Meeting vorbereiten',exact:true}).click();await page.locator('.preparation-page input').first().waitFor()}
         if (name==='recording-privacyStop') {
           await page.locator('.mini-privacy-stop').click()

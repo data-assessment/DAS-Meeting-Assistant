@@ -478,7 +478,7 @@ def test_notes_view_reuses_one_window_and_hides_legacy(notes, monkeypatch):
     app._show_notes_window(activate=False)
     window.events.loaded.callback()
     assert presented == [False]
-    assert created[0]['hidden'] and not created[0]['on_top'] and not created[0]['focus']
+    assert created[0]['hidden'] and created[0]['on_top'] and not created[0]['focus']
     assert created[0]['width'] == 483
     app._on_settings(None, None)
     assert state.notes_view == 'settings'

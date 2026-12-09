@@ -56,6 +56,14 @@ Results, overlays, difference images and a side-by-side HTML report are written 
 `reports/`. Changing production CSS never updates these fixtures. Review any deliberate
 reference change separately from the implementation.
 
+The compact navigation revision keeps these original mockups in the three-way
+comparison. Settings, its detail pages, preparation and transcript views have
+separate implementation snapshots in `../compact-navigation.json`. Each entry
+records the SHA-256 of the RGB pixels, image dimensions and CSS bounds from the
+December 9 compact-layout change. The comparison still reports differences from
+the original design. The regression check compares revised views with these
+snapshots and other views with the original fixtures.
+
 The English content fixtures use the same reviewed layout and the interactive atlas's
 English labels. Dates, durations and counts use the selected locale. Meeting text,
 names, device labels and task descriptions preserve the source language. The fixtures

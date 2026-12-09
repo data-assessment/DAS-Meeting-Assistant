@@ -3,15 +3,18 @@ const assert=require('node:assert/strict');
 const serveDist=require('./serve-dist.cjs');
 (async()=>{const server=await serveDist();let browser;
 try{
-browser=await chromium.launch({channel:'msedge',headless:true});const page=await browser.newPage({viewport:{width:400,height:412}});
+browser=await chromium.launch({channel:'msedge',headless:true});const page=await browser.newPage({viewport:{width:400,height:412},timezoneId:'Europe/Berlin'});
 const errors=[];page.on('pageerror',e=>errors.push(e.message));
 const state={compact:true,health:'ok',enabled:true,active:false,currentId:null,autoStart:false,error:'',storagePath:'C:/Synthetic',uiView:'meeting',uiRequest:1,options:{managed:true,setupComplete:true,onboardingComplete:true,uiLanguage:'en'},reviews:[]};
 const actions=[],fits=[];let failLayout=false;
+const segments=Array.from({length:80},(_,i)=>({id:String(i),source:'mic',speaker:'Alex',seconds:i,text:'Synthetic line '+i}));
 await page.route('**/api/**',async route=>{const p=new URL(route.request().url()).pathname;
  if(p==='/api/notes')return route.fulfill({json:state});
+ if(p==='/api/notes/insights/demo')return route.fulfill({json:{ok:true,context:{},segments,
+   diagnostics:{devices:[{source:'mic',device:'Test headset',receiving:true,dbfs:-32}],segmentCount:80,lastSpeechSeconds:79}}});
  if(p==='/api/notes/layout'){if(failLayout)return route.fulfill({json:{ok:false,error:'Synthetic layout failure'}});state.compact=route.request().postDataJSON().compact;}
  if(p==='/api/notes/fit')fits.push(route.request().postDataJSON());
- if(p==='/api/start'){actions.push(p);state.active=true;state.currentId='demo';state.reviews=[{id:'demo',title:'Synthetic active meeting',started:new Date().toISOString(),ended:'',status:'Recording',phase:'live',error:'',warning:'',storeError:'',people:[],peopleNote:'',draft:null,revision:0,editable:true}];}
+ if(p==='/api/start'){actions.push(p);state.active=true;state.currentId='demo';state.reviews=[{id:'demo',title:'Synthetic active meeting',started:'2026-12-09T15:07:00Z',ended:'',status:'Recording',phase:'live',error:'',warning:'',storeError:'',people:[],peopleNote:'',draft:null,revision:0,editable:true}];}
  if(p.endsWith('/stop-processing')){actions.push(p);state.active=false;state.currentId=null;state.reviews=[];}
  if(p==='/api/settings')return route.fulfill({json:{schema:[],values:{STT_DICTIONARY:[],COMPANY_CONTEXT:''},envInfo:{}}});
  return route.fulfill({json:{ok:true}});
@@ -28,10 +31,41 @@ await page.locator('.recorder-navigation').getByRole('button',{name:'Recorder',e
 assert.equal(actions.length,0);
 await page.getByRole('button',{name:'Prepare meeting',exact:true}).click();
 await page.locator('.preparation-page').waitFor();
-await page.getByRole('button',{name:'Back',exact:true}).click();
+await page.getByRole('button',{name:'Back to Recorder',exact:true}).click();
 await page.getByRole('button',{name:'Start meeting',exact:true}).click();
 await page.getByText('Synthetic active meeting',{exact:true}).waitFor();
 assert.deepEqual(actions,['/api/start']);
+await page.getByText('Started at 16:07',{exact:true}).waitFor();
+const transcriptButton=page.getByRole('button',{name:'Transcript',exact:true});
+const shadow=await transcriptButton.evaluate(el=>getComputedStyle(el).boxShadow);
+await transcriptButton.hover();
+assert.notEqual(await transcriptButton.evaluate(el=>getComputedStyle(el).boxShadow),shadow);
+await transcriptButton.click();
+const lines=page.locator('.transcript-lines'), find=page.getByRole('button',{name:'Find',exact:true});
+await lines.waitFor();
+assert(await lines.evaluate(el=>el.scrollHeight>el.clientHeight && el.scrollTop>0));
+await find.click();
+await page.getByRole('searchbox').fill('line 24');
+assert.equal(await lines.locator('.utterance').count(),1);
+await page.getByRole('searchbox').press('Escape');
+assert.equal(await lines.locator('.utterance').count(),80);
+const recordingBack=page.getByRole('button',{name:'Back to recording',exact:true});
+assert((await recordingBack.boundingBox()).y < 100);
+await recordingBack.click();
+await page.getByRole('button',{name:'Check audio',exact:true}).click();
+const meter=page.getByRole('meter',{name:'Microphone'});
+await meter.waitFor();
+assert.equal(await meter.evaluate(el=>el.value),-32);
+await recordingBack.click();
+const menu=page.locator('.recorder-navigation:visible');
+await menu.getByRole('button',{name:'Settings',exact:true}).click();
+await page.getByRole('button',{name:/Open audio diagnostics/}).click();
+await meter.waitFor();
+await page.getByRole('button',{name:'Transcript',exact:true}).click();
+await page.getByRole('button',{name:'Back to audio diagnostics'}).click();
+await page.getByRole('button',{name:'Back to Settings'}).click();
+await page.locator('.reference-settings').waitFor();
+await menu.getByRole('button',{name:'Recorder',exact:true}).click();
 await page.getByRole('button',{name:'Stop processing & delete source',exact:true}).click();
 await page.getByRole('button',{name:'Cancel',exact:true}).click();
 assert.equal(actions.length,1);

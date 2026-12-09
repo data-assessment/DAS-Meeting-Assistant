@@ -752,7 +752,14 @@
     "manual": "Manuell",
     "startMeeting": "Meeting starten"
   },
+  "integrationState": {
+    "off": "{{service}} ist ausgeschaltet",
+    "enable": "Aktivieren Sie {{service}} in den Einstellungen für dieses Meeting.",
+    "signIn": "Mit {{service}} verbinden",
+    "failed": "{{service}} konnte nicht geladen werden"
+  },
   "denseSettings": {
+    "offerCRM": "Dynamics-365-Telefonate anbieten",
     "microsoft": "MICROSOFT",
     "checkFailed": "Verbindung konnte nicht geprüft werden",
     "connected": "Verbunden",
@@ -815,6 +822,11 @@
     "source": "Quelle ansehen"
   },
   "detail": {
+    "backAudio": "Zurück zur Audio-Diagnose",
+    "liveLevels": "Live-Audiopegel",
+    "idleLevels": "Eingestellte Audioquellen. Pegel werden während der Aufnahme angezeigt.",
+    "audioOff": "Aus",
+    "noFrames": "Kein aktuelles Audiosignal",
     "contextTitle": "Unternehmenskontext",
     "termPerLine": "Ein Begriff pro Zeile",
     "termLimits": "Bis zu 100 Begriffe mit je 80 Zeichen. Kein Komma, =, < oder >.",
@@ -871,6 +883,7 @@
     "ownAzure": "Eigene Azure-Ressourcen verwenden"
   },
   "preparation": {
+    "backPrepare": "Zurück zur Vorbereitung",
     "project": "Projekt oder Kunde",
     "template": "Vorlage",
     "title": "Meeting vorbereiten",
@@ -888,6 +901,18 @@
     "takeAppointment": "Termin übernehmen"
   },
   "transcriptView": {
+    "liveTitle": "Live-Transkript",
+    "backRecording": "Zurück zur Aufnahme",
+    "backRecorder": "Zurück zum Recorder",
+    "backTranscript": "Zurück zum Transkript",
+    "find": "Suchen",
+    "translateTo": "Übersetzen",
+    "follow": "Live folgen",
+    "copied": "Transkript kopiert",
+    "noMatches": "Keine passenden Zeilen",
+    "retained": "Transkriptaufbewahrung aktiv",
+    "inMemory": "Temporäres Transkript",
+    "result": "Ergebnis",
     "title": "Transkript",
     "empty": "Kein Transkript verfügbar",
     "emptyHint": "Die temporäre Quelle ist abgelaufen, wurde gelöscht oder noch nicht erkannt. Gespeicherte Notizen bleiben erhalten.",
@@ -900,6 +925,7 @@
     "toProtocol": "Zum Protokoll"
   },
   "recorder": {
+    "startedAt": "Beginn {{time}} Uhr",
     "live": "Aufnahme läuft",
     "audio": "Audio prüfen",
     "interim": "Zwischenstand",

@@ -1,4 +1,5 @@
 import { ConnectionsPage } from './ConnectionsPage'
+import { DetailBack } from './DetailBack'
 import {
   cloneElement,
   isValidElement,
@@ -11,7 +12,7 @@ import {
 import { t } from './i18n'
 
 type Props = {
-  initialView?: 'home' | 'connections'
+  initialView?: 'home' | 'connections' | 'integrations'
   options: Record<string, string | boolean>
   active: boolean
   enabled: boolean
@@ -22,7 +23,8 @@ type Props = {
   advanced: ReactNode
   privacy: ReactNode
   oneNote: ReactNode
-  diagnostics: ReactNode
+  diagnostics: (onTranscript: () => void) => ReactNode
+  transcript: ReactNode
 }
 async function api(url: string, value?: unknown) {
   const r = await fetch(
@@ -42,8 +44,14 @@ async function api(url: string, value?: unknown) {
 }
 export function NotesSettingsHome(p: Props) {
   const [view, setView] = useState<
-    'home' | 'context' | 'connections' | 'advanced' | 'privacy' | 'audio' | 'onenote'
-  >(p.initialView || 'home')
+    'home' | 'context' | 'connections' | 'advanced' | 'privacy' | 'audio' | 'audioText' | 'onenote'
+  >(p.initialView === 'connections' ? 'connections' : 'home')
+  const integrationGroup = useRef<HTMLFieldSetElement>(null)
+  const opener = useRef<string | null>(null)
+  function openDetail(next: typeof view) {
+    if (view === 'home') opener.current = next
+    setView(next)
+  }
   const [form, setForm] = useState({
     language: String(p.options.language || 'de-DE'),
     mic: String(p.options.mic || ''),
@@ -65,6 +73,7 @@ export function NotesSettingsHome(p: Props) {
     [template, setTemplate] = useState('general')
   const [jira, setJira] = useState(false),
     [project, setProject] = useState('')
+  const [crm, setCrm] = useState(false)
   const [retained, setRetained] = useState(false)
   const [connection, setConnection] = useState<'checking' | 'connected' | 'disconnected' | 'failed'>('checking')
   const connectionRequest = useRef(0)
@@ -73,9 +82,13 @@ export function NotesSettingsHome(p: Props) {
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [saved, setSaved] = useState(false)
+  useEffect(() => {
+    if (loaded && p.initialView === 'integrations') integrationGroup.current?.focus()
+  }, [loaded, p.initialView])
   const original = useRef({
     duration: '240',
     jira: false,
+    crm: false,
     project: '',
     output: '',
     template: 'general',
@@ -91,6 +104,7 @@ export function NotesSettingsHome(p: Props) {
       setDuration(String(v.MAX_RECORDING_MINUTES ?? 240))
       setTerms(Array.isArray(v.STT_DICTIONARY) ? v.STT_DICTIONARY : [])
       setJira(v.JIRA_ENABLED === true || v.JIRA_ENABLED === 'true')
+      setCrm(v.CRM_ENABLED === true || v.CRM_ENABLED === 'true')
       setProject(String(v.JIRA_SERVICE_DESK_KEY || ''))
       setOutput(context.context?.outputLanguage || '')
       setTemplate(context.context?.template || 'general')
@@ -98,6 +112,7 @@ export function NotesSettingsHome(p: Props) {
       setLoaded(true)
       original.current = {
         duration: String(Number(v.MAX_RECORDING_MINUTES ?? 240)),
+        crm: v.CRM_ENABLED === true || v.CRM_ENABLED === 'true',
         jira: v.JIRA_ENABLED === true || v.JIRA_ENABLED === 'true',
         project: String(v.JIRA_SERVICE_DESK_KEY || ''),
         output: context.context?.outputLanguage || '',
@@ -127,6 +142,7 @@ export function NotesSettingsHome(p: Props) {
       const values: Record<string, unknown> = {}
       if (duration !== original.current.duration)
         values.MAX_RECORDING_MINUTES = String(Number(duration))
+      if (crm !== original.current.crm) values.CRM_ENABLED = crm
       if (jira !== original.current.jira) values.JIRA_ENABLED = jira
       if (project !== original.current.project)
         values.JIRA_SERVICE_DESK_KEY = project
@@ -204,6 +220,13 @@ export function NotesSettingsHome(p: Props) {
     }
   }
   const title = (key: string) => t(`denseSettings.${key}`)
+  useEffect(() => {
+    if (view === 'home' && opener.current) {
+      const key = opener.current
+      if (key) document.querySelector<HTMLElement>(`.reference-settings [data-settings-detail="${key}"]`)?.focus()
+      opener.current = null
+    }
+  }, [view])
   const row = (label: string, control: ReactNode) => (
     <label className="dense-row">
       {label}
@@ -222,15 +245,23 @@ export function NotesSettingsHome(p: Props) {
     window.addEventListener('notes:settings-home', home)
     return () => window.removeEventListener('notes:settings-home', home)
   }, [view])
-  const withBack = (element: ReactNode) => isValidElement(element) ? cloneElement(element as ReactElement<{back:()=>void}>, {back:()=>void returnHome()}) : element
+  const detail = { context:p.context, connections:<ConnectionsPage advanced={()=>setView('advanced')}/>,
+    privacy:p.privacy, audio:p.diagnostics(() => setView('audioText')), audioText:p.transcript, advanced:p.advanced, onenote:p.oneNote }
   if (view !== 'home') return <>
-    {view==='connections'?<ConnectionsPage advanced={()=>setView('advanced')}/>:view === 'context' ? withBack(p.context) : view === 'privacy' ? p.privacy : view === 'audio' ? withBack(p.diagnostics) : view==='advanced'?p.advanced:view==='onenote'?p.oneNote:<><button className="text-action" onClick={()=>void returnHome()}>{title('backSettings')}</button>{view === 'onenote' ? p.oneNote : p.advanced}</>}
+    <DetailBack key={view} label={view === 'audioText' ? t('detail.backAudio') : title('backSettings')}
+      onBack={view === 'audioText' ? () => setView('audio') : () => void returnHome()} />
+    {detail[view]}
   </>
   return (
     <div className="reference-settings">
-      <div className="page-heading">
+      <div className="page-heading compact-page-heading">
         <h1>{t('navigation.settings')}</h1>
+        <div className="heading-actions">
+          <button className="action" onClick={p.back}>{t('workspace.back')}</button>
+          <button className="action primary" disabled={!loaded || busy || p.active} onClick={() => void save()}>{t('rename.save')}</button>
+        </div>
       </div>
+      {saved && <p role="status">{title('saved')}</p>}
       {error && (
         <p role="alert" className="notice">
           {error}
@@ -349,7 +380,7 @@ export function NotesSettingsHome(p: Props) {
             onChange={(e) => setAutomatic(e.target.checked)}
           />,
         )}
-        <button className="text-action" onClick={() => setView('audio')}>
+        <button className="text-action" data-settings-detail="audio" onClick={() => openDetail('audio')}>
           {title('audio') + ' →'}
         </button>
       </fieldset>
@@ -391,13 +422,14 @@ export function NotesSettingsHome(p: Props) {
             ))}
           </select>,
         )}
-        <button className="text-action" onClick={() => setView('context')}>
+        <button className="text-action" data-settings-detail="context" onClick={() => openDetail('context')}>
           {title('company') + ' →'}
         </button>
       </fieldset>
       <fieldset
         className="dense-section"
         disabled={!loaded || busy || p.active}
+        ref={integrationGroup} tabIndex={-1}
       >
         <legend>{title('connections')}</legend>
         {row(
@@ -416,15 +448,17 @@ export function NotesSettingsHome(p: Props) {
             onChange={(e) => setProject(e.target.value)}
           />,
         )}
+        {row(title('offerCRM'), <input type="checkbox" checked={crm}
+          ref={input => { if (input) input.indeterminate = !loaded }} onChange={e => setCrm(e.target.checked)} />)}
         <div className="dense-row">
           <span>Dynamics 365</span>
-          <button className="action" onClick={() => setView('connections')}>
+          <button className="action" data-settings-detail="connections" onClick={() => openDetail('connections')}>
             {title('manage')}
           </button>
         </div>
         <div className="dense-row">
           <span>{title('oneNote')}</span>
-          <button className="action" onClick={() => setView('onenote')}>
+          <button className="action" data-settings-detail="onenote" onClick={() => openDetail('onenote')}>
             {title('select')}
           </button>
         </div>
@@ -439,23 +473,12 @@ export function NotesSettingsHome(p: Props) {
           <span>{title('fullTranscript')}</span>
           <strong>{loaded && title(retained ? 'retentionOn' : 'retentionOff')}</strong>
         </div>
-        <button className="text-action" onClick={() => setView('privacy')}>
+        <button className="text-action" data-settings-detail="privacy" onClick={() => openDetail('privacy')}>
           {title('retention') + ' →'}
         </button>
       </fieldset>
-      {saved && <p role="status">{title('saved')}</p>}
-      <div className="bottom-actions">
-        <button className="action" onClick={p.back}>
-          {t('workspace.back')}
-        </button>
-        <button
-          className="action primary"
-          disabled={!loaded || busy || p.active}
-          onClick={() => void save()}
-        >
-          {t('rename.save')}
-        </button>
-      </div>
+
+
     </div>
   )
 }

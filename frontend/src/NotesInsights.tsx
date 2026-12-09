@@ -1,17 +1,15 @@
-import { AtlasIcon } from './AtlasIcon'
-import { EmptyStateIcon } from './EmptyStateIcon'
+import { TranscriptReader, type Segment } from './TranscriptReader'
 import { useEffect, useRef, useState } from 'react'
 import { t } from './i18n'
 
 type Context = { project: string; background: string; agenda: string; vocabulary: string; template: string; retainEvidence: boolean; retainTranscript?: boolean; outputLanguage?: string; includeTranscriptInOneNote?: boolean }
-type Segment = { id: string; source: string; speaker: string; seconds: number; text: string }
 type Evidence = { target: string; segmentId: string; quote: string; seconds: number; source: string; taskId?: string }
 type Insights = { privacyPolicy?: {retentionAllowed: boolean; retentionDays: number}; privacyEpoch?: number; retentionDeadline?: number; context: Context; editable: boolean; segments?: Segment[]; evidence?: Evidence[];
   diagnostics?: { recognitionLanguage: string; phase: string; segmentCount: number; lastSpeechSeconds: number | null; warning: string;
     devices: { source: string; device: string; dbfs: number; receiving: boolean }[] } }
 const timestamp = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
 
-export function NotesInsights({ id, visible = true, sourceRequest, initiallyOpen = false, view = 'full', onPrivacy, onProtocol }: { id: string; view?: 'full' | 'transcript'; onPrivacy?:()=>void; onProtocol?:()=>void; visible?: boolean; initiallyOpen?: boolean; sourceRequest?: { taskId: string; sequence: number } }) {
+export function NotesInsights({ id, visible = true, sourceRequest, initiallyOpen = false, view = 'full', live = false, onPrivacy, onProtocol }: { id: string; view?: 'full' | 'transcript'; live?: boolean; onPrivacy?:()=>void; onProtocol?:()=>void; visible?: boolean; initiallyOpen?: boolean; sourceRequest?: { taskId: string; sequence: number } }) {
   const root = useRef<HTMLDetailsElement>(null)
   const sourcePanel = useRef<HTMLElement>(null)
   const generation = useRef(0)
@@ -102,18 +100,9 @@ export function NotesInsights({ id, visible = true, sourceRequest, initiallyOpen
     } catch (e) {setError(e instanceof Error ? e.message : t('insights.saveFailed'))}
     finally {setBusy(false)}
   }
-  if (view === 'transcript') return <div className="mock-detail transcript-page">
-    <div className="page-heading"><h1>{t('transcriptView.title')}</h1></div>
-    {error && <p role="alert">{error}</p>}{loadError && <p role="alert">{loadError}</p>}
-    {!data ? <p role="status">{loadError || t('common.pleaseWait')}</p> : !data.segments?.length ? <section className="surface empty-state"><EmptyStateIcon /><h2>{t('transcriptView.empty')}</h2><p>{t('transcriptView.emptyHint')}</p>{onProtocol&&<button className="action primary" onClick={onProtocol}>{t('transcriptView.toProtocol')}</button>}</section> : <>
-      <div className="notice"><AtlasIcon name="shield" /><span>{t(data.context.retainTranscript?'insights.retained':'transcriptView.transient')}</span></div>
-      <section className="surface"><div className="search-row"><label className="grow">{t('transcriptView.search')}<input placeholder={t('transcriptView.searchHint')} value={search} onChange={e=>setSearch(e.target.value)}/></label><button className="action" onClick={()=>void navigator.clipboard.writeText((data.segments||[]).map(s=>`${timestamp(s.seconds)} ${s.speaker}: ${s.text}`).join('\n')).catch(()=>setError(t('insights.copyFailed')))}>{t('toolUI.copy')}</button></div>
-        <div className="transcript-lines">{data.segments.filter(s=>`${s.speaker} ${s.text}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())).map(s=><article key={s.id}><span className="timestamp">{timestamp(s.seconds)}</span><div><h3>{s.speaker+' '}<span>{'· '+t(`insights.${s.source}`)}</span></h3><p>{s.text}</p></div></article>)}</div>
-      </section><div className="actions"><button className="action" disabled={busy} onClick={()=>void transform('translate','en')}>{t('transcriptView.translate')}</button><button className="action" disabled={busy} onClick={()=>void transform('correct')}>{t('transcriptView.correct')}</button>{onPrivacy&&<button className="text-action" onClick={onPrivacy}>{t('transcriptView.privacy')}</button>}</div>
-      {transformed&&<section className="surface"><p>{t('insights.transformedHint')}</p><pre>{transformed}</pre><button className="action" onClick={()=>void navigator.clipboard.writeText(transformed).catch(()=>setError(t('insights.copyFailed')))}>{t('insights.copyResult')}</button></section>}
-      {corrected&&<section className="surface"><h2>{t('insights.correctedPreview')}</h2><pre>{corrected}</pre></section>}
-    </>}
-  </div>
+  if (view === 'transcript') return <TranscriptReader key={`${id}:${data?.privacyEpoch}:${!!data?.segments?.length}`} segments={data ? data.segments ?? [] : undefined}
+    retained={!!data?.context.retainTranscript} live={live} busy={busy} error={error || loadError}
+    result={transformed} corrected={corrected} transform={transform} onPrivacy={onPrivacy} onProtocol={onProtocol} />
   const d = data?.diagnostics
   const evidence = data?.evidence?.filter(e => !target || e.taskId === target) || []
   return <details ref={root} className="notes-insights" open={open} onToggle={e => { setOpen(e.currentTarget.open); if (!e.currentTarget.open) { clearCopies(); setData(null); setTranscript(false) } }}>

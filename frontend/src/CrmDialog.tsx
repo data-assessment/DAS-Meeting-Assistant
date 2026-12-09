@@ -1,3 +1,4 @@
+import { IntegrationAvailability } from './IntegrationAvailability'
 import { t as tr } from './i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { SearchableSelect } from './SearchableSelect'
@@ -59,7 +60,7 @@ function targetLabel(target: CrmTarget, targetType: TargetType): string {
   return `${target.name}${details.length ? ` — ${details.join(' · ')}` : ''}`
 }
 
-export function CrmDialog({ onClose, initialTranscriptId = "", meeting }: { onClose: () => void; initialTranscriptId?: string; meeting?: {label:string; change:()=>void} }) {
+export function CrmDialog({ onClose, onSettings, initialTranscriptId = "", meeting }: { onClose: () => void; onSettings?: () => void; initialTranscriptId?: string; meeting?: {label:string; change:()=>void} }) {
   const [ctx, setCtx] = useState<Context | null>(null)
   const [transcriptId, setTranscriptId] = useState('')
   const [targetType, setTargetType] = useState<TargetType>('opportunity')
@@ -68,7 +69,8 @@ export function CrmDialog({ onClose, initialTranscriptId = "", meeting }: { onCl
   const [description, setDescription] = useState('')
   const [attachSource, setAttachSource] = useState(false)
   const [direction, setDirection] = useState<'incoming' | 'outgoing'>('outgoing')
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [unavailable, setUnavailable] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [result, setResult] = useState<Result | null>(null)
@@ -95,6 +97,7 @@ export function CrmDialog({ onClose, initialTranscriptId = "", meeting }: { onCl
   }, [ctx?.privacyReviewId, ctx?.privacyEpoch, ctx?.retentionDeadline, onClose])
 
   const load = (selectedTranscriptId = '', refresh = false) => {
+    setUnavailable(false)
     setLoading(true); setErr(''); setCtx(null); setResult(null); setNeedsConnect(false)
     const query = new URLSearchParams()
     if (selectedTranscriptId) query.set('transcript', selectedTranscriptId)
@@ -104,6 +107,7 @@ export function CrmDialog({ onClose, initialTranscriptId = "", meeting }: { onCl
       .then((response) => response.json())
       .then((data) => {
         if (!data.ok) {
+          setUnavailable(data.disabled === true)
           if (data.needsConnect) setNeedsConnect(true)
           else setErr(data.error || tr('toolUI.cRMUnavailable'))
           return
@@ -191,6 +195,10 @@ export function CrmDialog({ onClose, initialTranscriptId = "", meeting }: { onCl
       })
   }
 
+  if (!ctx && !result && (meeting || unavailable || (!loading && err && !needsConnect))) return <IntegrationAvailability
+    service="crm" disabled={unavailable} loading={loading} needsConnect={needsConnect} message={connectMsg}
+    error={err} meeting={meeting?.label} close={onClose} settings={onSettings && (() => onSettings())} connect={connect}
+    retry={() => load(transcriptId || initialTranscriptId, true)} />
   if (meeting && ctx && !needsConnect && !result) return <div className="mock-detail crm-page">
     <div className="page-heading"><h1>{tr('exportUI.crmTitle')}</h1></div><div className="meeting-context"><strong>{meeting.label}</strong><button className="text-action" onClick={meeting.change}>{tr('compactActions.change')}</button></div><p className="fine">{tr('exportUI.crmHint')}</p>
     {err&&<p role="alert">{err}</p>}

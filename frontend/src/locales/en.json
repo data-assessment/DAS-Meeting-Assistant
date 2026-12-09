@@ -752,7 +752,14 @@
     "manual": "Manual",
     "startMeeting": "Start meeting"
   },
+  "integrationState": {
+    "off": "{{service}} is turned off",
+    "enable": "Enable {{service}} in Settings to use it for this meeting.",
+    "signIn": "Connect to {{service}}",
+    "failed": "Couldn’t load {{service}}"
+  },
   "denseSettings": {
+    "offerCRM": "Offer Dynamics 365 phone calls",
     "microsoft": "MICROSOFT",
     "checkFailed": "Couldn’t check connection",
     "connected": "Connected",
@@ -815,6 +822,11 @@
     "source": "View source"
   },
   "detail": {
+    "backAudio": "Back to audio diagnostics",
+    "liveLevels": "Live audio levels",
+    "idleLevels": "Configured inputs. Levels appear during a recording.",
+    "audioOff": "Off",
+    "noFrames": "No recent audio",
     "contextTitle": "Company context",
     "termPerLine": "One term per line",
     "termLimits": "Up to 100 terms, with 80 characters per term. No commas, =, < or >.",
@@ -871,6 +883,7 @@
     "ownAzure": "Use your own Azure resources"
   },
   "preparation": {
+    "backPrepare": "Back to preparation",
     "project": "Project or customer",
     "template": "Template",
     "title": "Prepare meeting",
@@ -888,6 +901,18 @@
     "takeAppointment": "Use this event"
   },
   "transcriptView": {
+    "liveTitle": "Live transcript",
+    "backRecording": "Back to recording",
+    "backRecorder": "Back to Recorder",
+    "backTranscript": "Back to transcript",
+    "find": "Find",
+    "translateTo": "Translate",
+    "follow": "Follow live",
+    "copied": "Transcript copied",
+    "noMatches": "No matching lines",
+    "retained": "Transcript retention enabled",
+    "inMemory": "Temporary transcript",
+    "result": "Result",
     "title": "Transcript",
     "empty": "No transcript available",
     "emptyHint": "The temporary source has expired, been deleted or has not yet been recognised. Saved notes are retained.",
@@ -900,6 +925,7 @@
     "toProtocol": "Open protocol"
   },
   "recorder": {
+    "startedAt": "Started at {{time}}",
     "live": "Recording",
     "audio": "Check audio",
     "interim": "Interim protocol",

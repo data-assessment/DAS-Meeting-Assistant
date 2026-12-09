@@ -439,11 +439,6 @@
 .meeting-notes .mock-detail input[type=checkbox] { width:16px; height:16px; accent-color:#087f78; margin:0; flex-shrink:0; }
 .meeting-notes .mock-detail .check { display:flex; gap:9px; align-items:start; }
 .meeting-notes .mock-detail .notice { margin:0; padding:12px; border:1px solid #dce5eb; border-radius:8px; background:#eaf5f2; font:400 12px/1.6 'Segoe UI',Arial,sans-serif; }
-.mock-detail .audio-bars { display:flex; align-items:center; gap:4px; height:50px; }
-.mock-detail .audio-bars span { width:8px; height:30%; border-radius:4px; background:#087f78; }
-.mock-detail .audio-bars span:nth-child(3n) { height:80%; }
-.mock-detail .audio-bars span:nth-child(3n+1) { height:50%; }
-.mock-detail .audio-bars.softer span { background:#66a5a0; }
 .mock-detail .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 12px; border:0; margin:0; padding:0; min-width:0; }
 .mock-detail .form-grid .full { grid-column:1/-1; }
 .mock-detail dialog { border:1px solid #dce5eb; border-radius:10px; max-width:calc(100vw - 32px); }
@@ -460,12 +455,6 @@
 .meeting-notes .mock-detail .toggle-row { flex-direction:row; }
 .meeting-notes .mock-detail .check { flex-direction:row; }
 .meeting-notes .mock-detail input[type=checkbox] { margin:2px 0 0; }
-.mock-detail .audio-bars { display:flex; gap:4px; height:60px; align-items:center; padding:5px 0; }
-.mock-detail .audio-bars span { flex:1; width:auto; background:#087f78; height:34%; border-radius:3px; opacity:.65; }
-.mock-detail .audio-bars span:nth-child(3n) { height:80%; }
-.mock-detail .audio-bars span:nth-child(2n) { height:56%; opacity:1; }
-.mock-detail .audio-bars.softer { opacity:.6; }
-.mock-detail .audio-bars.softer span { background:#087f78; }
 .protocol-page .review-task label { gap:7px; line-height:26px; }
 :is(.meeting-notes,.workspace-panel) .reference-usage .empty-state { background:white; border:1px solid #dce5eb; border-radius:10px; padding:32px 18px; text-align:center; }
 :is(.meeting-notes,.workspace-panel) .reference-usage .empty-state h2 { font:600 14px/1.4 var(--mockup-text-font); margin:0 0 8px; }
@@ -479,8 +468,6 @@
 .meeting-notes .protocol-page .review-task label { display:flex; flex-direction:column; margin:0; gap:7px; }
 .meeting-notes .mock-detail .check { line-height:1.6; }
 .mock-detail .toggle-row small { font-weight:400; }
-.mock-detail .audio-bars span:nth-child(3n+1) { height:34%; }
-.mock-detail .audio-bars span:nth-child(2n) { height:56%; }
 
 .meeting-notes .mock-detail b { font-weight:600; }
 .meeting-notes .mock-detail .action.danger { background:#fff5f3; color:#a33c36; border-color:#e6c6bf; }
@@ -491,9 +478,6 @@
 .meeting-notes .recorder-quick-actions button { padding:7px 10px; font:500 12px/18px 'Segoe UI',sans-serif; border:1px solid #dce5eb; border-radius:8px; background:white; color:#203343; }
 .mock-detail .search-row { display:flex; gap:10px; align-items:flex-end; }
 .mock-detail .grow { flex:1; min-width:0; }
-.mock-detail .transcript-lines article { display:grid; grid-template-columns:48px minmax(0,1fr); gap:12px; padding:16px 0; border-bottom:1px solid #dce5eb; }
-.mock-detail .transcript-lines .timestamp { font-size:11px; color:#607582; }
-.mock-detail .transcript-lines h3 span { font-size:11px; font-weight:400; color:#607582; }
 .mock-detail pre { white-space:pre-wrap; overflow-wrap:anywhere; }
 
 /* Empty states use the same compact surface geometry as the approved mockup. */
@@ -518,9 +502,6 @@
 @media(max-width:560px){.meeting-notes .mock-detail .form-grid.three {grid-template-columns:1fr}}
 .meeting-notes .mock-detail .surface.empty-state {display:grid;justify-items:center}
 
-.meeting-notes .mock-detail .transcript-lines article {display:flex;gap:18px;padding:17px 0}
-.meeting-notes .mock-detail .transcript-lines .timestamp {font-variant-numeric:tabular-nums;padding-top:4px;color:#087f78}
-.meeting-notes .mock-detail .transcript-lines p {margin-top:6px;color:#203343}
 .meeting-notes.notes-mini .recorder-hero.is-recording .mini-timer {font:400 25px/1.3 'Segoe UI',Arial,sans-serif;font-variant-numeric:tabular-nums;color:#203343}
 .meeting-notes .recorder-hero.is-recording .status-label {line-height:1.4;display:inline;color:#b33c32}
 .meeting-notes .recorder-quick-actions {gap:6px}
@@ -599,3 +580,66 @@
 .meeting-notes .stop-source-page .surface h1 { font-size:29px; line-height:1.2; letter-spacing:-.8px; }
 @media(max-width:800px) { .meeting-notes .stop-source-page .surface h1 { font-size:26px; } }
 .meeting-notes .stop-source-page .eyebrow { letter-spacing:1.4px; }
+/* Keep navigation and live controls reachable in the compact desktop window. */
+.meeting-notes .compact-page-heading, .meeting-notes .heading-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.meeting-notes .compact-page-heading { justify-content: space-between; }
+.meeting-notes .compact-page-heading h1 { margin: 0; }
+.meeting-notes .compact-page-heading button { min-height: 28px; padding: 4px 8px; }
+.meeting-notes .detail-navigation {
+  position: sticky; top: 0; z-index: 3; background: #f3f6f8; padding: 3px 0 6px;
+}
+.meeting-notes .detail-navigation button, .meeting-notes .reader-status button {
+  min-height: 26px; padding: 3px 6px; border: 0; background: transparent; color: #086c69;
+}
+.meeting-notes .detail-navigation button { display: inline-flex; gap: 5px; align-items: center; }
+.meeting-notes .compact-audio, .meeting-notes .transcript-reader { color: #203343; font: 13px/1.45 'Segoe UI', sans-serif; }
+.meeting-notes .audio-heading, .reader-tools, .reader-status, .audio-source, .level-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.meeting-notes .audio-heading h1 { margin-right: auto; }
+.meeting-notes .audio-caption, .meeting-notes .audio-device, .meeting-notes .reader-status { color: #526977; font-size: 12px; }
+.meeting-notes .audio-caption { margin: 3px 0 9px; }
+.meeting-notes .audio-inputs, .meeting-notes .transcript-reader > header, .meeting-notes .transcript-reader .transcript-lines,
+.meeting-notes .reader-result { background: white; border: 1px solid #dce5eb; border-radius: 8px; padding: 8px 10px; }
+.meeting-notes .audio-inputs { padding: 0 10px; }
+.meeting-notes .audio-inputs > section { padding: 8px 0; }
+.meeting-notes .audio-inputs > section + section { border-top: 1px solid #dce5eb; }
+.meeting-notes .audio-source { justify-content: space-between; }
+.meeting-notes .audio-source h2 { margin: 0; font-size: 14px; }
+.meeting-notes .audio-source span, .meeting-notes .level-row span { font-size: 11px; }
+.meeting-notes .audio-device { overflow-wrap: anywhere; }
+.meeting-notes .level-row { margin-top: 4px; flex-wrap: nowrap; }
+.meeting-notes .audio-level { flex: 1; min-width: 0; height: 12px; }
+.meeting-notes .level-row span { width: 62px; text-align: right; font-variant-numeric: tabular-nums; }
+.meeting-notes .audio-facts { margin: 8px 0; }
+.meeting-notes .audio-facts div { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid #dce5eb; }
+.meeting-notes .audio-facts dd { margin: 0; }
+.meeting-notes .transcript-reader > header { display: grid; gap: 5px; position: sticky; top: 35px; z-index: 2; }
+.meeting-notes .transcript-reader h1 { margin: 0; font-size: 16px; }
+.meeting-notes .reader-tools :is(button,select), .meeting-notes .audio-heading button {
+  width: auto; min-height: 26px; margin: 0; padding: 3px 7px; border: 1px solid #cedae1;
+  border-radius: 6px; background: white; color: #203343; font: 500 12px/1.4 'Segoe UI', sans-serif;
+}
+.meeting-notes .reader-tools [aria-pressed=true], .meeting-notes .reader-tools [aria-expanded=true] { background: #e3f2ef; border-color: #7aaea8; color: #075e59; }
+.meeting-notes .reader-status { justify-content: space-between; }
+.meeting-notes .reader-status button { min-height: 22px; }
+.meeting-notes .transcript-reader :is(.transcript-lines,.reader-result) { overflow: auto; overscroll-behavior: contain; margin-top: 6px; }
+.meeting-notes .transcript-reader .transcript-lines { max-height: max(84px, calc(100dvh - 255px)); overflow-anchor: none; }
+.meeting-notes .reader-result { max-height: 120px; }
+.meeting-notes .reader-result pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.meeting-notes .utterance { display: grid; grid-template-columns: 35px minmax(0,1fr); gap: 5px; padding: 2px 0; overflow-wrap: anywhere; }
+.meeting-notes .utterance time { color: #58707d; font-size: 11px; font-variant-numeric: tabular-nums; }
+.meeting-notes .reader-tools :is(button,select):disabled { opacity: .5; }
+@media (hover: hover) {
+  .meeting-notes :is(button:enabled,summary,select:enabled):hover {
+    cursor: pointer; box-shadow: inset 0 0 0 1px #399690; background-image: linear-gradient(#15898015,#15898015);
+  }
+  .meeting-notes .recorder-navigation > button:enabled:hover { background-color: #dfefed; color: #064f4b; }
+}
+.meeting-notes :is(button,summary,select,input,textarea,[tabindex]):focus-visible { outline: 2px solid #087c73; outline-offset: 1px; }
+.meeting-notes button:enabled:active { box-shadow: inset 0 0 0 2px #377f79; }
+.integration-availability { margin: 0; color: #203343; }
+.integration-availability > .text-action { padding: 3px 4px; min-height: 26px; border: 0; background: transparent; color: #086c69; }
+.integration-availability .integration-meeting { margin: 2px 0 9px; font-size: 12px; color: #526977; }
+.integration-availability .availability-card { padding: 12px; background: white; border: 1px solid #dce5eb; border-radius: 8px; }
+.integration-availability .availability-card h2 { font: 600 15px/1.4 'Segoe UI', sans-serif; margin: 0; }
+.integration-availability .availability-card p { margin: 4px 0 8px; font: 13px/1.5 'Segoe UI', sans-serif; overflow-wrap: anywhere; }
+.integration-availability .availability-card button { min-height: 28px; padding: 4px 8px; }

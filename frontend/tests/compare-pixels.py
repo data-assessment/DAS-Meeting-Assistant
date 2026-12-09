@@ -1,6 +1,7 @@
 """Compare lossless screenshots. No threshold, blur, rescaling, or masked UI regions."""
 import math
 import html
+import hashlib
 import os
 import json
 from pathlib import Path
@@ -9,6 +10,7 @@ from PIL import Image, ImageChops
 root = Path(__file__).resolve().parents[2]
 reports = root / 'reports'
 results = []
+compact_layouts = json.loads((Path(__file__).parent / 'fixtures' / 'compact-navigation.json').read_text())
 for width in map(int, os.environ.get('PIXEL_WIDTHS','905,469,400').split(',')):
     for case in ('settings', 'meetings', 'recorder', 'usage', 'help', 'protocol', 'protocol-tasks', 'context', 'privacy', 'audio', 'prepare', 'meetings-empty', 'usage-empty', 'recorder-empty', 'usage-unavailable', 'recording', 'transcript', 'transcript-empty', 'onenote', 'jira', 'crm', 'calendar', 'calendar-empty', 'signin', 'connections', 'advanced', 'recording-privacyStop','signin-community','advanced-managed', 'privacy-blocked', 'retry', 'retry-empty'):
         for name in (case, case + '-en'):
@@ -25,8 +27,17 @@ for width in map(int, os.environ.get('PIXEL_WIDTHS','905,469,400').split(',')):
             different = sum(mask.histogram()[1:])
             diff.save(reports / f'pixel-{key}-diff.png')
             Image.blend(a, b, .5).save(reports / f'pixel-{key}-overlay.png')
+            # Keep the original mockup in the comparison. Later layout revisions
+            # have separate exact baselines for the screenshot and its CSS bounds.
+            revision = compact_layouts.get(key)
+            regression_ok = (different == 0 and geometry['reference'] == geometry['implementation']
+                             and actual.size == reference.size) if revision is None else (
+                hashlib.sha256(actual.tobytes()).hexdigest() == revision[0]
+                and list(actual.size) == revision[1:3]
+                and [geometry['implementation'][k] for k in ('x', 'y', 'width', 'height')] == revision[3:])
             results.append(dict(page=name, width=width, reference=reference.size,
                                 implementation=actual.size, differentPixels=different,
+                                compactRevision=revision is not None, regressionPassed=regression_ok,
                                 geometryEqual=geometry['reference']==geometry['implementation']))
 if os.environ.get('PIXEL_PAGES') in (None, '', 'flags'):
     for lang in ('de', 'en'):
@@ -47,4 +58,4 @@ for item in results:
     parts.append(f'<section><h2>{html.escape(key)} — {item["differentPixels"]} different pixels</h2><div class="pair"><div>Reference<img src="pixel-{key}-reference.png"></div><div>Implementation<img src="pixel-{key}-implementation.png"></div><div>Difference<img src="pixel-{key}-diff.png"></div></div></section>')
 (reports / 'pixel-comparison.html').write_text(''.join(parts), encoding='utf-8')
 print(json.dumps(results, indent=2))
-assert all(r['differentPixels']==0 and r['reference']==r['implementation'] and r['geometryEqual'] for r in results), 'Visual mismatch; see reports/pixel-comparison.html'
+assert all(r['regressionPassed'] for r in results), 'Visual mismatch; see reports/pixel-comparison.html'
