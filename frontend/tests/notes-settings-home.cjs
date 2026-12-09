@@ -184,6 +184,26 @@ const serveDist = require('./serve-dist.cjs')
       `http://127.0.0.1:${server.address().port}/?view=notes&lang=de`,
     )
     await page.locator('.chip-terms span').first().waitFor()
+    for (const width of [400,469,905]) {
+      await page.setViewportSize({width,height:900})
+      const fonts=await page.evaluate(()=>{
+        const font=s=>{const c=getComputedStyle(document.querySelector(s));return [c.fontFamily,c.fontSize,c.fontWeight]}
+        return {menu:font('.recorder-navigation button'),active:font('.recorder-navigation button[aria-current=page]'),button:font('.reference-settings button.action'),select:font('.reference-settings select'),input:font('.reference-settings input[type=number]')}
+      })
+      assert.deepEqual(fonts.menu,['"Segoe UI", sans-serif','11px','400'])
+      assert.equal(fonts.active[2],'600')
+      assert.deepEqual(fonts.button,['"Segoe UI", sans-serif','12px','500'])
+      assert.equal(fonts.select[1],'12px');assert.equal(fonts.input[1],'12px')
+      await page.getByRole('button',{name:'App-Sprache: Deutsch',exact:true}).click()
+      assert.equal(await page.getByRole('menuitemradio',{name:'English',exact:true}).evaluate(e=>getComputedStyle(e).fontSize),'13px')
+      await page.keyboard.press('Escape')
+    }
+    await page.getByRole('button',{name:'App-Sprache: Deutsch',exact:true}).click()
+    await page.getByRole('menuitemradio',{name:'English',exact:true}).click()
+    await page.getByText('Protocol & tasks',{exact:true}).waitFor()
+    await page.getByLabel('Maximum duration (minutes)',{exact:true}).waitFor()
+    await page.getByRole('button',{name:'App language: English',exact:true}).click()
+    await page.getByRole('menuitemradio',{name:'Deutsch',exact:true}).click()
     const duration = page.getByLabel('Maximale Dauer (Minuten)', {
       exact: true,
     })

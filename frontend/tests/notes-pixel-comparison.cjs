@@ -183,7 +183,7 @@ const serveDist = require('./serve-dist.cjs')
         draft: { ...review.draft, openQuestions: 'Termin offen' },
       },
     ]
-    for (const width of [905, 400])
+    for (const width of [905, 469, 400])
       for (const [id, name, view] of [
         ['12', 'settings', 'settings'],
         ['7', 'meetings', 'history'],

@@ -9,6 +9,11 @@ Source: `DAS-Meeting-Assistant-Mockup.html` (local review artifact).
 Source SHA-256: `ecc5fa9fd2268d717bb8c2aac08d269c7b0a158c469364724304db03fde6d911`.
 
 Explicit later user revisions:
+- Desktop control typography also applies in the compact native window.
+  `desktop-controls.css` removes the reference's mobile-browser enlargement of
+  settings inputs/selects and the meeting search field. The original reference
+  stylesheet is retained.
+- The flag is reduced to 20 × 17 CSS pixels; the clickable dropdown remains larger.
 - `Protokoll & Aufgaben`, never `Minuten & Aufgaben` in German.
 - Help uses section navigation on the left and article content on the right. `help.html`
   and `help.css` describe that later layout; they are not an unchanged capture of the
@@ -28,7 +33,7 @@ node frontend/tests/notes-pixel-comparison.cjs
 ```
 
 Playwright/Edge and Python with Pillow must be available. `PYTHON` can override the
-repository Windows virtualenv interpreter. The test compares both 905- and 400-CSS-pixel
+repository Windows virtualenv interpreter. The test compares 905-, 469- and 400-CSS-pixel
 viewports, checks complete element geometry, and demands **zero different RGB pixels**.
 Both screenshots use the same integer scanline crop; only the incomplete fractional
 scanline after the content is excluded. No blur, rescaling, tolerance or UI masking.

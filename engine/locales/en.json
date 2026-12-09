@@ -144,7 +144,7 @@
       "noCalendarData": "No calendar data for this saved meeting."
     },
     "errors": {
-      "processingStopped": "Processing stopped; transcript and quotations erased. Existing minutes remain.",
+      "processingStopped": "Processing stopped; transcript and quotations erased. The existing protocol remains.",
       "alreadyActive": "Meeting notes are already active or shutting down.",
       "rawDiscarded": "Raw transcript discarded; the existing interim notes are kept.",
       "shuttingDown": "Meeting notes are shutting down.",

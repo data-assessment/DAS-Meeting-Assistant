@@ -479,7 +479,7 @@ def test_notes_view_reuses_one_window_and_hides_legacy(notes, monkeypatch):
     window.events.loaded.callback()
     assert presented == [False]
     assert created[0]['hidden'] and not created[0]['on_top'] and not created[0]['focus']
-    assert created[0]['width'] == 400
+    assert created[0]['width'] == 483
     app._on_settings(None, None)
     assert state.notes_view == 'settings'
     app._on_notes_history(None, None)
@@ -539,9 +539,9 @@ def test_notes_fit_is_bounded_and_preserves_hidden_window(notes, monkeypatch):
     state.notes_visible=True
     app._fit_notes_window(9000)
     app._fit_notes_window(9000)
-    assert calls == [(400, 750)]
+    assert calls == [(483, 750)]
     app._fit_notes_window(20)
-    assert calls[-1] == (400, 400)
+    assert calls[-1] == (483, 400)
 
 
 def test_compact_layout_preserves_workspace_width_and_hidden_state(notes, monkeypatch):
@@ -553,13 +553,13 @@ def test_compact_layout_preserves_workspace_width_and_hidden_state(notes, monkey
     state.notes_width = 820
     monkeypatch.setattr(notes_window, 'resize', lambda window, *size: sizes.append(size))
     app._fit_notes_window(320, compact=True)
-    assert not sizes and state.notes_width == 400
+    assert not sizes and state.notes_width == 483
     state.notes_visible = True
     app._fit_notes_window(320, compact=True)
     app._fit_notes_window(320, compact=True)
-    assert sizes == [(400, 368)]
+    assert sizes == [(483, 368)]
     app._fit_notes_window(9000, compact=True, expanded=True)
-    assert sizes[-1] == (400, 440) and not state.notes_expanded
+    assert sizes[-1] == (483, 585) and not state.notes_expanded
     app._fit_notes_window(700, compact=False)
     assert sizes[-1] == (820, 750)
     app._fit_notes_window(960, expanded=True)

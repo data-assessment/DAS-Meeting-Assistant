@@ -269,7 +269,6 @@ function ReviewPanel({ review, visible, current, state, history, configure, refr
       {live && <><span className="notes-time">{elapsed(review.started)}</span><button disabled={actionBusy} onClick={() => void action('/api/stop')}>{t('meeting.stop')}</button><button disabled={actionBusy} onClick={() => void action(`/api/notes/insights/${review.id}/stop-processing`)}>{t('insights.stopProcessing')}</button></>}
       {current && !live && canStart(state) && <button className="notes-start" disabled={actionBusy} onClick={() => void action('/api/start')}>{t('meeting.startNew')}</button>}
     </div>
-    <p className="participant-notice" role="note">{t('insights.participantNotice')}</p>
     <MeetingTitle key={review.id} review={review} refresh={refresh} heading /><div className="meeting-date">{t('meeting.recording')} {new Date(review.started).toLocaleString(uiLocale(), { dateStyle: 'medium', timeStyle: 'short' })}</div>
     <NotesOneNote id={review.id} value={oneNote} complete={complete} ended={!!review.ended} savedLocally={!!review.savedPath && !saveError} revision={review.revision} disabled={edit.saving || edit.blocked || !!saveError || !!connectionError} refresh={refresh}
       storage={state.storagePath} documentName={review.documentName} onFolder={() => void action('/api/notes/open-folder')} />
@@ -529,7 +528,7 @@ function CompactRecorder({ state, review, error, busy, action, expand, configure
       : integration === 'crm' ? <CrmDialog initialTranscriptId={'notes:' + review.id} onClose={closeIntegration} />
       : <div className="meeting-notes compact-onenote"><NotesOneNote key={review.id} id={review.id} value={oneNote} complete={review.phase === 'complete' && !review.busy} ended={!!review.ended} savedLocally={!!review.savedPath && !review.storeError} revision={review.revision} disabled={!exportReady} refresh={refresh} storage={state.storagePath} onFolder={() => void action('/api/notes/open-folder')} openOnMount={oneNote.mode === 'local' && exportReady} /></div>}
   </WorkspaceChrome>
-  const issue = error || state.error || review?.error || review?.warning || review?.storeError
+  const issue = error || state.error || review?.storeError || ((live || processing) && (activeReview?.error || activeReview?.warning))
   const status = live ? t('meeting.status.inProgress') : processing ? t('meeting.status.processing') : canStart(state) ? t('mockup.ready') : t('idle.setUpNotes')
   return <Popup compact storage={state.storagePath} saved="" onFolder={() => {}} footer={null}>
     <section className={'recorder-hero' + (live ? ' is-recording' : '')} aria-label={t('workspace.overview')}>
@@ -553,7 +552,7 @@ function CompactRecorder({ state, review, error, busy, action, expand, configure
         <button disabled={!exportReady} onClick={() => setIntegration('crm')}>{t('compactActions.crm')}</button>
       </div>
     </section>}
-    {!live && <details className="mini-privacy"><summary>{t('workspace.beforeStart')}</summary><p>{t('insights.participantNotice')}</p><p>{t('workspace.audioStartHint')}</p></details>}
+    {!live && <details className="mini-privacy"><summary>{t('workspace.beforeStart')}</summary><p>{t('workspace.audioStartHint')}</p></details>}
     {live && state.currentId && <button className="mini-privacy-stop" disabled={busy} onClick={() => void action(`/api/notes/insights/${state.currentId}/stop-processing`)}>{t('insights.stopProcessing')}</button>}
     {live && <span className="mini-source-hint">{t('workspace.audioActive')}</span>}
   </Popup>
@@ -617,6 +616,9 @@ export function MeetingNotes() {
   const navigation = { refresh, openSettings: state && (visibleScreen !== 'settings' || utility) ? () => { setUtility(null); configure() } : null,
     overview: () => { setUtility(null); setScreen('meeting'); void chooseLayout(true) }, history: () => { setUtility(null); history() }, help: () => setUtility('help'), usage: () => setUtility('usage'),
     compact: visibleScreen === 'meeting' && !utility ? () => void chooseLayout(true, true) : undefined, current: visibleScreen, utility, hidden: !!utility, onboarding: needsSetup }
+  function openProtocol(id: string) {
+    setUtility(null); setMessage(''); setSelected(id); setCompactChoice(false); setScreen('meeting')
+  }
   const historyReviews = state?.reviews.filter(r => (r.title + ' ' + (r.customer || '') + ' ' + new Date(r.started).toLocaleDateString(uiLocale())).toLocaleLowerCase().includes(search.toLocaleLowerCase())) || []
   async function action(url: string) {
     if (actionPending.current) return
@@ -632,7 +634,6 @@ export function MeetingNotes() {
     const heading = !state ? t('idle.connecting') : !state.enabled ? t('idle.setUpNotes') : missing ? managed ? t('idle.setUpDas') : t('idle.azureMissing') : !state.autoStart ? t('idle.autoStartOff') : health ? t('idle.teamsMissing') : state.autoStartSuppressed ? t('idle.paused') : t('idle.ready')
     return <Popup storage={state?.storagePath || ''} onHistory={history} saved={t('idle.fallbackDestination')} onFolder={() => void action('/api/notes/open-folder')} onClose={() => void action('/api/notes/close')}>
       <section className="meeting-welcome"><p className="welcome-eyebrow">DAS Meeting Assistant</p><h1>{state && canStart(state) ? t('workspace.readyTitle') : t('navigation.settings')}</h1><p>{t('workspace.readyDescription')}</p><div className="notes-status"><span className="status-label"><span className="status-dot" />{heading}</span></div></section>
-      <p className="participant-notice" role="note">{t('insights.participantNotice')}</p>
 
       {connectionError || message || state?.error ? <p className="notice" role="alert">{connectionError || message || state?.error}</p> : <p className="quiet">{state?.enabled && !missing && state.autoStart && !health && !state.autoStartSuppressed ? t('idle.hintReady') : state && canStart(state) ? t('idle.hintManual') : t('idle.hintNotReady')}</p>}
       {state && (!state.enabled || missing) ? <button className="primary" onClick={configure}>{t('idle.setUpAccess')}</button>
@@ -668,7 +669,7 @@ export function MeetingNotes() {
         <div className="meeting-list-detail"><MeetingTitle review={r} refresh={refresh} /><p className="quiet">{[new Date(r.started).toLocaleTimeString(uiLocale(), {hour:'2-digit',minute:'2-digit'}),meetingDuration(r,true),r.draft?.tasks?.length ? t('mockup.tasks',{count:r.draft.tasks.length}) : r.draft?.openQuestions?.trim() ? t('mockup.openQuestions',{count:r.draft.openQuestions.split(/\n+/).filter(v=>v.trim()).length}) : ''].filter(Boolean).join(' · ')}</p>
         {(r.error || r.storeError) && <p className="notes-error">{r.storeError ? t('common.notSaved') : t('history.incomplete')}</p>}</div>
         <span className={'meeting-list-status' + (r.storeError || r.error || r.phase !== 'complete' ? ' needs-review' : '')}>{r.onenote?.status === 'saved' ? 'OneNote' : r.storeError || r.error || r.phase !== 'complete' ? t('mockup.review') : t('mockup.local')}</span>
-        <button className="meeting-open" onClick={() => { setSelected(r.id); setScreen('meeting') }}>{t('mockup.openMinutes')}</button></div>)}</div>}
+        <button className="meeting-open" onClick={() => openProtocol(r.id)}>{t('mockup.openMinutes')}</button></div>)}</div>}
       </section>
     </Popup>}
     </div>

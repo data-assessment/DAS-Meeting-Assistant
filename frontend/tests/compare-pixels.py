@@ -7,7 +7,7 @@ from PIL import Image, ImageChops
 root = Path(__file__).resolve().parents[2]
 reports = root / 'reports'
 results = []
-for width in (905, 400):
+for width in (905, 469, 400):
     for name in ('settings', 'meetings', 'recorder', 'usage', 'help'):
         key = f'{name}-{width}'
         reference = Image.open(reports / f'pixel-{key}-reference.png').convert('RGB')
@@ -25,7 +25,7 @@ for width in (905, 400):
                             implementation=actual.size, differentPixels=different,
                             geometryEqual=geometry['reference']==geometry['implementation']))
 (reports / 'pixel-comparison-results.json').write_text(json.dumps(results, indent=2))
-parts = ['<!doctype html><meta charset="utf-8"><title>PR 7 visual comparison</title><style>body{font:14px Segoe UI;margin:24px;color:#203343;background:#f3f6f8}section{margin:28px 0}.pair{display:flex;gap:16px;align-items:start}.pair>div{flex:1;min-width:0}img{max-width:100%;border:1px solid #dce5eb}h2{font-size:18px}</style><h1>PR 7 visual comparison</h1><p>Synthetic data, same Edge renderer, 905 and 400 CSS pixels. Exact RGB comparison, no tolerance. The native title bar and tab bar are outside the content comparison. Help uses the later requested left-section/right-article layout. Fractional final scanlines are excluded from both captures; complete CSS geometry is checked separately.</p>']
+parts = ['<!doctype html><meta charset="utf-8"><title>PR 7 visual comparison</title><style>body{font:14px Segoe UI;margin:24px;color:#203343;background:#f3f6f8}section{margin:28px 0}.pair{display:flex;gap:16px;align-items:start}.pair>div{flex:1;min-width:0}img{max-width:100%;border:1px solid #dce5eb}h2{font-size:18px}</style><h1>PR 7 visual comparison</h1><p>Synthetic data, same Edge renderer, 905, 469 and 400 CSS pixels. Exact RGB comparison, no tolerance. The native title bar and tab bar are outside the content comparison. Help uses the later requested left-section/right-article layout. Fractional final scanlines are excluded from both captures; complete CSS geometry is checked separately.</p>']
 for item in results:
     key=f"{item['page']}-{item['width']}"
     parts.append(f'<section><h2>{html.escape(key)} — {item["differentPixels"]} different pixels</h2><div class="pair"><div>Reference<img src="pixel-{key}-reference.png"></div><div>Implementation<img src="pixel-{key}-implementation.png"></div><div>Difference<img src="pixel-{key}-diff.png"></div></div></section>')

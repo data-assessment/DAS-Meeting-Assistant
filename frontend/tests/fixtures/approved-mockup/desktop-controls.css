@@ -1,0 +1,3 @@
+/* Desktop typography from the rendered full-size mockup; no mobile input enlargement. */
+#das-design-atlas .dense-row input:not([type=checkbox]),#das-design-atlas .dense-row select{font-size:12px}
+#das-design-atlas .search-row input:not([type=checkbox]){font-size:13px}

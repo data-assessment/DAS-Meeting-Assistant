@@ -98,12 +98,12 @@ class AppState:
         self.notes_view_request = 0
         self.notes_mini = True
         self.notes_layout_compact = False
-        self.notes_workspace_width = 400
-        self.notes_width = 400
-        self.notes_compact_width = 400
+        self.notes_workspace_width = 483
+        self.notes_width = 483
+        self.notes_compact_width = 483
         self.notes_expanded = False
         self.notes_size = None
-        self.notes_content_height = 412
+        self.notes_content_height = 537
         self.notes_starting = False
         self.recorder = None                  # engine.audio.MeetingRecorder while active
         self.background_transcription = None  # rolling batch STT session while active
@@ -3768,14 +3768,14 @@ def _show_notes_window(view: str = "meeting", activate: bool = True) -> None:
         try:
             window = webview.create_window(APP_DISPLAY_NAME,
                 url=_ui_url("?view=notes&lang=" + notes_i18n.app_language()),
-                width=400, height=460, min_size=(340, 300), resizable=True,
+                width=483, height=585, min_size=(340, 300), resizable=True,
                 hidden=True, on_top=False, focus=False, text_select=True)
             STATE.notes_window = window
             def loaded():
                 # WinForms can auto-scale the initial bounds again during load.
                 # Apply the intended outer size once, never on tab navigation.
                 from engine.notes_window import resize
-                resize(window, 400, 460)
+                resize(window, 483, 585)
                 _present_notes_window(activate)
             def closing():
                 if STATE.quitting:
@@ -3810,7 +3810,7 @@ def _fit_notes_window(content_height: int, expanded: bool | None = None, compact
     if compact is not None and compact != STATE.notes_layout_compact:
         if compact:
             STATE.notes_workspace_width = STATE.notes_compact_width if STATE.notes_expanded else STATE.notes_width
-            STATE.notes_width = 400
+            STATE.notes_width = 483
         else:
             STATE.notes_width = STATE.notes_workspace_width
             STATE.notes_compact_width = STATE.notes_width
@@ -3828,7 +3828,7 @@ def _fit_notes_window(content_height: int, expanded: bool | None = None, compact
     window = STATE.notes_window
     if not window or not STATE.notes_visible:
         return
-    minimum, maximum = (300, 440) if STATE.notes_layout_compact else (400, 1000 if STATE.notes_expanded else 750)
+    minimum, maximum = (300, 585) if STATE.notes_layout_compact else (400, 1000 if STATE.notes_expanded else 750)
     height = min(maximum, max(minimum, ((content_height + 48 + 7) // 8) * 8))
     size = (STATE.notes_width, height)
     if size == STATE.notes_size:

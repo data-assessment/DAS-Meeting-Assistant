@@ -240,7 +240,7 @@
  .meeting-history-page .meeting-open { grid-column:2; grid-row:2; justify-self:end; font-size:12px; }
  .meeting-history-page .meeting-search-row > button { font-size:12px; }
 }
-.language-switch svg.language-flag { width:24px; height:21px; flex-shrink:0; border-radius:3px; }
+.language-switch svg.language-flag { width:20px; height:17px; flex-shrink:0; border-radius:2px; }
 .reference-settings { font:400 16px/26px 'Segoe UI',Arial,sans-serif; color:#203343; display:flex; flex-direction:column; gap:10px; }
 .meeting-notes .reference-settings .page-heading { padding:0; margin:0; }
 .meeting-notes .reference-settings h1 { font-family:system-ui,'Segoe UI',sans-serif; font-size:19px; font-weight:650; line-height:1.3; margin:0; }
@@ -363,11 +363,15 @@
 .meeting-notes .reference-help .settings-foot button { font:500 12px/18px 'Segoe UI',sans-serif; padding:7px 10px; min-height:0; background:white; border:1px solid #dce5eb; border-radius:8px; color:#203343; }
 @media(max-width:480px){.meeting-notes .notes-content{padding:14px}}
 
-@media(max-width:760px){
- .meeting-notes .reference-settings input:not([type=checkbox]){font-size:16px;height:29px}
- .meeting-notes .reference-settings select{font-size:16px;height:31px}
-}
-@media(max-width:560px){
- .meeting-history-page .history-search{font-size:16px;line-height:1.6}
- .meeting-history-page .meeting-list-status{margin-left:58px}
-}
+/* Desktop controls keep the mockup typography even in a narrow native window.
+   Mobile browser input enlargement is not appropriate for this desktop surface. */
+.meeting-notes button,.workspace-panel button { font:500 12px/1.5 'Segoe UI',sans-serif; }
+.meeting-notes .recorder-navigation button { font:400 11px/1.5 'Segoe UI',sans-serif; }
+.meeting-notes .recorder-navigation button[aria-current=page] { font-weight:600; }
+.meeting-notes .recorder-navigation .language-menu button { font:400 13px/1.5 'Segoe UI',sans-serif; }
+.meeting-notes .recorder-navigation .language-menu button[aria-checked=true] { font-weight:600; }
+.meeting-notes .reference-settings input:not([type=checkbox]) { font:400 12px 'Segoe UI',sans-serif; height:24px; }
+.meeting-notes .reference-settings select { font:400 12px 'Segoe UI',sans-serif; height:26px; }
+.meeting-notes select option { font:inherit; }
+.meeting-history-page .history-search { font:400 13px/1.6 'Segoe UI',sans-serif; }
+@media(max-width:560px){.meeting-history-page .meeting-list-status{margin-left:58px}}
