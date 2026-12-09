@@ -702,5 +702,13 @@
     "title": "Meeting title",
     "save": "Save",
     "cancel": "Cancel"
+  },
+  "mockup": {
+    "prepare": "Prepare next meeting",
+    "minutes": "min",
+    "tasks": "{{count}} tasks",
+    "review": "Review",
+    "local": "Local",
+    "openMinutes": "Open minutes"
   }
 }

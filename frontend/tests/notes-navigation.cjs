@@ -5,6 +5,7 @@ const review={id:'synthetic',title:'Project Atlas',started:'2026-12-09T10:00:00Z
 const state={compact:true,health:'ok',enabled:true,active:false,currentId:null,autoStart:false,error:'',storagePath:'C:/Synthetic',uiView:'meeting',uiRequest:1,usageEnabled:true,options:{managed:true,setupComplete:true,onboardingComplete:true,uiLanguage:'en'},reviews:[review]};const requests=[];
 await page.route('**/api/**',async route=>{const req=route.request(),p=new URL(req.url()).pathname;const body=req.postDataJSON();requests.push({p,body});
 if(p==='/api/notes')return route.fulfill({json:state});
+if(p==='/api/notes/insights/next')return route.fulfill({json:{ok:true,editable:true,context:{title:'',customer:'',project:'',agenda:'',template:'standard',outputLanguage:'de',retainTranscript:false,retainEvidence:false,includeTranscriptInOneNote:false}}});
 if(p.endsWith('/rename')){assert.equal(body.expectedTitle,review.title);review.title=body.title;return route.fulfill({json:{ok:true,saved:true,title:review.title}})}
 if(p==='/api/notes/ui-language')state.options.uiLanguage=body.language;
 if(p==='/api/docs')return route.fulfill({json:{ok:true,docs:[{id:'start',title:'Getting started',summary:'Record and review'},{id:'privacy',title:'Privacy',summary:'Storage and retention'}]}});
@@ -15,7 +16,13 @@ await page.goto(`http://127.0.0.1:${server.address().port}/?view=notes&lang=en`)
 await card.getByRole('button',{name:'Rename meeting',exact:true}).click();await card.getByRole('textbox',{name:'Meeting title'}).fill('New project name');await page.keyboard.press('Escape');assert.equal(requests.filter(r=>r.p.endsWith('/rename')).length,0);
 await card.getByRole('button',{name:'Rename meeting',exact:true}).click();await card.getByRole('textbox',{name:'Meeting title'}).fill('Atlas review');await page.keyboard.press('Enter');await card.getByText('Atlas review',{exact:true}).waitFor();
 await page.screenshot({path:'reports/compact-recorder-updated.png'});
+await page.getByRole('button',{name:'Prepare next meeting',exact:true}).click();
+await page.waitForFunction(()=>document.querySelector('.notes-insights')?.open===true);
+assert(requests.some(r=>r.p==='/api/notes/insights/next'));
+await page.getByRole('button',{name:'Prepare next meeting',exact:true}).click();
 const nav=page.locator('.recorder-navigation');await nav.getByRole('button',{name:'Meetings',exact:true}).click();await page.locator('.history-row').getByText('Atlas review',{exact:true}).waitFor();await page.screenshot({path:'reports/compact-meetings-updated.png'});
+for(const width of [400,830]){await page.setViewportSize({width,height:420});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert(await page.locator('.meeting-date-tile').isVisible());await page.screenshot({path:`reports/mockup-meetings-${width}.png`})}
+
 await nav.getByRole('button',{name:'Help',exact:true}).click();await page.locator('.docs-panel h1').waitFor();await page.locator('.docs-nav').getByRole('button',{name:/Privacy/}).click();await page.locator('.docs-panel').getByRole('heading',{name:'Privacy'}).waitFor();
 for(const width of [400,830]){await page.setViewportSize({width,height:640});const left=await page.locator('.docs-nav').boundingBox(),right=await page.locator('.docs-panel').boundingBox();assert(left.x+left.width<=right.x);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);await page.screenshot({path:`reports/compact-help-${width}.png`})}
 await nav.getByRole('button',{name:'Usage',exact:true}).click();await page.locator('.usage-card').first().waitFor();assert.equal(await page.locator('.usage-card').count(),3);await page.screenshot({path:'reports/compact-usage-updated.png'});

@@ -151,7 +151,7 @@ const serveDist = require('./serve-dist.cjs');
     await page.getByRole('button', {name:'Einstellungen', exact:true}).click();
     await page.getByRole('button', {name:'Zurück zu Meetings', exact:true}).click();
     await page.getByRole('heading', {name:'Meetings', exact:true}).waitFor();
-    await page.locator('.history-row').filter({hasText:'Kickoff'}).getByRole('button',{name:'\u00d6ffnen',exact:true}).click();
+    await page.locator('.history-row').filter({hasText:'Kickoff'}).getByRole('button',{name:'Protokoll \u00f6ffnen',exact:true}).click();
     await page.getByRole('heading', {name:'Kickoff', exact:true}).waitFor();
     await page.getByRole('button', {name:'Einstellungen', exact:true}).click();
     // The common languages are always listed; Community adds "Other …" for e.g. Swiss German.

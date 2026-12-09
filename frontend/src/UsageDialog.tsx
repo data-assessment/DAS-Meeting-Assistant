@@ -33,7 +33,7 @@ function UsageCard({ title, group, kind }: {
   return (
     <section className="usage-card">
       <span>{title}</span>
-      <strong>{value}</strong>
+      <strong>{value}{kind === 'tokens' && <small>Tokens</small>}</strong>
       <small>{tr('toolUI.requests', {count: group.requests})}</small>
       {kind === 'tokens' && (
         <small>{tr('toolUI.tokenBreakdown', {input: integer.format(group.inputTokens), output: integer.format(group.outputTokens)})}</small>
@@ -80,7 +80,7 @@ export function UsageDialog({ onClose }: { onClose: () => void }) {
           <div className="dialog-error"><pre className="dialog-error-text">{error}</pre></div>
         ) : data ? (
           <>
-            <div className="usage-period">{data.period}</div>
+            <div className="usage-period">{/^\d{4}-\d{2}$/.test(data.period) ? new Date(`${data.period}-01T12:00:00Z`).toLocaleDateString(uiLocale(), {month:'long',year:'numeric',timeZone:'UTC'}) : data.period}</div>
             <div className="usage-grid">
               <UsageCard title={tr('toolUI.lLM')} group={data.operations.chat || empty} kind="tokens" />
               <UsageCard title={tr('toolUI.batchTranscription')} group={data.operations.batch_stt || empty} kind="audio" />

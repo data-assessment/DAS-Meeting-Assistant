@@ -702,5 +702,13 @@
     "title": "Meeting-Titel",
     "save": "Speichern",
     "cancel": "Abbrechen"
+  },
+  "mockup": {
+    "prepare": "Nächstes Meeting vorbereiten",
+    "minutes": "Min.",
+    "tasks": "{{count}} Aufgaben",
+    "review": "Prüfen",
+    "local": "Lokal",
+    "openMinutes": "Protokoll öffnen"
   }
 }

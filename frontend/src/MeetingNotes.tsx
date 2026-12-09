@@ -194,6 +194,11 @@ function elapsed(started: string) {
   const seconds = Math.max(0, Math.floor((Date.now() - new Date(started).getTime()) / 1000))
   return `${Math.floor(seconds / 60).toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}`
 }
+function meetingDuration(review: Review) {
+  if (!review.ended) return ''
+  const minutes = Math.max(0, Math.round((Date.parse(review.ended) - Date.parse(review.started)) / 60000))
+  return Number.isFinite(minutes) ? `${minutes} ${t('mockup.minutes')}` : ''
+}
 
 // Part of the notes themselves (edited and saved back into the summary), so the headings
 // follow the meeting's notes language, not the app language.
@@ -507,6 +512,7 @@ function CompactRecorder({ state, review, error, busy, action, expand, configure
   action: (url: string) => Promise<void>; expand: () => void; configure: () => void; history: () => void; refresh: () => Promise<void>
 }) {
   const [integration, setIntegration] = useState<'jira' | 'crm' | 'onenote' | null>(null)
+  const [prepare, setPrepare] = useState(false)
   const live = state.active, activeReview = state.reviews.find(r => r.id === state.currentId), processing = !live && !!activeReview?.busy
   const exportReady = !!review?.ended && !!review.draft && !review.busy && !review.storeError && !error
   const oneNote = review?.onenote || {mode: 'local', status: 'ready'} as OneNoteState
@@ -527,11 +533,12 @@ function CompactRecorder({ state, review, error, busy, action, expand, configure
       {live || canStart(state) ? <><button className={'recorder-control' + (live ? ' recording' : '')} disabled={busy} aria-label={busy ? t('common.pleaseWait') : live ? t('meeting.stop') : t('idle.startNow')} onClick={() => void action(live ? '/api/stop' : '/api/start')}><RecorderIcon recording={live} /></button><span className="hero-caption" aria-hidden="true">{busy ? t('common.pleaseWait') : live ? t('meeting.stop') : t('idle.startNow')}</span></>
         : <button className="primary" onClick={configure}>{t('common.openSettings')}</button>}
     </section>
+    {!live && !processing && <><button className="recorder-prepare" aria-expanded={prepare} onClick={() => setPrepare(!prepare)}>{t('mockup.prepare')}</button>{prepare && <NotesInsights id="next" initiallyOpen />}</>}
     {!review?.ended && <button className="recorder-details-link" onClick={expand}>{t('workspace.expand')}</button>}
     {issue && <p className="notice" role="alert">{issue}</p>}
     {review?.ended && <section className="compact-meeting-actions" aria-label={t('compactActions.label')}>
       <div className="compact-meeting-title"><MeetingTitle key={review.id} review={review} refresh={refresh} /><button className="meeting-switch-icon" aria-label={t('compactActions.change')} title={t('compactActions.change')} onClick={history}>⇄</button></div>
-      <p className="compact-meeting-date">{new Date(review.started).toLocaleString(uiLocale(), {dateStyle:'short',timeStyle:'short'})}</p>
+      <p className="compact-meeting-date">{new Date(review.started).toLocaleDateString(uiLocale())}{meetingDuration(review) && ` · ${meetingDuration(review)}`}</p>
       <div className="compact-action-row">
         <button onClick={expand}>{t('compactActions.minutes')}</button>
         <button disabled={!exportReady} onClick={() => setIntegration('jira')}>{t('compactActions.jira')}</button>
@@ -586,7 +593,6 @@ export function MeetingNotes() {
   const [returnTo, setReturnTo] = useState<{ screen: Screen; selected: string | null }>({ screen: 'meeting', selected: null })
   const history = () => { setMessage(''); setSearch(''); setScreen('history') }
   const configure = () => { setMessage(''); setReturnTo({ screen: screen === 'settings' ? 'meeting' : screen, selected }); setScreen('settings') }
-  const back = () => { setMessage(''); setScreen('meeting'); setSelected(null) }
   const closeSettings = () => { setMessage(''); setScreen(returnTo.screen); setSelected(returnTo.selected) }
   // Set before children render, so every screen of this pass uses the saved app language.
   setAppLanguage(state?.options.uiLanguage)
@@ -642,17 +648,19 @@ export function MeetingNotes() {
       history={history} />)}
     {!compact && visibleScreen === 'meeting' && !state?.reviews.some(r => r.id === displayedId) && idle()}
     {visibleScreen === 'settings' && state && <Settings state={state} back={closeSettings} backTo={returnTo.screen} refresh={refresh} history={history} />}
-    {visibleScreen === 'history' && state && <Popup storage={state.storagePath} saved={t('history.savedNotes')} onFolder={() => void action('/api/notes/open-folder')}>
-      <button className="back" onClick={back}>{t('history.toCurrent')}</button><h1>{t('navigation.allMeetings')}</h1>
-      <label>{t('history.search')}<input className="history-search" type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder={t('history.searchPlaceholder')} /></label>
+    {visibleScreen === 'history' && state && <Popup storage={state.storagePath} saved={t('history.savedNotes')} onFolder={() => void action('/api/notes/open-folder')} footer={null}>
+      <h1>{t('navigation.allMeetings')}</h1>
+      <div className="meeting-search-row"><label>{t('history.search')}<input className="history-search" type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder={t('history.searchPlaceholder')} /></label><button onClick={() => void action('/api/notes/open-folder')}>{t('common.openFolder')}</button></div>
       {message && <p className="notice">{message}</p>}
       {!state.reviews.length && <p className="quiet">{t('history.empty')}</p>}
       {state.reviews.length >= 100 && <p className="quiet">{t('history.last100')}</p>}
       {!!state.reviews.length && !historyReviews.length && <p className="quiet">{t('history.noMatch')}</p>}
-      {historyReviews.map(r => <div className="history-row" key={r.id}><div><MeetingTitle review={r} refresh={refresh} /><p className="quiet">{new Date(r.started).toLocaleString(uiLocale())}</p>
-        <p className="quiet">{r.onenote?.status === 'saved' ? t('history.savedToOneNote') : r.onenote?.mode === 'onenote' ? r.onenote.error || r.onenote.status === 'uncertain' ? t('common.savedLocallyOneNoteUnconfirmed') : t('history.oneNotePending') : r.ended && r.phase === 'complete' && !r.storeError ? t('history.savedOnPc') : t('history.preliminary')}</p>
+      {!!historyReviews.length && <div className="meeting-list">{historyReviews.map(r => <div className="history-row" key={r.id}>
+        <div className="meeting-date-tile" aria-hidden="true"><strong>{new Date(r.started).toLocaleDateString(uiLocale(), {day:'2-digit'})}</strong><span>{new Date(r.started).toLocaleDateString(uiLocale(), {month:'short'})}</span></div>
+        <div className="meeting-list-detail"><MeetingTitle review={r} refresh={refresh} /><p className="quiet">{new Date(r.started).toLocaleTimeString(uiLocale(), {hour:'2-digit',minute:'2-digit'})}{meetingDuration(r) && ` · ${meetingDuration(r)}`}{r.draft?.tasks?.length ? ` · ${t('mockup.tasks', {count:r.draft.tasks.length})}` : ''}</p>
         {(r.error || r.storeError) && <p className="notes-error">{r.storeError ? t('common.notSaved') : t('history.incomplete')}</p>}</div>
-        <button onClick={() => { setSelected(r.id); setScreen('meeting') }}>{t('common.open')}</button></div>)}
+        <span className={'meeting-list-status' + (r.storeError || r.error || r.phase !== 'complete' ? ' needs-review' : '')}>{r.onenote?.status === 'saved' ? 'OneNote' : r.storeError || r.error || r.phase !== 'complete' ? t('mockup.review') : t('mockup.local')}</span>
+        <button className="meeting-open" onClick={() => { setSelected(r.id); setScreen('meeting') }}>{t('mockup.openMinutes')}</button></div>)}</div>}
     </Popup>}
     </div>
   </Navigation.Provider>

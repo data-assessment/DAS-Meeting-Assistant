@@ -9,7 +9,7 @@ type Insights = { privacyPolicy?: {retentionAllowed: boolean; retentionDays: num
     devices: { source: string; device: string; dbfs: number; receiving: boolean }[] } }
 const timestamp = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
 
-export function NotesInsights({ id, visible = true, sourceRequest }: { id: string; visible?: boolean; sourceRequest?: { taskId: string; sequence: number } }) {
+export function NotesInsights({ id, visible = true, sourceRequest, initiallyOpen = false }: { id: string; visible?: boolean; initiallyOpen?: boolean; sourceRequest?: { taskId: string; sequence: number } }) {
   const root = useRef<HTMLDetailsElement>(null)
   const sourcePanel = useRef<HTMLElement>(null)
   const generation = useRef(0)
@@ -21,7 +21,7 @@ export function NotesInsights({ id, visible = true, sourceRequest }: { id: strin
   const [corrected, setCorrected] = useState('')
   const [data, setData] = useState<Insights | null>(null)
   const [form, setForm] = useState<Context | null>(null)
-  const [open, setOpen] = useState(false), [transcript, setTranscript] = useState(false)
+  const [open, setOpen] = useState(initiallyOpen), [transcript, setTranscript] = useState(false)
   const [error, setError] = useState(''), [busy, setBusy] = useState(false), [dirty, setDirty] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [saved, setSaved] = useState(false)
