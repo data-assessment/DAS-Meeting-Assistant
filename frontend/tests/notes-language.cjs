@@ -64,7 +64,7 @@ const serveDist = require('./serve-dist.cjs');
     await alert.waitFor();
     await page.getByRole('heading', {name:'Settings', exact:true}).waitFor();
     // Shown inside the top bar, not over the content below it.
-    const bar = await page.locator('nav.notes-navigation').boundingBox(), box = await alert.boundingBox();
+    const bar = await page.locator('.notes-navigation').boundingBox(), box = await alert.boundingBox();
     assert.ok(box.y >= bar.y && box.y + box.height <= bar.y + bar.height + 1, 'error stays inside the bar');
     assert.deepEqual(saved, ['en']);
     failSave = false;
@@ -146,11 +146,11 @@ const serveDist = require('./serve-dist.cjs');
 
     // Settings opened with the gear return to where they came from, including a meeting picked in the history.
     state.reviews = [{ ...state.reviews[0], id:'m0', title:'Wochenrunde', language:'de' }, state.reviews[0]];
-    await page.getByRole('button', {name:'Alle Meetings', exact:true}).click();
-    await page.getByRole('heading', {name:'Alle Meetings', exact:true}).waitFor();
+    await page.getByRole('button', {name:'Meetings', exact:true}).click();
+    await page.getByRole('heading', {name:'Meetings', exact:true}).waitFor();
     await page.getByRole('button', {name:'Einstellungen', exact:true}).click();
     await page.getByRole('button', {name:'Zurück zu allen Meetings', exact:true}).click();
-    await page.getByRole('heading', {name:'Alle Meetings', exact:true}).waitFor();
+    await page.getByRole('heading', {name:'Meetings', exact:true}).waitFor();
     await page.locator('.history-row').filter({hasText:'Kickoff'}).getByRole('button').click();
     await page.getByRole('heading', {name:'Kickoff', exact:true}).waitFor();
     await page.getByRole('button', {name:'Einstellungen', exact:true}).click();

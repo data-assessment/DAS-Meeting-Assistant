@@ -100,3 +100,16 @@
 
 .das-logo { display:block; width:26px; height:26px; flex-shrink:0; object-fit:contain; }
 .meeting-notes .notes-brand { display:flex; align-items:center; gap:8px; }
+.recorder-navigation { display:flex; flex-wrap:wrap; gap:3px; padding:4px 10px; border-bottom:1px solid #dce5e9; background:white; flex-shrink:0; }
+.meeting-notes .recorder-navigation button { border:0; background:transparent; min-height:28px; padding:5px 7px; font-size:12px; }
+.meeting-notes .recorder-navigation button[aria-current=page] { background:#eaf5f2; color:#087c73; }
+.compact-meeting-actions { margin:10px 0; padding:10px; border:1px solid #dce5e9; border-radius:8px; background:white; }
+.compact-meeting-title { display:flex; align-items:center; gap:6px; font-size:13px; }
+.compact-meeting-title strong { overflow-wrap:anywhere; min-width:0; }
+.meeting-notes .meeting-switch-icon { padding:2px 6px; min-height:28px; flex-shrink:0; border:0; background:transparent; color:#087c73; font-size:19px; }
+.meeting-notes .compact-meeting-date { margin:3px 0 8px; font-size:11px; color:#62727c; }
+.compact-action-row { display:flex; flex-wrap:wrap; gap:5px; }
+.meeting-notes .compact-action-row button { min-height:30px; padding:5px 7px; font-size:12px; }
+.export-meeting-context { padding:8px 16px; border-bottom:1px solid #dce5e9; font-size:13px; overflow-wrap:anywhere; }
+.compact-onenote { padding:12px; overflow:auto; }
+@media(pointer:coarse){.meeting-notes .compact-action-row button,.meeting-notes .meeting-switch-icon,.meeting-notes .recorder-navigation button{min-height:44px}}

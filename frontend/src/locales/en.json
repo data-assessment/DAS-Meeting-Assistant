@@ -126,7 +126,7 @@
   "navigation": {
     "label": "Meeting navigation",
     "appLanguage": "App language",
-    "allMeetings": "All meetings",
+    "allMeetings": "Meetings",
     "settings": "Settings"
   },
   "oneNote": {
@@ -441,8 +441,8 @@
     "back": "Back",
     "navigation": "Workspace navigation",
     "workspace": "Workspace",
-    "overview": "Overview",
-    "meetings": "My meetings",
+    "overview": "Recorder",
+    "meetings": "Meetings",
     "tools": "Tools",
     "preferences": "Audio & settings",
     "help": "Help",
@@ -589,5 +589,14 @@
     "saving": "Saving…",
     "savefailed": "Save failed",
     "loading": "Loading…"
+  },
+  "compactActions": {
+    "label": "Actions for the selected meeting",
+    "change": "Change meeting",
+    "minutes": "Minutes",
+    "jira": "+ Jira ticket",
+    "oneNote": "+ OneNote page",
+    "openOneNote": "Open OneNote",
+    "crm": "+ CRM record"
   }
 }

@@ -135,11 +135,12 @@ function DestinationDialog({ base, value, complete, disabled, onClose, onSaved }
   </dialog>
 }
 
-export function NotesOneNote({ id, value, complete, ended, savedLocally, revision, disabled, refresh, storage, documentName, onFolder }: {
+export function NotesOneNote({ id, value, complete, ended, savedLocally, revision, disabled, refresh, storage, documentName, onFolder, openOnMount = false }: {
+  openOnMount?: boolean;
   storage: string; documentName?: string; onFolder: () => void;
   id: string; value: OneNoteState; complete: boolean; ended: boolean; savedLocally: boolean; revision: number; disabled: boolean; refresh: () => void | Promise<void>
 }) {
-  const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('')
+  const [open, setOpen] = useState(openOnMount), [busy, setBusy] = useState(false), [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const folder = storage.split(/[\\/]/).filter(Boolean).pop() || t('oneNote.storage.defaultFolder')
   const base = `/api/notes/${id}/onenote`

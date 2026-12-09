@@ -44,7 +44,7 @@ const serveDist = require('./serve-dist.cjs');
     assert.equal(await page.locator('input[type=password]').count(), 0);
     assert.equal(await page.getByLabel('Textmodell-Endpunkt', {exact:true}).count(), 0);
     assert.equal(await page.getByRole('button', {name:'Fertig', exact:true}).count(), 0);
-    assert.equal(await page.getByRole('button', {name:'Alle Meetings', exact:true}).count(), 0);
+    assert.equal(await page.getByRole('button', {name:'Meetings', exact:true}).count(), 0);
     assert.equal(await page.locator('summary').count(), 0);
     fs.mkdirSync(path.resolve(__dirname, '../../reports'), {recursive:true});
     await page.screenshot({path:path.resolve(__dirname, '../../reports/managed-signin.png')});
