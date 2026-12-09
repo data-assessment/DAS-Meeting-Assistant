@@ -60,6 +60,7 @@ const serveDist = require('./serve-dist.cjs')
     let releaseGraph, releaseSettings
     const graphGate = new Promise(resolve => { releaseGraph = resolve })
     const settingsGate = new Promise(resolve => { releaseSettings = resolve })
+    let failFirstSettingsRead = true
     let fail = false
     let context = {
       project: '',
@@ -90,6 +91,10 @@ const serveDist = require('./serve-dist.cjs')
       }
       if (p === '/api/settings') {
         await settingsGate
+        if (failFirstSettingsRead) {
+          failFirstSettingsRead = false
+          return route.fulfill({ status: 503, json: { error: 'Synthetic settings read failure' } })
+        }
         return route.fulfill({
           json: {
             ok: true,
@@ -190,11 +195,24 @@ const serveDist = require('./serve-dist.cjs')
     await page.goto(
       `http://127.0.0.1:${server.address().port}/?view=notes&lang=de`,
     )
-    await page.locator('.reference-settings [role=status]').waitFor()
-    assert.equal(await page.locator('.reference-settings input[type=number]').count(),0)
+    const settings = page.locator('.reference-settings')
+    const firstDuration = settings.locator('input[type=number]')
+    await firstDuration.waitFor()
+    const firstPaintField = await firstDuration.elementHandle()
+    assert.equal(await firstDuration.inputValue(), '')
+    assert(await firstDuration.isDisabled())
+    assert(await settings.getByRole('button', { name: 'Speichern' }).isDisabled())
+    assert(await settings.getByRole('button', { name: 'Prüfen' }).isEnabled())
+    assert.equal(await settings.locator('.connection-dense [role=status]').innerText(), '')
+    assert.doesNotMatch(await settings.innerText(), /please wait|bitte warten/i)
     releaseSettings()
+    await settings.getByRole('alert').filter({ hasText: 'Synthetic settings read failure' }).waitFor()
+    assert(await firstDuration.isDisabled())
+    await settings.getByRole('alert').getByRole('button').click()
     await page.locator('.chip-terms span').first().waitFor()
-    const firstDuration = page.locator('.reference-settings input[type=number]')
+    assert(await firstDuration.evaluate((field, original) => field === original, firstPaintField))
+    assert.equal(await settings.getByRole('alert').count(), 0)
+    assert.doesNotMatch(await settings.innerText(), /please wait|bitte warten/i)
     assert.equal(await firstDuration.inputValue(),'90')
     assert(await firstDuration.isEnabled(),'Saved settings should be editable while Graph is checking')
     await firstDuration.fill('135')

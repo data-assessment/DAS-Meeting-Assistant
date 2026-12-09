@@ -58,7 +58,7 @@ export function NotesSettingsHome(p: Props) {
     [],
   )
   const [automatic, setAutomatic] = useState(p.autoStart),
-    [duration, setDuration] = useState('240')
+    [duration, setDuration] = useState('')
   const [terms, setTerms] = useState<string[]>([]),
     [term, setTerm] = useState('')
   const [output, setOutput] = useState(''),
@@ -68,6 +68,7 @@ export function NotesSettingsHome(p: Props) {
   const [retained, setRetained] = useState(false),
     [connected, setConnected] = useState<boolean | undefined>(undefined)
   const [loaded, setLoaded] = useState(false),
+    [loadError, setLoadError] = useState(''),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [saved, setSaved] = useState(false)
@@ -79,6 +80,7 @@ export function NotesSettingsHome(p: Props) {
     template: 'general',
   })
   async function load() {
+    setLoadError('')
     try {
       const [settings, context] = await Promise.all([
         api('/api/settings'),
@@ -100,8 +102,10 @@ export function NotesSettingsHome(p: Props) {
         output: context.context?.outputLanguage || '',
         template: context.context?.template || 'general',
       }
+      return true
     } catch (e) {
-      setError(String(e instanceof Error ? e.message : e))
+      setLoadError(String(e instanceof Error ? e.message : e))
+      return false
     }
   }
   useEffect(() => {
@@ -149,9 +153,9 @@ export function NotesSettingsHome(p: Props) {
         })
       }
       setTerm('')
-      await load()
+      const refreshed = await load()
       p.refresh()
-      setSaved(true)
+      setSaved(refreshed)
     } catch (e) {
       setError(String(e instanceof Error ? e.message : e))
     } finally {
@@ -228,15 +232,14 @@ export function NotesSettingsHome(p: Props) {
           {error}
         </p>
       )}
-      {!loaded ? (error
-        ? <button className="action" onClick={()=>{setError('');void load()}}>{t('common.retry')}</button>
-        : <p className="fine" role="status">{t('common.pleaseWait')}</p>
-      ) : <>
+      {loadError && <p role="alert" className="notice">
+        {loadError} <button className="action" onClick={() => void load()}>{t('common.retry')}</button>
+      </p>}
       {p.active && <p className="notice">{t('settings.changeAfterMeeting')}</p>}
       <fieldset className="dense-section">
         <legend>{title('microsoft')}</legend>
         <div className="connection-dense">
-          <span>{connected === undefined ? t('common.pleaseWait') : '● ' + title(connected ? 'connected' : 'disconnected')}</span>
+          <span role="status">{connected !== undefined && '● ' + title(connected ? 'connected' : 'disconnected')}</span>
           <button
             className="action"
             disabled={busy}
@@ -361,7 +364,8 @@ export function NotesSettingsHome(p: Props) {
         )}
         {row(
           title('notesLanguage'),
-          <select value={output} onChange={(e) => setOutput(e.target.value)}>
+          <select value={loaded ? output : 'pending'} onChange={(e) => setOutput(e.target.value)}>
+            {!loaded && <option value="pending" hidden />}
             <option value="">{t('insights.appLanguage')}</option>
             <option value="de">Deutsch</option>
             <option value="en">English</option>
@@ -370,9 +374,10 @@ export function NotesSettingsHome(p: Props) {
         {row(
           title('template'),
           <select
-            value={template}
+            value={loaded ? template : ''}
             onChange={(e) => setTemplate(e.target.value)}
           >
+            {!loaded && <option value="" hidden />}
             {['project', 'general', 'customer', 'decisions'].map((v) => (
               <option key={v} value={v}>
                 {t(`insights.templates.${v}`)}
@@ -394,6 +399,7 @@ export function NotesSettingsHome(p: Props) {
           <input
             type="checkbox"
             checked={jira}
+            ref={input => { if (input) input.indeterminate = !loaded }}
             onChange={(e) => setJira(e.target.checked)}
           />,
         )}
@@ -425,7 +431,7 @@ export function NotesSettingsHome(p: Props) {
         </div>
         <div className="dense-row">
           <span>{title('fullTranscript')}</span>
-          <strong>{title(retained ? 'retentionOn' : 'retentionOff')}</strong>
+          <strong>{loaded && title(retained ? 'retentionOn' : 'retentionOff')}</strong>
         </div>
         <button className="text-action" onClick={() => setView('privacy')}>
           {title('retention') + ' →'}
@@ -441,10 +447,9 @@ export function NotesSettingsHome(p: Props) {
           disabled={!loaded || busy || p.active}
           onClick={() => void save()}
         >
-          {busy ? t('common.pleaseWait') : t('rename.save')}
+          {t('rename.save')}
         </button>
       </div>
-      </>}
     </div>
   )
 }
