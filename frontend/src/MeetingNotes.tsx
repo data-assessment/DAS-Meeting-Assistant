@@ -565,7 +565,7 @@ function CompactRecorder({ state, review, error, busy, action, expand, configure
     {detailView === 'privacy' && <PrivacySettings reviews={state.reviews} targetId={(activeReview || review)?.id} />}
   </Popup>
   if (prepare) return <Popup saved="" storage={state.storagePath} onFolder={() => {}} footer={null}><MeetingPreparation back={() => setPrepare(false)} /></Popup>
-  if(!live&&!processing&&!state.reviews.length&&!prepared&&canStart(state)) return <Popup saved="" storage={state.storagePath} onFolder={()=>{}} footer={null}><div className="mock-detail recorder-empty"><div className="page-heading"><h1>Recorder</h1></div><section className="surface empty-state"><EmptyStateIcon /><h2>{t('emptyViews.recorder')}</h2><p>{t('emptyViews.recorderHint')}</p><button className="action primary" onClick={()=>{setPrepared(true);setPrepare(true)}}>{t('preparation.title')}</button></section><button className="action" onClick={history}>{t('emptyViews.chooseMeeting')}</button></div></Popup>
+  if(!live&&!processing&&!state.reviews.length&&!prepared&&canStart(state)) return <Popup saved="" storage={state.storagePath} onFolder={()=>{}} footer={null}><div className="mock-detail recorder-empty"><div className="page-heading"><h1>Recorder</h1></div><section className="surface empty-state"><EmptyStateIcon /><h2>{t('emptyViews.recorder')}</h2><p>{t('emptyViews.recorderHint')}</p><button className="action primary" onClick={()=>{setPrepared(true);setPrepare(true)}}>{t('preparation.title')}</button></section></div></Popup>
   const issue = error || state.error || review?.storeError || ((live || processing) && (activeReview?.error || activeReview?.warning))
   const status = live ? t('recorder.live') : processing ? t('meeting.status.processing') : canStart(state) ? t('mockup.ready') : t('idle.setUpNotes')
   return <Popup compact storage={state.storagePath} saved="" onFolder={() => {}} footer={null}>
@@ -638,8 +638,16 @@ export function MeetingNotes() {
   const [returnTo, setReturnTo] = useState<{ screen: Screen; selected: string | null }>({ screen: 'meeting', selected: null })
   const history = () => { setMessage(''); setSearch(''); setScreen('history') }
   const [settingsStart, setSettingsStart] = useState<'home' | 'connections'>('home')
-  const [settingsVisit, setSettingsVisit] = useState(0)
-  const configure = (start: 'home' | 'connections' = 'home') => { setSettingsStart(start); setSettingsVisit(v=>v+1); setMessage(''); setReturnTo({ screen: screen === 'settings' ? 'meeting' : screen, selected }); setScreen('settings') }
+  const configure = (start: 'home' | 'connections' = 'home') => {
+    if (screen === 'settings') {
+      window.dispatchEvent(new CustomEvent('notes:settings-home', {detail: start}))
+      return
+    }
+    setSettingsStart(start)
+    setMessage('')
+    setReturnTo({screen, selected})
+    setScreen('settings')
+  }
   const closeSettings = () => { setMessage(''); setScreen(returnTo.screen); setSelected(returnTo.selected) }
   // Set before children render, so every screen of this pass uses the saved app language.
   setAppLanguage(state?.options.uiLanguage)
@@ -696,7 +704,7 @@ export function MeetingNotes() {
       visible={!compact && !utility && visibleScreen === 'meeting' && review.id === displayedId} current={!selected} configure={configure} refresh={refresh} connectionError={connectionError}
       history={history} />)}
     {!compact && visibleScreen === 'meeting' && !state?.reviews.some(r => r.id === displayedId) && idle()}
-    {visibleScreen === 'settings' && state && <Settings key={settingsVisit} initialView={settingsStart} state={state} back={closeSettings} backTo={returnTo.screen} refresh={refresh} history={history} />}
+    {visibleScreen === 'settings' && state && <Settings initialView={settingsStart} state={state} back={closeSettings} backTo={returnTo.screen} refresh={refresh} history={history} />}
     {visibleScreen === 'history' && state && <Popup storage={state.storagePath} saved={t('history.savedNotes')} onFolder={() => void action('/api/notes/open-folder')} footer={null}>
       <section className="meeting-history-page">
       <h1>{t('navigation.allMeetings')}</h1>

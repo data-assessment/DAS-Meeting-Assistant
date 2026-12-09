@@ -57,6 +57,9 @@ const serveDist = require('./serve-dist.cjs')
       reviews: [review],
     }
     const requests = []
+    let releaseGraph, releaseSettings
+    const graphGate = new Promise(resolve => { releaseGraph = resolve })
+    const settingsGate = new Promise(resolve => { releaseSettings = resolve })
     let fail = false
     let context = {
       project: '',
@@ -85,12 +88,13 @@ const serveDist = require('./serve-dist.cjs')
         if (req.method() === 'POST') context = body
         return route.fulfill({ json: { ok: true, editable: true, context } })
       }
-      if (p === '/api/settings')
+      if (p === '/api/settings') {
+        await settingsGate
         return route.fulfill({
           json: {
             ok: true,
             values: {
-              MAX_RECORDING_MINUTES: '240',
+              MAX_RECORDING_MINUTES: '90',
               STT_DICTIONARY: ['Atlas', 'decídalo'],
               JIRA_ENABLED: true,
               JIRA_SERVICE_DESK_KEY: 'ATLAS',
@@ -98,8 +102,11 @@ const serveDist = require('./serve-dist.cjs')
             schema: [],
           },
         })
-      if (p === '/api/graph/status')
+      }
+      if (p === '/api/graph/status') {
+        await graphGate
         return route.fulfill({ json: { ok: true, connected: true } })
+      }
       if (p === '/api/notes/insights/next')
         return route.fulfill({
           json: {
@@ -183,7 +190,27 @@ const serveDist = require('./serve-dist.cjs')
     await page.goto(
       `http://127.0.0.1:${server.address().port}/?view=notes&lang=de`,
     )
+    await page.locator('.reference-settings [role=status]').waitFor()
+    assert.equal(await page.locator('.reference-settings input[type=number]').count(),0)
+    releaseSettings()
     await page.locator('.chip-terms span').first().waitFor()
+    const firstDuration = page.locator('.reference-settings input[type=number]')
+    assert.equal(await firstDuration.inputValue(),'90')
+    assert(await firstDuration.isEnabled(),'Saved settings should be editable while Graph is checking')
+    await firstDuration.fill('135')
+    releaseGraph()
+    await page.locator('.connection-dense').getByText(/Verbunden/).waitFor()
+    assert.equal(await firstDuration.inputValue(),'135')
+    const nav = page.locator('.recorder-navigation:visible')
+    const countSettingsReads = () => requests.filter(r => r.p === '/api/settings' && !r.body).length
+    const reads = countSettingsReads()
+    const originalField = await firstDuration.elementHandle()
+    await nav.getByRole('button',{name:'Einstellungen',exact:true}).click()
+    await nav.getByRole('button',{name:'Nutzung',exact:true}).click()
+    await nav.getByRole('button',{name:'Einstellungen',exact:true}).click()
+    assert(await firstDuration.evaluate((field,original)=>field===original, originalField))
+    assert.equal(await firstDuration.inputValue(),'135')
+    assert.equal(countSettingsReads(),reads)
     for (const width of [400,469,905]) {
       await page.setViewportSize({width,height:900})
       const fonts=await page.evaluate(()=>{

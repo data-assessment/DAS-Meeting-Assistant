@@ -80,11 +80,9 @@ export function NotesSettingsHome(p: Props) {
   })
   async function load() {
     try {
-      const [settings, context, audio, graph] = await Promise.all([
+      const [settings, context] = await Promise.all([
         api('/api/settings'),
         api('/api/notes/insights/next'),
-        api('/api/notes/devices'),
-        api('/api/graph/status'),
       ])
       const v = settings.values || {}
       setDuration(String(v.MAX_RECORDING_MINUTES ?? 240))
@@ -94,8 +92,6 @@ export function NotesSettingsHome(p: Props) {
       setOutput(context.context?.outputLanguage || '')
       setTemplate(context.context?.template || 'general')
       setRetained(context.context?.retainTranscript === true)
-      setDevices(audio.devices || [])
-      setConnected(graph.connected === true)
       setLoaded(true)
       original.current = {
         duration: String(Number(v.MAX_RECORDING_MINUTES ?? 240)),
@@ -110,6 +106,12 @@ export function NotesSettingsHome(p: Props) {
   }
   useEffect(() => {
     void load()
+    void check()
+    let mounted = true
+    api('/api/notes/devices').then(result => {
+      if (mounted) setDevices(result.devices || [])
+    }).catch(e => { if (mounted) setError(e.message) })
+    return () => { mounted = false }
   }, [])
   async function save() {
     setBusy(true)
@@ -157,6 +159,9 @@ export function NotesSettingsHome(p: Props) {
     }
   }
   async function returnHome() {
+    if (view === 'home') return
+    setView('home')
+    if (!['context', 'privacy', 'advanced'].includes(view)) return
     try {
       const [settings, context] = await Promise.all([
         api('/api/settings'),
@@ -171,13 +176,12 @@ export function NotesSettingsHome(p: Props) {
     } catch (e) {
       setError(String(e instanceof Error ? e.message : e))
     }
-    setView('home')
   }
   async function connect() {
     setBusy(true)
     try {
       await api('/api/sign-in', {})
-      await load()
+      await check()
     } catch (e) {
       setError(String(e instanceof Error ? e.message : e))
     } finally {
@@ -203,10 +207,13 @@ export function NotesSettingsHome(p: Props) {
     </label>
   )
   useEffect(() => {
-    const home = () => { void returnHome() }
+    const home = (event: Event) => {
+      if ((event as CustomEvent).detail === 'connections') setView('connections')
+      else void returnHome()
+    }
     window.addEventListener('notes:settings-home', home)
     return () => window.removeEventListener('notes:settings-home', home)
-  }, [])
+  }, [view])
   const withBack = (element: ReactNode) => isValidElement(element) ? cloneElement(element as ReactElement<{back:()=>void}>, {back:()=>void returnHome()}) : element
   if (view !== 'home') return <>
     {view==='connections'?<ConnectionsPage advanced={()=>setView('advanced')}/>:view === 'context' ? withBack(p.context) : view === 'privacy' ? p.privacy : view === 'audio' ? withBack(p.diagnostics) : view==='advanced'?p.advanced:view==='onenote'?p.oneNote:<><button className="text-action" onClick={()=>void returnHome()}>{title('backSettings')}</button>{view === 'onenote' ? p.oneNote : p.advanced}</>}
@@ -221,6 +228,10 @@ export function NotesSettingsHome(p: Props) {
           {error}
         </p>
       )}
+      {!loaded ? (error
+        ? <button className="action" onClick={()=>{setError('');void load()}}>{t('common.retry')}</button>
+        : <p className="fine" role="status">{t('common.pleaseWait')}</p>
+      ) : <>
       {p.active && <p className="notice">{t('settings.changeAfterMeeting')}</p>}
       <fieldset className="dense-section">
         <legend>{title('microsoft')}</legend>
@@ -241,7 +252,7 @@ export function NotesSettingsHome(p: Props) {
             {title('signIn')}
           </button>
         </div>
-        <p className="fine">{title(connected ? 'available' : 'signInHint')}</p>
+        <p className="fine">{connected === undefined ? '\u00a0' : title(connected ? 'available' : 'signInHint')}</p>
       </fieldset>
       <fieldset
         className="dense-section"
@@ -300,6 +311,7 @@ export function NotesSettingsHome(p: Props) {
             onChange={(e) => setForm({ ...form, mic: e.target.value })}
           >
             <option value="">{title('default')}</option>
+            {form.mic && !devices.some(d => !d.loopback && d.name === form.mic) && <option value={form.mic}>{form.mic}</option>}
             {devices
               .filter((d) => !d.loopback)
               .map((d) => (
@@ -432,6 +444,7 @@ export function NotesSettingsHome(p: Props) {
           {busy ? t('common.pleaseWait') : t('rename.save')}
         </button>
       </div>
+      </>}
     </div>
   )
 }
