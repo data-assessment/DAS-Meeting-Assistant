@@ -91,7 +91,19 @@ const serveDist = require('./serve-dist.cjs')
               JIRA_ENABLED: true,
               JIRA_SERVICE_DESK_KEY: 'ATLAS',
             },
-            envInfo:{managedBuild:currentCase==='advanced-managed'},secretsSet:{AOAI_API_KEY:currentCase==='advanced'},schema: currentCase==='advanced-managed'?[{group:'Meeting and transcription',fields:[{key:'MAX_RECORDING_MINUTES',label:'Maximum duration',type:'number'}]}]:currentCase==='advanced'?[{group:'Azure OpenAI — primary connection',fields:['AOAI_ENDPOINT','AOAI_API_VERSION','AOAI_API_KEY'].map(key=>({key,label:key,type:'text'}))},{group:'Summary',fields:[{key:'SUMMARY_MODELS',label:'Models',type:'list'}]}]:[],
+            envInfo:{managedBuild:currentCase==='advanced-managed'},
+            secretsSet:{AOAI_API_KEY:currentCase==='advanced'},
+            schema:currentCase.startsWith('advanced') ? [
+              {group:'Microsoft sign-in (Graph)',fields:[]},
+              {group:'Meeting and transcription', fields:[{key:'MAX_RECORDING_MINUTES',label:'Maximum duration',type:'number'}]},
+              {group:'Summary', fields:[{key:'SUMMARY_LANGUAGE',type:'text',label:'Summary language'}]},
+              {group:'OneNote', fields:[{key:'ONENOTE_ENABLED',type:'bool',label:'Enable OneNote'}]},
+              {group:'Jira', fields:[{key:'JIRA_ENABLED',type:'bool',label:'Enable Jira'}]},
+              {group:'Dynamics 365 CRM', fields:[{key:'CRM_ENABLED',type:'bool',label:'Enable Dynamics'}]},
+              {group:'Local storage and recording', fields:[{key:'AUDIO_DIR',type:'text',label:'Recordings folder'}]},
+              ...(currentCase === 'advanced' ? [{group:'Azure OpenAI — primary connection',fields:[
+                {key:'AOAI_ENDPOINT',type:'text',label:'Endpoint'}, {key:'AOAI_API_KEY',type:'secret',label:'API key'}]}] : []),
+            ] : [],
           },
         })
       if(p==='/api/jira/status')return route.fulfill({json:{ok:true,connected:false}})
@@ -129,33 +141,13 @@ const serveDist = require('./serve-dist.cjs')
       }
       if (p === '/api/notes/ui-language')
         state.options.uiLanguage = body.language
-      if (p === '/api/docs')
-        return route.fulfill({
-          json: {
-            ok: true,
-            docs: [
-              {
-                id: 'start',
-                title: 'Getting started',
-                summary: 'Record and review',
-              },
-              {
-                id: 'privacy',
-                title: 'Privacy',
-                summary: 'Storage and retention',
-              },
-            ],
-          },
-        })
-      if (p.startsWith('/api/docs/'))
-        return route.fulfill({
-          json: {
-            ok: true,
-            content: p.endsWith('privacy')
-              ? '# Privacy\nMinutes and tasks are saved.\n- Full transcript retention is off by default.'
-              : '# Getting started\nInform participants before recording.\n- Start recording\n- Review minutes and tasks\n- Choose an export destination',
-          },
-        })
+      if (p === '/api/docs') {
+        const lang = new URL(req.url()).searchParams.get('lang')
+        const dir = path.resolve(__dirname, '../../docs/app', lang === 'de' ? 'de' : '')
+        const docs = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'))
+        for (const doc of docs) doc.content = fs.readFileSync(path.join(dir, doc.id + '.md'), 'utf8')
+        return route.fulfill({ json: { ok: true, docs } })
+      }
       if (p === '/api/usage/summary') {
         const group = {
           requests: 12,
@@ -279,7 +271,7 @@ const serveDist = require('./serve-dist.cjs')
           await page.locator(name==='usage' ? '.usage-card' : '.empty-state').first().waitFor()
         }
 
-        if(id==='16'){await page.getByRole('button',{name:'Erweiterte Einstellungen',exact:true}).click();await page.locator(name==='advanced' ? '.advanced-page .model-row' : '.advanced-page .notice').first().waitFor()}
+        if(id==='16'){await page.getByRole('button',{name:'Erweiterte Einstellungen',exact:true}).click();await page.locator('.advanced-page .advanced-disclosure').first().waitFor()}
         if(id==='14'){await page.getByRole('button',{name:'Verbindungen',exact:true}).click();await page.locator('.connections-page').waitFor();await page.waitForTimeout(100)}
         if(id==='8'){await page.getByRole('button',{name:'Nächstes Meeting vorbereiten',exact:true}).click();await page.getByRole('button',{name:'Outlook-Termin wählen →',exact:true}).click();await page.locator('.calendar-page').waitFor()}
         if(['9','10','11'].includes(id)){const label=id==='9'?'+ OneNote-Seite':id==='10'?'+ Jira-Ticket':'+ CRM-Eintrag';await page.getByRole('button',{name:label,exact:true}).click();await page.locator('.'+name+'-page').waitFor();if(id==='9')await page.getByRole('button',{name:'Seite in OneNote erstellen',exact:true}).waitFor();if(id==='10'){await page.getByRole('button',{name:'Themen erkennen',exact:true}).click();await page.getByRole('button',{name:'Ticketentwürfe erstellen',exact:true}).click();await page.getByRole('heading',{name:'Ticket 1',exact:true}).waitFor()}await page.waitForTimeout(100)}
@@ -300,6 +292,7 @@ const serveDist = require('./serve-dist.cjs')
           await page.waitForFunction(() => document.documentElement.lang === 'en')
           await page.waitForFunction(() => !document.querySelector('.language-toggle[aria-disabled="true"]'))
         }
+        if (name === 'help') await page.locator('.docs-panel').getByRole('heading', {name:language === 'de' ? 'Erste Schritte' : 'Getting started',exact:true}).waitFor()
         if (emptyRecorder) {
           const nav = page.locator('.recorder-navigation:visible')
           const tabs = state.options.uiLanguage === 'en'

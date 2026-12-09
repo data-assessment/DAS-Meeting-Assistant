@@ -43,6 +43,14 @@ const post = (url: string, body: unknown = {}) => request(url, body)
 function MeetingTitle({ review, refresh, heading = false }: { review: Review; refresh: () => void; heading?: boolean }) {
   const [editing, setEditing] = useState(false), [value, setValue] = useState('')
   const [original, setOriginal] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('')
+  const pencil = useRef<HTMLButtonElement>(null)
+  const restoreFocus = useRef(false)
+  useEffect(() => {
+    if (!editing && restoreFocus.current) {
+      pencil.current?.focus({preventScroll:true})
+      restoreFocus.current = false
+    }
+  }, [editing])
   async function save() {
     setBusy(true); setError('')
     try {
@@ -52,13 +60,20 @@ function MeetingTitle({ review, refresh, heading = false }: { review: Review; re
       setEditing(false)
     } catch (e) { setError(errorText(e)) } finally { setBusy(false) }
   }
-  return <div className="meeting-title-editor">{editing ? <form onSubmit={e => { e.preventDefault(); void save() }}>
-    <input autoFocus aria-label={t('rename.title')} maxLength={200} value={value} disabled={busy}
-      onChange={e => setValue(e.target.value)} onKeyDown={e => { if (e.key === 'Escape' && !busy) setEditing(false) }} />
-    <button type="submit" disabled={busy || !value.trim()}>{t('rename.save')}</button>
-    <button type="button" disabled={busy} onClick={() => setEditing(false)}>{t('rename.cancel')}</button>
-  </form> : <>{heading ? <h1>{review.displayTitle || review.title}</h1> : <strong>{review.title}</strong>}<button className="meeting-switch-icon" aria-label={t('rename.action')} title={t('rename.action')}
-    onClick={() => { setValue(review.title); setOriginal(review.title); setError(''); setEditing(true) }}>✎</button></>}
+  return <div className="meeting-title-editor">
+    <div className="meeting-title-line">
+      <span className="meeting-title-display" aria-hidden={editing || undefined} style={{ visibility:editing ? 'hidden' : undefined }}>
+        {heading ? <strong role="heading" aria-level={1}>{review.displayTitle || review.title}</strong> : <strong>{review.title}</strong>}
+        <button ref={pencil} className="meeting-switch-icon title-pencil" aria-label={t('rename.action')} title={t('rename.action')}
+          onClick={() => { setValue(review.title); setOriginal(review.title); setError(''); restoreFocus.current = true; setEditing(true) }}>✎</button>
+      </span>
+      {editing && <form className="title-inline-form" onSubmit={e => { e.preventDefault(); if (!busy && value.trim()) void save() }}>
+        <input autoFocus aria-label={t('rename.title')} maxLength={200} value={value} disabled={busy}
+          onChange={e => setValue(e.target.value)} onKeyDown={e => { if (e.key === 'Escape' && !busy) setEditing(false) }} />
+        <button type="submit" disabled={busy || !value.trim()} aria-label={t('rename.save')} title={t('rename.save')}>✓</button>
+        <button type="button" disabled={busy} onClick={() => setEditing(false)} aria-label={t('rename.cancel')} title={t('rename.cancel')}>×</button>
+      </form>}
+    </div>
     {editing && error && <span className="notes-error" role="alert">{error}</span>}
   </div>
 }
@@ -530,7 +545,7 @@ function CommunitySettings({ state, back, refresh }: SettingsProps) {
 }
 
 function UtilityPage({ kind, close, usageAvailable, directEntra, connections }: { kind: 'help' | 'usage'; close: () => void; usageAvailable: boolean; directEntra: boolean; connections: () => void }) {
-  return kind === 'help' ? <DocsDialog onClose={close} /> : <UsageDialog onClose={close} available={usageAvailable} directEntra={directEntra} onConnections={connections} embedded />
+  return kind === 'help' ? <DocsDialog /> : <UsageDialog onClose={close} available={usageAvailable} directEntra={directEntra} onConnections={connections} embedded />
 }
 
 function CompactRecorder({ state, visible, review, error, busy, action, openProtocol, configure, refresh }: {

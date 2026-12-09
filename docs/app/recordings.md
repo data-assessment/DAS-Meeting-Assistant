@@ -1,17 +1,13 @@
-# Recordings and Retry
+# Reprocess a recording
 
-The app records WAV files while a meeting is active. These files are used as input for local speech-to-text transcription.
+## Check whether audio exists
 
-## Cleanup
+The default Meeting Notes mode keeps protocols and tasks. It does not keep a WAV for replay. A saved protocol or a retained text transcript cannot recreate the original audio.
 
-After a successful transcription, the source WAV file is deleted automatically. If transcription fails, the WAV file is kept so it can be retried.
+## Reprocess a saved WAV
 
-## Retry transcription
+In recording mode, select **Retry transcription** when a saved recording is available. Select its file and language, choose whether to generate a summary and confirm. The app sends the selected file to the configured service and queues a job.
 
-The **Retry transcription** action appears only when the recordings folder contains saved WAV files.
+## Why the list is empty
 
-When you start a retry, the retry dialog closes and the queued transcription job appears in the main window.
-
-## Transcript folder
-
-When saved transcripts exist, use **Transcripts folder** in the main dialog to open their local folder in File Explorer.
+In Meeting Notes mode the reprocessing list is empty. In recording mode a failed job may leave its WAV available for retry; successful processing can remove the source file. To correct wording in an existing protocol, open **Meetings**, open the protocol and edit its summary.

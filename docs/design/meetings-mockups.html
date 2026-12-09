@@ -39,6 +39,7 @@ html[lang=en]{--flag:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3d
 .details-card .labelbar{margin:0 0 5px}.details-card dl{display:grid;grid-template-columns: minmax(72px,auto) 1fr;gap:5px 10px;margin:6px 0}.details-card dt{color:var(--muted);font-size:12px}.details-card dd{margin:0;white-space:pre-line;overflow-wrap:anywhere}
 .variant-priority .meeting-form{display:grid;gap:8px}.meeting-form label{display:grid;gap:3px;font-size:12px;font-weight:600}.meeting-form input,.meeting-form textarea,.meeting-form select{min-width:0;width:100%;font:400 14px "Segoe UI",sans-serif;border:1px solid #b9ccc3;border-radius:6px;padding:6px 8px;background:white}.meeting-form textarea{resize:vertical;min-height:49px}.form-actions{justify-content:flex-end;flex-wrap:wrap}.form-actions .primary,.variant-priority .primary{background:var(--teal);color:white}.form-actions .danger{color:#fff;background:#973d34}.follow-status{font-size:12px;color:#18614e;margin:5px 0}.follow-status:empty{display:none}
 .variant-priority h2,.row-tools b{overflow-wrap:anywhere}.review-preview{margin:7px 0}.review-preview p{white-space:pre-line;overflow-wrap:anywhere}
+.nav .settings-link{padding:5px 6px;text-decoration:none;color:inherit;border-radius:6px}.nav .settings-link:hover{background:#e8f3ef}
 </style>
 <header class="studio"><b>DAS Design Studio</b><span id="galleryTitle"></span></header>
 <main><aside><h1 id="conceptTitle"></h1><nav class="concepts" id="concepts" aria-label="Entwürfe"></nav><p class="note" id="description"></p><label class="control"><span id="pageLabel"></span><select id="pageChoice"></select></label><label class="control"><span id="stateLabel"></span><select id="stateChoice"></select></label></aside>
@@ -51,7 +52,7 @@ const $ = id => document.getElementById(id);
 const concepts = ['timeline','ledger','priority','split','daybook'];
 const pages = ['meetings','summary','tasks'];
 const priorityDesign = concepts.indexOf('priority');
-const screensFor = index => index === priorityDesign ? [...pages,'details'] : pages;
+const screensFor = index => index === priorityDesign ? ['meetings','details','summary','tasks'] : pages;
 const gallery = concepts.flatMap((_,index)=>screensFor(index).map(screen=>({index,screen})));
 const names = [['Zeitlinie','Timeline'],['Kompaktliste','Compact list'],['Nachfassen','Follow-up'],['Geteilte Ansicht','Split view'],['Tagesmappe','Daybook']];
 const descriptions = [
@@ -88,7 +89,8 @@ function save(){if(location.hash!==address())location.hash=address();else render
 function move(p,id=meeting){page=p;meeting=id;cleanView();save()}
 function button(a,label,cls='',attrs=''){return '<button type="button" class="'+cls+'" data-act="'+a+'" '+attrs+'>'+label+'</button>'}
 function choose(v,label,active){return button(v,label,'','aria-pressed="'+active+'"')}
-function tabbar(m){return '<div class="tabs">'+choose('page-summary',pt()[1],page==='summary')+choose('page-tasks',pt()[2]+' · '+(empty?0:m.tasks.length),page==='tasks')+(design===priorityDesign?choose('page-details','Details',page==='details'):'')+'</div>'}
+function tabbar(m){return '<div class="tabs">'+(design===priorityDesign?choose('page-details','Details',page==='details'):'')+choose('page-summary',pt()[1],page==='summary')+choose('page-tasks',pt()[2]+' · '+(empty?0:m.tasks.length),page==='tasks')+'</div>'}
+function screenTitle(id){return {meetings:pt()[0],summary:pt()[1],tasks:pt()[2],details:'Details'}[id]}
 function date(n){
  if(typeof n==='string')return n?new Intl.DateTimeFormat(lang,{day:'numeric',month:'short',year:n.slice(0,4)==='2026'?undefined:'numeric'}).format(new Date(n+'T12:00:00')):tr('Ohne Frist','No due date');
  return lang==='de'?n+'. Dez.': 'Dec '+n;
@@ -234,9 +236,9 @@ function followDetail(m){
  return toolbar+'<div class="detail-head"><h2>'+esc(followTitle(meeting))+'</h2><span class="meta">'+meta(m)+' · '+m.client+'</span></div>'+tabbar(m)+'<div class="follow-status" role="status">'+esc(notice)+'</div>'+body;
 }
 function options(values,labels,current){return values.map((v,i)=>'<option value="'+v+'" '+(v===current?'selected':'')+'>'+labels[i]+'</option>').join('')}
-function render(){closeMenu(false);document.documentElement.lang=lang;$('galleryTitle').textContent=tr('Meetings · Interaktiver Vergleich','Meetings · Interactive comparison');$('conceptTitle').textContent=tr('Entwürfe vergleichen','Compare designs');$('description').textContent=tx(descriptions[design]);$('concepts').innerHTML=names.map((n,i)=>choose('design-'+i,'<small>'+String(i+1).padStart(2,'0')+'</small><b>'+tx(n)+'</b>',i===design)).join('');$('pageLabel').textContent=tr('Ansicht','Screen');$('stateLabel').textContent=tr('Beispieldaten','Sample data');$('pageChoice').innerHTML=options(screensFor(design),pt(),page);$('stateChoice').innerHTML=options(['standard','empty'],[tr('Mit Einträgen','Populated'),tr('Leerzustand','Empty state')],empty?'empty':'standard');
- $('appbar').innerHTML='<span>Recorder</span>'+button('list','Meetings','current')+'<span>'+tr('Einstellungen','Settings')+'</span><span>'+tr('Hilfe','Help')+'</span><span>'+tr('Nutzung','Usage')+'</span><label class="langpick"><select id="language" aria-label="Deutsch / English">'+options(['de','en'],['Deutsch','English'],lang)+'</select></label>';
- $('screen').className='screen variant-'+concepts[design];$('screen').innerHTML=page==='meetings'?list():detail();$('count').textContent=(galleryIndex()+1)+' / '+gallery.length+' · '+tx(names[design])+' · '+pt()[screensFor(design).indexOf(page)];$('sample').textContent=tr('Interaktiver Entwurf mit Beispieldaten. Änderungen gelten nur in diesem Fenster.','Interactive prototype with sample data. Changes last only in this window.');}
+function render(){closeMenu(false);document.documentElement.lang=lang;$('galleryTitle').textContent=tr('Meetings · Interaktiver Vergleich','Meetings · Interactive comparison');$('conceptTitle').textContent=tr('Entwürfe vergleichen','Compare designs');$('description').textContent=tx(descriptions[design]);$('concepts').innerHTML=names.map((n,i)=>choose('design-'+i,'<small>'+String(i+1).padStart(2,'0')+'</small><b>'+tx(n)+'</b>',i===design)).join('');$('pageLabel').textContent=tr('Ansicht','Screen');$('stateLabel').textContent=tr('Beispieldaten','Sample data');$('pageChoice').innerHTML=options(screensFor(design),screensFor(design).map(screenTitle),page);$('stateChoice').innerHTML=options(['standard','empty'],[tr('Mit Einträgen','Populated'),tr('Leerzustand','Empty state')],empty?'empty':'standard');
+ $('appbar').innerHTML='<span>Recorder</span>'+button('list','Meetings','current')+'<a class="settings-link" href="settings-comparison.html?lang='+lang+'">'+tr('Einstellungen','Settings')+'</a><span>'+tr('Hilfe','Help')+'</span><span>'+tr('Nutzung','Usage')+'</span><label class="langpick"><select id="language" aria-label="Deutsch / English">'+options(['de','en'],['Deutsch','English'],lang)+'</select></label>';
+ $('screen').className='screen variant-'+concepts[design];$('screen').innerHTML=page==='meetings'?list():detail();$('count').textContent=(galleryIndex()+1)+' / '+gallery.length+' · '+tx(names[design])+' · '+screenTitle(page);$('sample').textContent=tr('Interaktiver Entwurf mit Beispieldaten. Änderungen gelten nur in diesem Fenster.','Interactive prototype with sample data. Changes last only in this window.');}
 function galleryIndex(){return gallery.findIndex(entry=>entry.index===design&&entry.screen===page)}
 function step(by){const entry=gallery[(galleryIndex()+by+gallery.length)%gallery.length];design=entry.index;move(entry.screen)}
 function modal(html){$('dialogText').innerHTML=html;$('dialog').showModal()}
@@ -302,7 +304,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]'),a=
  if(a==='follow-cancel'){if(fromList){fromList=false;move('meetings')}else setPanel('');return}
  if(a==='confirm-delete'){removed.add(recordKey(meeting));move('meetings');return}
  if(a.startsWith('design-')){design=Number(a.slice(7));if(!screensFor(design).includes(page))page='summary';cleanView();save()}
- else if(a.startsWith('open-'))move('summary',Number(a.slice(5)));
+ else if(a.startsWith('open-'))move(design===priorityDesign?'details':'summary',Number(a.slice(5)));
  else if(a.startsWith('peek-')){meeting=Number(a.slice(5));render()}
  else if(a.startsWith('page-'))move(a.slice(5));
  else if(a==='list')move('meetings');

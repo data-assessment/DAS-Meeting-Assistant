@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings · DAS Meeting Assistant</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eaf0ed;color:#17333d;font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+header,main{max-width:1180px;margin:auto;padding:16px 22px}header{display:flex;align-items:center;gap:12px;border-bottom:1px solid #c4d2cb}
+header a{margin-right:auto}a{color:#076d62}h1{font-size:23px;margin:0}h2{font-size:16px;margin:0}h3{font-size:14px;margin:0}p{margin:5px 0}
+main{display:grid;grid-template-columns:minmax(0,600px) minmax(0,1fr);gap:22px;align-items:start}
+.cap{margin:0 0 7px;font-size:13px;font-weight:600;color:#466057}.window,.reference{border:1px solid #bccfc5;border-radius:10px;overflow:hidden;background:#f5f8f6}.window{box-shadow:0 8px 26px #17372d10}
+.chrome,.tabs,.bar,.actions,.meters{display:flex;align-items:center;gap:7px}.chrome{height:32px;background:#fff;padding:0 12px;font-size:12px}.chrome img{width:16px;height:16px}
+.tabs{background:#fff;border-block:1px solid #dae3dd;flex-wrap:wrap;font-size:12px;padding:5px 8px;color:#516c6b}.tabs>*{padding:4px 6px}.tabs b{background:#e2f1eb;border-radius:6px;color:#086356}.tabs a{text-decoration:none}.tabs .lang-picker{position:relative;display:flex;align-items:center;gap:4px;margin-left:auto;color:#536975}.lang-picker img{width:24px;height:15px}.lang-picker select{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.lang-picker:focus-within{outline:2px solid #087c73;border-radius:4px}
+button,select,input,textarea{font:inherit;color:inherit}button,select,input:not([type=checkbox]),textarea{border:1px solid #bdcec5;border-radius:6px;background:white;padding:5px 8px}
+button{cursor:pointer}button:hover,a:hover{background:#e5f1eb}button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid #167d6b;outline-offset:2px}
+.body{padding:12px;min-height:388px}.bar{justify-content:space-between;margin-bottom:8px}.actions{flex-wrap:wrap}.primary{background:#086f63;color:white;border-color:#086f63}.primary:hover{background:#06594f}.primary:disabled{background:#dce7e1;color:#586e62;border-color:#cdd9d0;cursor:default}
+.topics{display:flex;flex-wrap:wrap;gap:4px;margin:7px 0 10px}.topics button{font-size:12px;padding:4px 7px}.topics [aria-pressed=true]{background:#e0eee6;border-color:#82ad9b;color:#134e3f}
+.card{padding:10px;background:#fff;border:1px solid #d1ded6;border-radius:8px;margin:7px 0}.card h2{margin-bottom:6px}
+.field{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:center;gap:10px;margin:5px 0;font-size:13px}.field>*{min-width:0}.field select,.field input:not([type=checkbox]),.field textarea{width:100%}.field input[type=checkbox]{justify-self:end;width:16px;height:16px;accent-color:#086f63}.field textarea{resize:vertical;min-height:45px}
+.state{color:#186553;background:#e6f4ea;padding:2px 6px;border-radius:5px;font-size:12px}.sub{color:#4e675d;font-size:12px}.bar .sub{white-space:nowrap}.meters{flex-wrap:wrap;margin-top:8px}.meters meter{width:78px;margin-left:4px}
+.reference{background:white;padding:13px}.reference article{padding:9px 0;border-bottom:1px solid #e0e7e2}.reference article:last-of-type{border-bottom:0}.reference img{max-width:100%;height:auto}.reference details{margin-top:8px}.reference summary{cursor:pointer;color:#086f63}
+.footer{margin:8px 0 0;color:#52675c;font-size:12px}.status{color:#186553;font-size:12px;min-height:18px}
+@media(max-width:820px){main{grid-template-columns:1fr;max-width:620px;gap:12px}header,main{padding:10px}.body{padding:10px}.tabs{gap:1px}.field{gap:6px}}
+</style>
+<header><a id="back"></a><span>DAS Design Studio</span></header>
+<main><section><p class="cap" id="proposal"></p><div class="window"><div class="chrome"><img src="../../favicon.ico" alt="">DAS Meeting Assistant</div><div class="tabs" id="tabs"></div><form class="body" id="settings"><div class="bar"><h1 id="heading"></h1><div class="actions"><button type="button" id="discard" hidden></button><button class="primary" type="submit" id="save"></button></div></div><nav class="topics" id="topics"></nav><div id="fields"></div><output class="status" id="status"></output></form></div><p class="footer" id="foot"></p></section>
+<section><p class="cap" id="comparison"></p><div class="reference"><h2 id="topic"></h2><article><h3>Voice Transcriber 0.32.0</h3><p id="voice"></p></article><article><h3>DAS Meeting Assistant · PR #7</h3><p id="today"></p></article><article><h3 id="newTitle"></h3><p id="idea"></p></article><div id="original"></div></div></section></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+let lang=new URLSearchParams(location.search).get('lang')==='en'?'en':'de';
+const t=(de,en)=>lang==='en'?en:de,tx=pair=>t(...pair);
+const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const categories={
+ audio:[['Meeting & Audio','Meeting & audio'],['In den Einstellungen lassen sich Mikrofon und Wiedergabegerät wählen und vorab testen. Während der Aufnahme zeigt der Recorder zwei Pegel.','Settings lets you select the microphone and speaker and test both before a meeting. Recorder shows both levels during capture.'],['Auf der kompakten Startseite stehen Mikrofon und PC-Wiedergabe. Die gesonderte Audio-Diagnose zeigt Pegel während des Meetings oder einen letzten Stand.','The compact home has a microphone picker and system-audio switch. A separate diagnostics page shows meeting levels or a previous snapshot.'],['Beide Geräte und den Test an einem Ort anzeigen.','Put both device selectors and their test together.']],
+ protocol:[['Protokoll','Protocol'],['Zusammenfassung und Ausgabesprache stehen zusammen. Die Erkennungssprache und das Wörterbuch sind separat.','Summary generation and output language sit together. Recognition language and the dictionary are separate.'],['Protokollsprache, Vorlage, Begriffe und Unternehmenskontext sind verfügbar. Die Erkennungssprache gehört zum Audio.','Protocol language, template, vocabulary and company context are available. Recognition language belongs to audio.'],['Sprache und Vorlage als Protokollvorgaben anzeigen. Gemeinsame Begriffe und Hintergrund darunter bearbeiten.','Show language and template as protocol defaults, with shared vocabulary and background directly below.']],
+ integrations:[['Integrationen','Integrations'],['OneNote bündelt Notizbuch, Abschnitt und SharePoint-Sites. Jira und Dynamics zeigen ihre Zielvorgaben zusammen mit dem Verbindungsstatus.','OneNote groups notebook, section and SharePoint sites. Jira and Dynamics show destination defaults beside connection status.'],['Die kompakte Ansicht zeigt wenige Integrationsfelder. Weitere Felder sind in den erweiterten Einstellungen vorhanden. Verbindungen hat eine eigene Seite.','The compact view exposes a few integration fields. Advanced settings already contains more. Connections is a separate page.'],['Eine Integration auswählen und Status, Ziel und Vorgaben direkt zusammen prüfen.','Pick a service to review its connection, destination and defaults in one place.']],
+ privacy:[['Speicher & Datenschutz','Storage & privacy'],['Der lokale Speicherbereich enthält Transkriptordner, Aufnahmeordner und die Wartezeit für den Stillehinweis.','Local storage groups the transcript folder, recordings folder and silence prompt delay.'],['Im Protokoll-Modus werden Protokoll und Aufgaben gespeichert. Für Transkript und Quellen gelten eigene Aufbewahrungseinstellungen. Ordner und Stillehinweis stehen in den erweiterten Einstellungen.','Meeting Notes saves protocols and tasks. Transcript and evidence retention have separate controls. Folders and the silence prompt are in Advanced settings.'],['Gespeicherte Inhalte zuerst nennen. Einstellungen für WAV-Aufnahmen nur im passenden Modus anzeigen.','Show what is saved first. Show WAV recording preferences only for the relevant mode.']]
+};
+const defaults={minutes:240,recognition:'de-en',mic:'default',playback:true,speaker:'default',automatic:false,output:'app',template:'general',terms:'Atlas',background:'',onenote:true,book:'Projekt Atlas',section:'Meetings',sites:'https://example.sharepoint.com/sites/Atlas',jira:true,site:'https://example.atlassian.net',key:'ATLAS',issue:'Task',org:'',prefix:'',crm:false,url:'https://example.crm4.dynamics.com',subject:'',connected:{onenote:true,jira:true,crm:false},retain:false,mode:'notes',silence:120};
+let saved=structuredClone(defaults),draft=structuredClone(saved),service='onenote',testing=false,dirty=false;
+let group=Object.hasOwn(categories,location.hash.slice(1))?location.hash.slice(1):'audio';
+function input(key,label,type='text',opts=[]){
+ const val=draft[key];let control;
+ if(type==='select')control='<select name="'+key+'">'+opts.map(([id,text])=>'<option value="'+id+'" '+(val===id?'selected':'')+'>'+esc(text)+'</option>').join('')+'</select>';
+ else if(type==='area')control='<textarea name="'+key+'">'+esc(val)+'</textarea>';
+ else if(type==='check')control='<input name="'+key+'" type="checkbox" '+(val?'checked':'')+'>';
+ else control='<input name="'+key+'" type="'+type+'" '+(type==='number'?'min="0" step="1"':'')+' value="'+esc(val)+'">';
+ return '<label class="field"><span>'+label+'</span>'+control+'</label>';
+}
+const card=(title,body)=>'<section class="card"><h2>'+title+'</h2>'+body+'</section>';
+const btn=(id,label)=>'<button type="button" data-do="'+id+'">'+label+'</button>';
+function audio(){const devices=[['default',t('Windows-Standard','Windows default')],['headset','USB Headset']];
+ return card(t('Audioquellen','Audio sources'),input('mic',t('Mikrofon','Microphone'),'select',devices)+input('playback',t('PC-Wiedergabe erfassen','Capture system audio'),'check')+(draft.playback?input('speaker',t('Wiedergabegerät','Playback device'),'select',devices):'')+btn('test',testing?t('Test beenden','Stop test'):t('Geräte testen','Test devices'))+(testing?'<div class="meters"><span>'+t('Mikrofon','Mic')+' <meter min="-60" max="0" value="-20"></meter></span>'+(draft.playback?'<span>'+t('Wiedergabe','Speaker')+' <meter min="-60" max="0" value="-35"></meter></span>':'')+'<small>'+t('Beispielpegel','Sample levels')+'</small></div>':''))+
+ card('Meeting',input('minutes',t('Maximale Dauer (Min.)','Maximum duration (min)'),'number')+input('recognition',t('Erkennungssprache','Recognition language'),'select',[['de-en','Deutsch + English'],['de','Deutsch'],['en','English']])+input('automatic',t('Automatisch starten','Start automatically'),'check'))}
+function protocol(){return card(t('Protokollvorgaben','Protocol defaults'),input('output',t('Protokollsprache','Protocol language'),'select',[['app',t('App-Sprache','App language')],['de','Deutsch'],['en','English']])+input('template',t('Vorlage','Template'),'select',[['general',t('Allgemein','General')],['project',t('Projekt','Project')],['customer',t('Kunde','Customer')],['decisions',t('Beschlüsse','Decisions')]]))+
+ card(t('Unternehmenskontext','Company context'),input('terms',t('Begriffe (einer je Zeile)','Terms (one per line)'),'area')+input('background',t('Hintergrund','Background'),'area'))}
+const services={onenote:'OneNote',jira:'Jira',crm:'Dynamics 365'};
+function integrations(){const enabled=draft[service],connected=draft.connected[service];
+ const labels={onenote:t('OneNote-Seite anbieten','Offer OneNote page'),jira:t('Jira-Ticket anbieten','Offer Jira ticket'),crm:t('CRM-Telefonanruf anbieten','Offer CRM phone call')};
+ const fields={onenote:()=>input('book',t('Notizbuch','Notebook'))+input('section',t('Abschnitt','Section'))+input('sites',t('SharePoint-Sites','SharePoint sites'),'area'),jira:()=>input('site','Site','url')+input('key',t('Projektschlüssel','Project key'))+input('issue',t('Vorgangstyp','Issue type'))+input('org',t('Organisationsfeld-ID','Organizations field ID'))+input('prefix',t('Titelpräfix','Title prefix')),crm:()=>input('url',t('Dataverse-URL','Dataverse URL'),'url')+input('subject',t('Betreffpräfix','Subject prefix'))};
+ return '<div class="topics">'+Object.entries(services).map(([id,name])=>'<button type="button" data-service="'+id+'" aria-pressed="'+(id===service)+'">'+name+'</button>').join('')+'</div>'+card(services[service],input(service,labels[service],'check')+
+ '<div class="bar"><span class="state">'+(connected?t('Verbunden','Connected'):t('Nicht verbunden','Disconnected'))+'</span><div class="actions">'+btn('check',t('Prüfen','Check'))+btn('connect',connected?t('Trennen','Disconnect'):t('Verbinden','Connect'))+'</div></div>'+(enabled?fields[service]():''));
+}
+function privacy(){const notes=draft.mode==='notes';
+ return card(t('Gespeicherte Inhalte','Stored content'),input('mode',t('Ansicht für Modus','Preview mode'),'select',[['notes',t('Protokoll-Modus','Meeting Notes')],['record',t('Aufnahmemodus','Recording mode')]])+
+ (notes?'<p>'+t('Auf diesem PC: Protokoll und Aufgaben.','Saved on this PC: protocol and tasks.')+'</p>'+input('retain',t('Vollständiges Transkript aufbewahren','Retain full transcript'),'check'):'<p>'+t('Gespeicherte WAV-Dateien können erneut verarbeitet werden.','Saved WAV recordings can be reprocessed.')+'</p>'))+
+ card(t('Lokaler Speicher','Local storage'),notes?'<p>'+t('Meeting-Protokolle','Meeting protocols')+' · Meeting-Notizen</p>':'<p>'+t('Transkriptordner','Transcript folder')+' · transcripts</p><p>'+t('Aufnahmeordner','Recordings folder')+' · recordings</p>'+input('silence',t('Stillehinweis nach Sekunden','Silence prompt after seconds'),'number'))}
+function draw(){
+ document.documentElement.lang=lang;const title=t('Einstellungen','Settings'),c=categories[group];
+ $('heading').textContent=title;$('proposal').textContent=t('DAS Meeting Assistant · Klickbarer Entwurf','DAS Meeting Assistant · Interactive proposal');
+ $('comparison').textContent=t('Vergleich der Einstellungen','Settings comparison');$('newTitle').textContent=t('Entwurf','Proposal');
+ $('back').textContent='← '+t('Zurück zu Meetings','Back to Meetings');$('back').href='meetings-mockups.html#design=priority&page=meetings&lang='+lang;
+ $('tabs').innerHTML='<span>Recorder</span><a href="'+$('back').getAttribute('href')+'">Meetings</a><b>'+title+'</b><span>'+t('Hilfe','Help')+'</span><span>'+t('Nutzung','Usage')+'</span><label class="lang-picker"><img alt="" src="../../frontend/src/assets/flag-'+lang+'.svg"><span aria-hidden="true">⌄</span><select id="lang" aria-label="Deutsch / English"><option value="de">Deutsch</option><option value="en">English</option></select></label>';$('lang').value=lang;
+ $('topics').innerHTML=Object.entries(categories).map(([id,v])=>'<button type="button" data-group="'+id+'" aria-pressed="'+(group===id)+'">'+tx(v[0])+'</button>').join('');
+ $('fields').innerHTML=({audio,protocol,integrations,privacy})[group]();$('topic').textContent=tx(c[0]);$('voice').textContent=tx(c[1]);$('today').textContent=tx(c[2]);$('idea').textContent=tx(c[3]);
+ const ref=group==='integrations'?service:group==='privacy'?'storage':group;
+ $('original').innerHTML='<figure style="margin:10px 0"><img src="voice-settings-'+ref+'.png" alt="'+esc(t('Originalansicht mit Beispieldaten','Original view with sample data')+' · '+(services[ref]||tx(c[0])))+'"><figcaption class="sub">Voice Transcriber 0.32.0 · '+t('Originalansicht mit Beispieldaten','Original view with sample data')+'</figcaption></figure>';
+ $('discard').textContent=t('Verwerfen','Discard');$('discard').hidden=!dirty;
+ $('save').textContent=t('Speichern','Save');$('save').disabled=!dirty;$('status').textContent='';$('foot').textContent=t('Entwurf mit Beispieldaten. Änderungen gelten nur in diesem Fenster.','Prototype with sample data. Changes last only in this window.');
+}
+document.addEventListener('input',e=>{const el=e.target;if(!el.name||!(el.name in draft))return;draft[el.name]=el.type==='checkbox'?el.checked:el.value;dirty=true;$('discard').hidden=false;$('save').disabled=false;$('status').textContent=''});
+document.addEventListener('change',e=>{const el=e.target;if(el.id==='lang'){lang=el.value;history.replaceState(null,'','?lang='+lang+'#'+group);draw();$('lang').focus()}
+ else if(['mode','playback',...Object.keys(services)].includes(el.name)){draw();document.querySelector('[name="'+el.name+'"]')?.focus()}});
+document.addEventListener('click',e=>{const el=e.target.closest('button');if(!el)return;
+ if(el.id==='discard'){draft=structuredClone(saved);dirty=false;draw();document.querySelector('[data-group="'+group+'"]').focus()}
+ if(el.dataset.group){if(!$('settings').reportValidity())return;group=el.dataset.group;testing=false;history.replaceState(null,'','#'+group);draw();document.querySelector('[data-group="'+group+'"]').focus()}
+ if(el.dataset.service){if(!$('settings').reportValidity())return;service=el.dataset.service;draw();document.querySelector('[data-service="'+service+'"]').focus()}
+ if(el.dataset.do==='test'){testing=!testing;draw();document.querySelector('[data-do="test"]').focus()}
+ if(el.dataset.do==='connect'){draft.connected[service]=!draft.connected[service];dirty=true;draw();document.querySelector('[data-do="connect"]').focus()}
+ if(el.dataset.do==='check')$('status').textContent=draft.connected[service]?t('Demo-Verbindung verfügbar.','Demo connection available.'):t('Keine Demo-Verbindung eingerichtet.','No demo connection configured.');
+});
+$('settings').onsubmit=e=>{e.preventDefault();saved=structuredClone(draft);dirty=false;draw();$('status').textContent=t('Im Entwurf gespeichert.','Saved in this prototype.')};
+draw();
+</script></html>

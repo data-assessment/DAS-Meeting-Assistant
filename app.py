@@ -1908,9 +1908,10 @@ async def close_docs_window() -> dict:
     return {"ok": True}
 
 
-def _docs_index() -> list[dict]:
+def _docs_index(directory=None) -> list[dict]:
+    directory = directory or DOCS_DIR
     try:
-        docs = json.loads((DOCS_DIR / "index.json").read_text(encoding="utf-8"))
+        docs = json.loads((directory / "index.json").read_text(encoding="utf-8"))
     except Exception as exc:
         print("could not read documentation index:", exc)
         return []
@@ -1926,20 +1927,28 @@ def _docs_index() -> list[dict]:
 
 
 @api.get("/api/docs")
-async def docs_index() -> dict:
-    docs = _docs_index()
+async def docs_index(lang: str = "en", include_content: bool = False) -> dict:
+    directory = DOCS_DIR / "de" if lang == "de" else DOCS_DIR
+    docs = _docs_index(directory)
     if not docs:
         return {"ok": False, "error": "documentation unavailable"}
+    if include_content:
+        for doc in docs:
+            try:
+                doc["content"] = (directory / (doc["id"] + ".md")).read_text(encoding="utf-8")
+            except OSError:
+                pass  # The remaining topics stay usable if one bundled file is missing.
     return {"ok": True, "docs": docs}
 
 
 @api.get("/api/docs/{doc_id}")
-async def docs_page(doc_id: str) -> dict:
-    allowed = {item["id"] for item in _docs_index()}
+async def docs_page(doc_id: str, lang: str = "en") -> dict:
+    directory = DOCS_DIR / "de" if lang == "de" else DOCS_DIR
+    allowed = {item["id"] for item in _docs_index(directory)}
     if doc_id not in allowed:
         return {"ok": False, "error": "document not found"}
     try:
-        content = (DOCS_DIR / f"{doc_id}.md").read_text(encoding="utf-8")
+        content = (directory / f"{doc_id}.md").read_text(encoding="utf-8")
     except Exception as exc:
         print("could not read documentation page:", doc_id, exc)
         return {"ok": False, "error": "document unavailable"}

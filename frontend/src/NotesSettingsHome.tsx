@@ -188,6 +188,22 @@ export function NotesSettingsHome(p: Props) {
         api('/api/settings'),
         api('/api/notes/insights/next'),
       ])
+      if (view === 'advanced') {
+        // Refresh overlapping fields without discarding edits already made on the home screen.
+        const previous = original.current
+        const v = settings.values || {}
+        const next = {
+          duration: String(Number(v.MAX_RECORDING_MINUTES ?? 240)),
+          crm: v.CRM_ENABLED === true || v.CRM_ENABLED === 'true',
+          jira: v.JIRA_ENABLED === true || v.JIRA_ENABLED === 'true',
+          project: String(v.JIRA_SERVICE_DESK_KEY || ''),
+        }
+        setDuration(current => current === previous.duration ? next.duration : current)
+        setCrm(current => current === previous.crm ? next.crm : current)
+        setJira(current => current === previous.jira ? next.jira : current)
+        setProject(current => current === previous.project ? next.project : current)
+        original.current = {...previous,...next}
+      }
       setTerms(
         Array.isArray(settings.values?.STT_DICTIONARY)
           ? settings.values.STT_DICTIONARY

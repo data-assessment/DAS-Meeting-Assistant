@@ -1,5 +1,5 @@
 import { AtlasIcon } from './AtlasIcon'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { t } from './i18n'
 import { RetryTranscriptionDialog } from './RetryTranscriptionDialog'
 
@@ -54,9 +54,9 @@ function ListEditor({ field, items, onChange }: {
       {items.map((it, i) => (
         <div className="list-row" key={i}>
           <span className="list-item">
-            <input className="list-edit" type="text" value={it}
+            <input className="list-edit" aria-label={fieldLabel(field) + ' ' + (i + 1)} type="text" value={it}
               onChange={(e) => update(i, e.target.value)} />
-            {isModelList && i === 0 && <em className="list-default"> · default</em>}
+            {isModelList && i === 0 && <em className="list-default"> · {t('advancedPanel.default')}</em>}
           </span>
           <span className="list-actions">
             <button className="mini" disabled={i === 0} onClick={() => move(i, -1)} title={t('advancedText.moveup')}>↑</button>
@@ -66,7 +66,7 @@ function ListEditor({ field, items, onChange }: {
         </div>
       ))}
       <div className="list-add">
-        <input type="text" value={draft} placeholder={placeholder} onChange={(e) => setDraft(e.target.value)}
+        <input type="text" aria-label={placeholder} value={draft} placeholder={placeholder} onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} />
         <button className="mini" onClick={add} disabled={!draft.trim()}>{t('advancedText.add')}</button>
       </div>
@@ -101,7 +101,7 @@ function FieldInput({ field, value, secretSet, onChange }: {
     case 'secret':
       return (
         <input type="password" value={String(value ?? '')} onChange={(e) => onChange(e.target.value)}
-          placeholder={secretSet ? '•••••••• (set — blank keeps it)' : 'not set'} />
+          placeholder={secretSet ? t('advancedPanel.saved') : t('advancedBrowser.unset')} />
       )
     case 'number':
       return <input type="number" value={String(value ?? '')} onChange={(e) => onChange(e.target.value)} />
@@ -332,12 +332,10 @@ function JiraConnect() {
     <div className="jira-connect">
       <span className="jira-status">
         {st.connected
-          ? `● Connected (${st.mode || 'local'})`
+          ? t('denseSettings.connected')
           : st.configured
-            ? `○ Not connected (${st.mode || 'local'})`
-            : st.mode === 'central'
-              ? '○ Central Jira broker is not configured'
-              : '○ Save Client ID + Secret first, then reopen'}
+            ? t('denseSettings.disconnected')
+            : t(st.mode === 'central' ? 'advancedText.configurethecentralJirabrokerfirst' : 'advancedText.saveJiraClientIDandSecretfirst')}
       </span>
       <span className="settings-buttons">
         <button className="ghost" onClick={refresh} disabled={busyNow}>{busy === 'refresh' ? t('advancedText.refreshing') : t('advancedText.refresh')}</button>
@@ -351,6 +349,69 @@ function JiraConnect() {
 }
 
 
+const sectionNames: Record<string, string> = {
+  'Meeting and transcription': 'meeting', 'Meeting detection': 'meeting', 'Audio capture': 'meeting',
+  'Transcription — batch': 'meeting', 'Live transcript — realtime': 'meeting', Summary: 'meeting',
+  OneNote: 'exports', Jira: 'exports', 'Dynamics 365 CRM': 'exports',
+  'Local storage and recording': 'storage', 'Output & server': 'storage',
+}
+
+function hasConnection(group: string) {
+  return ['Microsoft sign-in (Graph)', 'Jira', 'Dynamics 365 CRM'].includes(group)
+}
+
+function AdvancedGroups({ schema, values, secretsSet, query, update }: {
+  schema: Group[]; values: Values; secretsSet: Record<string, boolean>; query: string; update: (key: string, value: Val) => void
+}) {
+  const [expanded, setExpanded] = useState('')
+  const prefix = useId()
+  const words = query.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean)
+  const matches = (text: string) => words.every(word => text.toLocaleLowerCase().includes(word))
+  const sections = ['meeting', 'exports', 'storage', 'services'].map(id => {
+    const title = t(`advancedBrowser.${id}`)
+    const groups = schema.filter(g => (sectionNames[g.group] || 'services') === id && g.group !== 'Managed service')
+      .map(group => {
+        const heading = groupLabel(group.group)
+        const context = title + ' ' + heading
+        const fields = group.fields.filter(field => isVisible(field, values)
+          && matches(context + ' ' + fieldLabel(field) + ' ' + field.key))
+        return { name: group.group, heading, fields, connection: hasConnection(group.group) && matches(context) }
+      }).filter(group => group.fields.length || group.connection)
+    return {id, title, groups}
+  }).filter(section => section.groups.length)
+  const retryTitle = t('retryPage.title')
+  const showRetry = matches(retryTitle)
+  return <>
+    {sections.map(section => <section key={section.id} className="advanced-section">
+      <h2>{section.title}</h2>
+      <div className="advanced-index">{section.groups.map(group => {
+        const open = !!words.length || expanded === group.name
+        const groupId = prefix + group.name.replace(/[^a-zA-Z0-9]/g, '')
+        return <div key={group.name} className="advanced-entry">
+          {words.length ? <h3>{group.heading}</h3> : <button className="advanced-disclosure" aria-expanded={open} aria-controls={groupId}
+            onClick={()=>setExpanded(open ? '' : group.name)}>
+            {group.heading}<span className="advanced-chevron" aria-hidden="true" />
+          </button>}
+          <div id={groupId} hidden={!open} className="advanced-controls">
+            {open && group.fields.map(field => {
+              const props = {field, value: values[field.key], secretSet: !!secretsSet[field.key], onChange: (v: Val) => update(field.key, v)}
+              return field.type === 'list' ? <fieldset className="advanced-list" key={field.key}>
+                <legend>{fieldLabel(field)}</legend><FieldInput {...props}/>
+              </fieldset> : <label key={field.key} className={'advanced-field ' + (field.type === 'textarea' ? 'long-field' : '')} title={field.help}>
+                <span>{fieldLabel(field)}{field.restart && <small>{t('advancedBrowser.restart')}</small>}</span><FieldInput {...props}/>
+              </label>
+            })}
+            {open && group.connection && <div className="advanced-connection">
+              {group.name === 'Jira' ? <JiraConnect/> : group.name === 'Dynamics 365 CRM' ? <CrmConnect/> : <GraphConnect/>}
+            </div>}
+          </div>
+        </div>
+      })}</div>
+    </section>)}
+    {!sections.length && !showRetry && <p role="status">{t('settingsDesign.noResults')}</p>}
+  </>
+}
+
 export function SettingsPanel({ onClose, compact = false }: { onClose: () => void; compact?:boolean }) {
   const [schema, setSchema] = useState<Group[]>([])
   const [values, setValues] = useState<Values>({})
@@ -360,57 +421,83 @@ export function SettingsPanel({ onClose, compact = false }: { onClose: () => voi
   const [loaded, setLoaded] = useState(false)
   const [query, setQuery] = useState('')
   const [retryOpen, setRetryOpen] = useState(false)
+  const [initial, setInitial] = useState<Values>({})
+  const [saving, setSaving] = useState(false)
+  const [loadAttempt, setLoadAttempt] = useState(0)
 
   useEffect(() => {
-    fetch('/api/settings').then((r) => r.json()).then((d) => {
+    const controller = new AbortController()
+    setStatus('')
+    fetch('/api/settings', {signal: controller.signal}).then(r => {
+      if (!r.ok) throw Error()
+      return r.json()
+    }).then(d => {
+      if (controller.signal.aborted) return
+      if (!Array.isArray(d.schema)) throw Error()
+      setInitial(d.values || {})
       setSchema(d.schema || [])
       setValues(d.values || {})
       setSecretsSet(d.secretsSet || {})
       setEnvInfo(d.envInfo || {})
       setLoaded(true)
-    }).catch(() => setStatus(t('advancedText.failedtoloadsettings')))
-  }, [])
+    }).catch(() => { if (!controller.signal.aborted) setStatus(t('advancedText.failedtoloadsettings')) })
+    return () => controller.abort()
+  }, [loadAttempt])
 
   const set = (k: string, v: Val) => setValues((s) => ({ ...s, [k]: v }))
 
+  const changes = Object.fromEntries(Object.entries(values).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(initial[key])))
+  const dirty = Object.keys(changes).length > 0
   const save = () => {
+    if (saving || !loaded) return
+    setSaving(true)
     setStatus(t('advancedText.saving'))
     fetch('/api/settings', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ values }),
+      body: JSON.stringify({ values: compact ? changes : values }),
     })
       .then((r) => r.json())
       .then((d) => {
         if (!d.ok) { setStatus(d.error || t('advancedText.savefailed')); return }
-        if (d.restartNeeded) setStatus(`Saved. Restart to apply: ${(d.restartKeys || []).join(', ')}`)
+        if (d.restartNeeded) {
+          const clean = {...values}
+          const savedSecrets = {...secretsSet}
+          for (const field of schema.flatMap(g => g.fields)) {
+            if (field.type === 'secret' && clean[field.key]) {
+              savedSecrets[field.key] = true
+              clean[field.key] = ''
+            }
+          }
+          setValues(clean)
+          setInitial(clean)
+          setSecretsSet(savedSecrets)
+          setStatus(t('advancedBrowser.restartSaved', {keys:(d.restartKeys || []).join(', ')}))
+        }
         else onClose()  // applied live — close
       })
       .catch(() => setStatus(t('advancedText.savefailed')))
+      .finally(() => setSaving(false))
   }
 
   if (compact && retryOpen) return <RetryTranscriptionDialog embedded onClose={()=>setRetryOpen(false)} />
-  const visibleGroups = schema.filter(g => matchesGroup(g, query))
-  const showRetry = t('retryPage.title').toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())
-  const primaryGroup = visibleGroups.find(g => g.group === 'Azure OpenAI — primary connection')
-  const modelField = visibleGroups.flatMap(g => g.fields).find(f => f.key === 'SUMMARY_MODELS' && isVisible(f,values))
-  const models = Array.isArray(values.SUMMARY_MODELS) ? values.SUMMARY_MODELS : []
-  if(compact) return <div className="mock-detail advanced-page">{loaded && envInfo.managedBuild && <section className="notice" role="status"><AtlasIcon name="info" /><div><h3>{t('profileNotice.managed')}</h3><div>{t('profileNotice.managedHint')}</div></div></section>}<div className="page-heading compact-page-heading"><h1>{t('detail.advancedTitle')}</h1><button className="action primary" disabled={!loaded} onClick={save}>{t('detail.saveSettings')}</button></div><div className="search-row"><label className="grow">{t('detail.searchSetting')}<input type="search" placeholder={t('detail.advancedSearch')} value={query} onChange={e=>setQuery(e.target.value)}/></label></div>
-    {!loaded&&<p role="status">{t('advancedText.loading')}</p>}
-    {loaded&&!!query&&!visibleGroups.length&&!showRetry&&<section className="surface empty-state"><h2>{t('settingsDesign.noResults')}</h2></section>}
-    {primaryGroup && <section className="surface"><h2>{t('advancedPanel.primary')}</h2><div className="form-grid">
-      {(['AOAI_ENDPOINT','AOAI_API_VERSION','AOAI_API_KEY'] as const).map((key,i)=>{
-        const field=primaryGroup.fields.find(f=>f.key===key)
-        if (!field || !isVisible(field,values)) return null
-        return <label key={key} className={i===2?'full':''}>{t(['advancedPanel.endpoint','advancedPanel.version','advancedPanel.key'][i])}<input type={i===2?'password':'text'} value={String(values[key]||'')} placeholder={i===2&&secretsSet[key]?t('advancedPanel.saved'):undefined} onChange={e=>set(key,e.target.value)}/></label>
-      })}
-    </div></section>}
-    {modelField && <section className="surface"><div className="section-title"><h2>{t('advancedPanel.models')}</h2><span className="pill">{t('advancedPanel.first')}</span></div>
-      {models.map((model,i)=><div className="model-row" key={i}><span>{String(i+1).padStart(2,'0')}</span><b>{model}</b>{i===0?<span className="pill good">{t('advancedPanel.default')}</span>:<button className="text-action" onClick={()=>{const next=models.slice();[next[i-1],next[i]]=[next[i],next[i-1]];set('SUMMARY_MODELS',next)}}>{t('advancedPanel.up')}</button>}</div>)}
-      <p className="fine">{t('advancedPanel.fallback')}</p></section>}
-    {showRetry && <button className="text-action" onClick={()=>setRetryOpen(true)}>{t('retryPage.title')}</button>}
-    {visibleGroups.length>0 && <details className="surface advanced-all" open={query.trim()?true:undefined}><summary>{t('advancedPanel.storage')}</summary>
-    {visibleGroups.map((g,index)=><details className="surface" open={index===0||!!query} key={g.group}><summary>{groupLabel(g.group)}</summary><div className="form-grid">{g.fields.filter(f=>isVisible(f,values)).map(f=><label key={f.key} className={['list','textarea','secret'].includes(f.type)?'full':f.type==='bool'?'check':''}>{fieldLabel(f)}<FieldInput field={f} value={values[f.key]} secretSet={!!secretsSet[f.key]} onChange={v=>set(f.key,v)}/>{f.help&&<small>{f.help}</small>}</label>)}</div>{g.group==='Microsoft sign-in (Graph)'&&<GraphConnect/>}{g.group==='Jira'&&<JiraConnect/>}{g.group==='Dynamics 365 CRM'&&<CrmConnect/>}{g.group==='Managed service'&&<p>{t('settingsDesign.managedHint')}</p>}</details>)}</details>}
-    {status&&<p role="status">{status}</p>}</div>
+  const showRetry = query.trim().toLocaleLowerCase().split(/\s+/).every(word => t('retryPage.title').toLocaleLowerCase().includes(word))
+  if (compact) return <div className="mock-detail advanced-page">
+    <div className="page-heading compact-page-heading">
+      <h1>{t('detail.advancedTitle')}</h1>
+      <button className="action primary" disabled={!loaded || saving || !dirty} onClick={save}>{t('rename.save')}</button>
+    </div>
+    {loaded && envInfo.managedBuild && <p className="managed-caption"><AtlasIcon name="shield"/>{t('advancedBrowser.managed')}</p>}
+    <input type="search" className="advanced-search" aria-label={t('detail.searchSetting')} placeholder={t('detail.advancedSearch')}
+      value={query} onChange={e=>setQuery(e.target.value)}/>
+    {status && <div className="advanced-status" role="status">{status}
+      {!loaded && <button className="action" onClick={()=>setLoadAttempt(n=>n+1)}>{t('common.retry')}</button>}
+    </div>}
+    {!loaded && !status && <div className="dialog-loading" role="status"><span className="spinner" aria-hidden="true"/>{t('advancedText.loading')}</div>}
+    {loaded && <fieldset className="advanced-editor" disabled={saving}>
+      <AdvancedGroups schema={schema} values={values} secretsSet={secretsSet} query={query} update={set}/>
+      {showRetry && <button className="text-action" onClick={()=>setRetryOpen(true)}>{t('retryPage.title')}</button>}
+    </fieldset>}
+  </div>
   return (
     <div className="settings preferences-panel">
       <header className="settings-head"><div><p className="settings-eyebrow">DAS Meeting Assistant</p><h1>{t('settingsDesign.title')}</h1><p className="settings-description">{t('settingsDesign.description')}</p></div></header>

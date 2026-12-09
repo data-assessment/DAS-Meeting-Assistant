@@ -706,6 +706,8 @@
     "currentCalendarMonthUTC": "Current calendar month (UTC)",
     "documentation": "Documentation",
     "documentationTopics": "Documentation topics",
+    "searchHelp": "Search help",
+    "noHelpResults": "No matching help topics. Try another search term.",
     "documentationUnavailable": "Documentation unavailable",
     "documentUnavailable": "Document unavailable",
     "loadingDocumentation": "Loading documentation...",
@@ -990,6 +992,16 @@
     "summary": "Create summary after transcription",
     "hint": "The selected file is sent to the configured service for processing. This does not start a new microphone recording.",
     "submit": "Reprocess"
+  },
+  "advancedBrowser": {
+    "meeting": "Meetings & protocol",
+    "exports": "Export destinations",
+    "storage": "Storage",
+    "services": "Accounts & services",
+    "restart": "Requires restart",
+    "managed": "Your organization manages cloud access and models.",
+    "restartSaved": "Saved. Restart to apply {{keys}}.",
+    "unset": "No key saved"
   },
   "advancedPanel": {
     "primary": "Azure OpenAI · Primary connection",

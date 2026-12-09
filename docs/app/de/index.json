@@ -1,0 +1,57 @@
+[
+  {
+    "id": "getting-started",
+    "title": "Erste Schritte",
+    "summary": "Anmelden, starten und stoppen"
+  },
+  {
+    "id": "preparation",
+    "title": "Vorbereitung & Outlook",
+    "summary": "Agenda, Begriffe und Kalender"
+  },
+  {
+    "id": "audio",
+    "title": "Audio & Live-Transkript",
+    "summary": "Mikrofon, PC-Wiedergabe und fehlende Sprache"
+  },
+  {
+    "id": "protocol",
+    "title": "Protokoll & Aufgaben",
+    "summary": "Suchen, bearbeiten, umbenennen und kopieren"
+  },
+  {
+    "id": "privacy",
+    "title": "Datenschutz & Aufbewahrung",
+    "summary": "Protokoll, Transkript und Löschung"
+  },
+  {
+    "id": "jira",
+    "title": "Jira-Tickets",
+    "summary": "Projekt, Ticketentwürfe und Erstellung"
+  },
+  {
+    "id": "onenote",
+    "title": "OneNote-Seiten",
+    "summary": "Notizbuch, Abschnitt und Zugriffsrechte"
+  },
+  {
+    "id": "crm",
+    "title": "Dynamics-365-Anrufe",
+    "summary": "Datensatz, Richtung und Anhang"
+  },
+  {
+    "id": "recordings",
+    "title": "Aufnahme erneut verarbeiten",
+    "summary": "Gespeicherte WAV-Dateien und Wiederholung"
+  },
+  {
+    "id": "settings",
+    "title": "Einstellungen & Nutzung",
+    "summary": "Geräte, Dienste und Verbrauch"
+  },
+  {
+    "id": "troubleshooting",
+    "title": "Fehler beheben",
+    "summary": "Anmeldung, fehlende Inhalte und Exporte"
+  }
+]

@@ -15,8 +15,45 @@ return route.fulfill({json:{ok:true,devices:[]}})});
 await page.goto(`http://127.0.0.1:${server.address().port}/?view=notes&lang=en`);const card=page.locator('.compact-meeting-actions');await card.waitFor();
 assert.equal(await page.getByText(review.error,{exact:true}).count(),0,'An old meeting stop notice must not appear on the idle Recorder');
 assert.equal(await page.locator('.participant-notice').count(),0);
-await card.locator('.meeting-title-editor').hover();await card.getByRole('button',{name:'Rename meeting',exact:true}).click();await card.getByRole('textbox',{name:'Meeting title'}).fill('New project name');await page.keyboard.press('Escape');assert.equal(requests.filter(r=>r.p.endsWith('/rename')).length,0);
-await card.locator('.meeting-title-editor').hover();await card.getByRole('button',{name:'Rename meeting',exact:true}).click();await card.getByRole('textbox',{name:'Meeting title'}).fill('Atlas review');await page.keyboard.press('Enter');await card.getByText('Atlas review',{exact:true}).waitFor();
+const editButton = card.getByRole('button',{name:'Rename meeting',exact:true})
+const titleInput = card.getByRole('textbox',{name:'Meeting title'})
+const geometry = () => card.evaluate(el => [
+  el, el.querySelector('.compact-meeting-title'), el.querySelector('.compact-meeting-date'), el.querySelector('.compact-action-row'),
+  document.querySelector('.mini-privacy'),
+].map(node => node.getBoundingClientRect().toJSON()))
+for (const width of [400,469,800]) {
+  await page.setViewportSize({width,height:480})
+  await page.mouse.move(0,0)
+  await card.locator('.compact-action-row button').first().focus()
+  const before = await geometry()
+  const titleBox=await card.locator('.meeting-title-display strong').boundingBox()
+  const penBox=await editButton.boundingBox()
+  const opacity=()=>editButton.evaluate(el=>getComputedStyle(el).opacity)
+  await page.mouse.move(titleBox.x+4,titleBox.y+titleBox.height/2)
+  assert.equal(await opacity(),'1')
+  await page.mouse.move(penBox.x+penBox.width-2,penBox.y+penBox.height/2)
+  assert.equal(await opacity(),'1')
+  await page.mouse.move(penBox.x+penBox.width+10,penBox.y+penBox.height/2)
+  assert.equal(await opacity(),'0')
+  await card.locator('.compact-meeting-date').hover()
+  assert.equal(await opacity(),'0')
+  await card.locator('.meeting-title-display').hover()
+  assert.deepEqual(await geometry(),before,'Hover must not move the recorder card or the content below')
+  await editButton.click()
+  await titleInput.fill('New project name')
+  assert.deepEqual(await geometry(),before,'Rename must fit the existing title row')
+  assert(await card.getByRole('button',{name:'Save',exact:true}).isVisible())
+  await page.keyboard.press('Escape')
+  assert.deepEqual(await geometry(),before)
+  assert.equal(await editButton.evaluate(el=>el===document.activeElement),true)
+}
+assert.equal(requests.filter(r=>r.p.endsWith('/rename')).length,0)
+await editButton.click()
+await titleInput.fill('Atlas review')
+const beforeSave=await geometry()
+await page.keyboard.press('Enter')
+await card.getByText('Atlas review',{exact:true}).waitFor()
+assert.deepEqual(await geometry(),beforeSave)
 await page.screenshot({path:'reports/compact-recorder-updated.png'});
 await page.getByRole('button',{name:'Prepare next meeting',exact:true}).click();
 await page.locator('.preparation-page').waitFor();
@@ -36,7 +73,7 @@ assert(await page.getByText('Earlier protocol content',{exact:true}).isVisible()
 await page.waitForTimeout(1200);assert.equal(await page.locator('.recorder-hero:visible').count(),0,'A compact server preference must not replace the selected protocol on polling');
 assert(!requests.some(r=>r.p==='/api/start'||r.p.endsWith('/create')));
 await nav.getByRole('button',{name:'Settings',exact:true}).click();await page.getByRole('button',{name:'Back',exact:true}).click();await page.locator('.protocol-context-title').filter({hasText:'Earlier meeting'}).waitFor();
-await nav.getByRole('button',{name:'Help',exact:true}).click();await page.locator('.docs-panel h1').waitFor();await page.locator('.docs-nav').getByRole('button',{name:/Privacy/}).click();await page.locator('.docs-panel').getByRole('heading',{name:'Privacy'}).waitFor();
+await nav.getByRole('button',{name:'Help',exact:true}).click();await page.locator('.docs-panel h1').waitFor();assert.equal(await page.locator('.docs-dialog .settings-foot').count(),0);await page.locator('.docs-nav').getByRole('button',{name:/Privacy/}).click();await page.locator('.docs-panel').getByRole('heading',{name:'Privacy'}).waitFor();
 for(const width of [400,830]){await page.setViewportSize({width,height:640});const left=await page.locator('.docs-nav').boundingBox(),right=await page.locator('.docs-panel').boundingBox();assert(left.x+left.width<=right.x);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);await page.screenshot({path:`reports/compact-help-${width}.png`})}
 await nav.getByRole('button',{name:'Usage',exact:true}).click();await page.locator('.usage-card').first().waitFor();assert.equal(await page.locator('.usage-card').count(),3);await page.screenshot({path:'reports/compact-usage-updated.png'});
 await nav.getByRole('button',{name:'Settings',exact:true}).click();await page.screenshot({path:'reports/compact-settings-updated.png'});

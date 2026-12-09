@@ -1,19 +1,13 @@
-# OneNote Pages
+# OneNote pages
 
-The OneNote dialog saves a transcript and summary into a selected notebook section.
+## Select the destination
 
-## Notebook discovery
+From the protocol, choose **Save to OneNote**. Select the notebook first, then its section. Check both names before confirming. People who can read that section can read the exported page. When offered, remembering a section associates it with future meetings for that customer domain.
 
-The app discovers notebooks from your OneNote account and from configured SharePoint sites.
+## Choose the content
 
-Use `ONENOTE_SITE_PATHS` to add exact SharePoint site URLs or a tenant base URL such as `https://contoso.sharepoint.com`.
+Review the protocol and selected tasks. Full-transcript inclusion is a separate choice subject to retention and organization policy. Use the local destination to keep the notes on this PC.
 
-SharePoint site discovery requires Microsoft Graph permission `Sites.Read.All`. Notebook writing requires OneNote permissions.
+## Find a missing notebook
 
-## Sections
-
-After choosing a notebook, the app loads its sections. The last selected section is remembered per notebook.
-
-## Visibility differences
-
-Different users may see different notebooks because OneNote visibility depends on SharePoint site permissions, shared notebook permissions, and the exact tenant URL that is configured.
+Open the notebook in OneNote using the same Microsoft account. For a team notebook, check the configured SharePoint site in **Advanced settings → OneNote**. Site discovery needs the applicable Graph site permissions as well as access to the site. Select the notebook again to reload its sections. If publication has an uncertain status, check the destination before resending.
