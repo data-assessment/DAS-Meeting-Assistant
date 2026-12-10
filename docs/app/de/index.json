@@ -1,0 +1,42 @@
+[
+  {
+    "id": "getting-started",
+    "title": "Erste Schritte",
+    "summary": "Anmelden, starten und stoppen"
+  },
+  {
+    "id": "own-azure",
+    "title": "Eigene Azure-Ressourcen verwenden",
+    "summary": "Sprachdienst und Textmodell in der Community-Edition einrichten"
+  },
+  {
+    "id": "preparation",
+    "title": "Vorbereitung & Outlook",
+    "summary": "Agenda, Begriffe und Kalender"
+  },
+  {
+    "id": "protocol",
+    "title": "Protokoll & Aufgaben",
+    "summary": "Suchen, bearbeiten, umbenennen und kopieren"
+  },
+  {
+    "id": "onenote",
+    "title": "OneNote-Seiten",
+    "summary": "Notizbuch, Abschnitt und Zugriffsrechte"
+  },
+  {
+    "id": "recordings",
+    "title": "Aufnahme erneut verarbeiten",
+    "summary": "Gespeicherte WAV-Dateien und Wiederholung"
+  },
+  {
+    "id": "settings",
+    "title": "Einstellungen & Nutzung",
+    "summary": "Geräte, Dienste und Verbrauch"
+  },
+  {
+    "id": "troubleshooting",
+    "title": "Fehler beheben",
+    "summary": "Anmeldung, fehlende Inhalte und Exporte"
+  }
+]

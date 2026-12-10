@@ -358,5 +358,18 @@
       "add": "Add person",
       "cancel": "Cancel"
     }
+  },
+  "toolUI": {
+    "bundledAppDocumentation": "Bundled app documentation",
+    "close": "Close",
+    "documentUnavailable": "Document unavailable",
+    "documentationTopics": "Documentation topics",
+    "documentationUnavailable": "Documentation unavailable",
+    "loadingDocumentation": "Loading documentation...",
+    "noHelpResults": "No matching help topics. Try another search term.",
+    "searchHelp": "Search help"
+  },
+  "workspace": {
+    "help": "Help"
   }
 }

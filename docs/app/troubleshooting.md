@@ -1,31 +1,21 @@
 # Troubleshooting
 
-## Startup shows `{"detail":"Not Found"}`
+## Microsoft opens localhost
 
-Update the DAS Managed client to version 0.40.7 or later. Older versions could
-open another application's local web server if the configured port was already
-in use. The update selects a free port automatically and verifies that the UI
-comes from this Transcriber process before opening the window. Users do not need
-to change port settings or Microsoft permissions.
+The desktop app has a local interface. After signing in on the Microsoft page, the browser can return to localhost. Go back to the app and check **Settings → Connections → Microsoft**. If the browser reports an error, keep its message for support and omit the sign-in URL.
 
-If the app reports that its interface is missing or incomplete, run the installer
-again. If startup still fails, the diagnostic log is at
-`%LOCALAPPDATA%\MeetingTranscriber\Managed\transcriber.log`.
+## No automatic start
 
-## Microsoft sign-in required
+Check the automatic-start setting and Microsoft connection. For a manual start, open Recorder. Closing the Recorder window does not end an active meeting.
 
-If the app says sign-in is required, use **Sign in** in the main window. Some configuration changes require signing in again so the token contains the current Graph permissions.
+## Only half the conversation appears
 
-## Meeting detected but recording does not start
+While someone speaks, check the two sources under **Check audio**. Verify that Teams uses the expected device and that system playback is enabled. Check the recognition language. A sparse protocol alone cannot distinguish silence, the wrong device and a language mismatch.
 
-Check the **Auto / Pause** button in the main window. If it shows **Pause**, automatic recording is paused. Press **Start** to record this meeting manually, or click **Pause** to switch back to **Auto** for future detected meetings.
+## Export is unavailable
 
-## No OneNote notebooks are visible
+Check whether the protocol is still being processed, whether local saving succeeded and whether the destination is enabled. Check its connection and account permissions. If a previous submission may have succeeded, inspect the destination first.
 
-Check that `ONENOTE_SITE_PATHS` uses the correct SharePoint host. Tenant team sites usually use `https://tenant.sharepoint.com`, while personal OneDrive sites often use `https://tenant-my.sharepoint.com`.
+## The app window shows “Not Found”
 
-Also confirm that the user can open the SharePoint site and notebook in the browser.
-
-## Audio or transcription fails
-
-If transcription fails, the WAV file remains in the recordings folder. Use **Retry transcription** after fixing the configuration or speech-to-text provider issue.
+Reopen the app from the notification area. If the local interface is missing after an update, repair or reinstall the same edition. For Managed installations the diagnostic log is under `%LOCALAPPDATA%\MeetingTranscriber\Managed\transcriber.log`.

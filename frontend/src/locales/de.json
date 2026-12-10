@@ -358,5 +358,18 @@
       "add": "Person hinzufügen",
       "cancel": "Abbrechen"
     }
+  },
+  "toolUI": {
+    "bundledAppDocumentation": "App-Dokumentation",
+    "close": "Schließen",
+    "documentUnavailable": "Dokument nicht verfügbar",
+    "documentationTopics": "Hilfethemen",
+    "documentationUnavailable": "Dokumentation nicht verfügbar",
+    "loadingDocumentation": "Dokumentation wird geladen …",
+    "noHelpResults": "Kein passendes Hilfethema. Versuchen Sie einen anderen Suchbegriff.",
+    "searchHelp": "Hilfe durchsuchen"
+  },
+  "workspace": {
+    "help": "Hilfe"
   }
 }
