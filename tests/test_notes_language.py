@@ -242,7 +242,7 @@ def test_errors_raised_while_drafting_use_the_app_language(monkeypatch):
         raise RuntimeError(t("cloud.errors.signIn"))
     monkeypatch.setattr(mn, "generate_draft", fail)
     notes_i18n.set_language("en")
-    review = SimpleNamespace(language="de", provider={})
+    review = SimpleNamespace(language="de", template="general", provider={})
     with pytest.raises(RuntimeError, match="Please sign in with Microsoft in the settings."):
         asyncio.run(mn.review_draft(review, "text"))
 
@@ -308,3 +308,22 @@ def test_public_review_carries_its_notes_language():
     session = SimpleNamespace(id="m", transcript=Transcript("m", ""), stop=lambda: None)
     review = mn.Review(session, "Abstimmung", "2026-09-16T10:00:00", {}, language="en")
     assert review.public()["language"] == "en"
+
+
+@pytest.mark.parametrize("managed", [False, True])
+def test_protocol_preferences_round_trip_separately_from_speech_and_ui(api, monkeypatch, managed):
+    app, store, client = api
+    notes = app.NOTES
+    notes.managed = managed
+    notes.setup_complete = True
+    payload = {"enabled": True, "language": "de-DE", "outputLanguage": "en", "template": "decisions"}
+    assert client.post("/api/notes/configure", json=payload).json()["ok"]
+    saved = store.load()
+    notes.configure({"enabled": True, "outputLanguage": "", "template": "general"})
+    app._apply_settings(saved)
+    options = client.get("/api/notes").json()["options"]
+    assert (options["outputLanguage"], options["template"], options["language"], options["uiLanguage"]) == ("en", "decisions", "de-DE", "de")
+    assert mn.PROTOCOL_TEMPLATES["decisions"] in mn.system_prompt("en", "decisions")
+    for invalid in [{"template": "unknown"}, {"outputLanguage": "unknown"}]:
+        assert not client.post("/api/notes/configure", json={"enabled": True, **invalid}).json()["ok"]
+    assert notes.options["template"] == "decisions"

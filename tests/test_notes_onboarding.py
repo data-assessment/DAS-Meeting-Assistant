@@ -114,3 +114,20 @@ def test_existing_signed_in_users_migrate_but_incomplete_setup_stays_pending(set
     assert not notes.ready and notes.setup_complete
     app._apply_settings({**data, 'meeting_notes_access_mode': 'gateway'})
     assert not notes.setup_complete and not notes.onboarding_complete
+
+
+def test_recorder_exposes_only_prepared_title_and_time(setup):
+    notes, state, client = setup
+    def preview():
+        return client.get('/api/notes').json()['preparedMeeting']
+    assert preview() is None
+    notes.next_context['project'] = 'Project'
+    assert preview() == {'title': 'Project', 'start': None}
+    event = {'id': 'e', 'title': 'Planning', 'start': '2026-12-10T09:30:00',
+             'people': [{'name': 'Private participant'}]}
+    notes.preparation_candidates = [event]
+    assert client.post('/api/notes/preparation/calendar', json={'id': 'e'}).json()['ok']
+    assert preview() == {'title': 'Planning', 'start': event['start']}
+    assert client.get('/api/notes/preparation/next').json()['calendarId'] == 'e'
+    assert client.post('/api/notes/preparation/calendar', json={'id': ''}).json()['ok']
+    assert preview() == {'title': 'Project', 'start': None}

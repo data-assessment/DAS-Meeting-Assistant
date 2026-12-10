@@ -43,6 +43,7 @@ def calendar_context(review):
 
 
 def meeting_title(review):
+    if getattr(review, "title_manual", False): return review.title
     context = calendar_context(review)
     # A fallback title ("Kalendertermin") is a message: shown in the language being rendered.
     return localize((context or {}).get("title")) or review.title
@@ -194,14 +195,14 @@ async def load_people(notes, review):
     elif not any(p["source"] in ("call", "contact") for p in review.people): review.people_note = note
     notes.persist(review)
 
-def select_calendar(notes, review, identity):
+def select_calendar(notes, review, identity, *, replace=None):
     if review.onenote.get("status") in ("preparing", "sending", "uncertain", "saved"):
         raise ValueError(t("calendar.errors.editedInOneNote"))
     selected = next((c for c in review.calendar_candidates if c["id"] == identity), None)
     if not selected: raise ValueError(t("calendar.errors.eventUnavailable"))
     from engine.notes_calls import merge_people
     # Do not silently replace a previously selected invitation.
-    if review.calendar_selected and review.calendar_selected != identity: raise ValueError(t("calendar.errors.alreadyAssigned"))
+    if review.calendar_selected and review.calendar_selected not in (identity, replace): raise ValueError(t("calendar.errors.alreadyAssigned"))
     if review.calendar_selected == identity: return
     review.calendar_selected = identity
     review.revision += 1
