@@ -1,19 +1,28 @@
 {
+  "browserAuth": {
+    "received": "Anmeldung übermittelt",
+    "failed": "Anmeldung nicht abgeschlossen",
+    "return": "Schließen Sie diesen Tab und wechseln Sie zurück zum DAS Meeting Assistant, um fortzufahren.",
+    "retry": "Schließen Sie diesen Tab und starten Sie die Anmeldung im DAS Meeting Assistant erneut."
+  },
   "api": {
     "errors": {
+      "transcriptExpired": "Das Transkript ist abgelaufen oder wurde gelöscht.",
+      "retentionDisabled": "Die Bereitstellungsrichtlinie deaktiviert die Aufbewahrung.",
       "foreignOrigin": "Fremder Ursprung nicht erlaubt.",
       "jsonRequired": "JSON erforderlich.",
       "inputTooLarge": "Eingabe zu groß.",
       "audioDevicesLoadFailed": "Audiogeräte konnten nicht geladen werden.",
       "languageChangeFailed": "Sprache konnte nicht geändert werden.",
       "languageNotSaved": "Sprache konnte nicht gespeichert werden. Speicherort prüfen und erneut versuchen.",
+      "accountBusy": "Beenden Sie die Aufnahme oder den laufenden Export, bevor Sie das Konto wechseln.",
+      "accountChangeFailed": "Die Kontoänderung konnte nicht abgeschlossen werden. Prüfen Sie die Microsoft-Anmeldung und versuchen Sie es erneut.",
       "signInFirst": "Bitte zuerst mit Microsoft anmelden.",
       "invalidSettingsManaged": "Einstellungen ungültig. Sprache und Eingaben prüfen.",
       "invalidSettingsDirect": "Einstellungen ungültig. Direkten Azure-Endpunkt und Eingaben prüfen.",
       "invalidSettings": "Einstellungen ungültig. Bitte Eingaben prüfen.",
       "changeAfterMeeting": "Einstellungen erst nach dem Meeting ändern.",
       "settingsSaveFailed": "Einstellungen konnten nicht gespeichert werden. Bitte Eingaben prüfen und erneut versuchen.",
-      "setupSaved": "Einrichtung gespeichert. Bitte das Fenster über das × schließen.",
       "dasSignInUnavailable": "DAS-Anmeldung ist nur in der DAS-Version verfügbar.",
       "endMeetingFirst": "Bitte das laufende Meeting zuerst beenden.",
       "dasSignInRunning": "Die DAS-Anmeldung läuft bereits.",
@@ -39,6 +48,8 @@
       "clipboardUnavailable": "Zwischenablage nicht verfügbar. Bitte erneut versuchen.",
       "changeNotApplied": "Änderung nicht übernommen. Eingabe prüfen und erneut versuchen.",
       "changeConflict": "Änderung nicht übernommen. Notizen eventuell anderweitig geändert oder Eingabe ungültig. Änderungen kopieren und Fenster neu öffnen.",
+      "deleteConflict": "Datei außerhalb der App geändert. Prüfen Sie die lokale Protokolldatei.",
+      "deleteFailed": "Lokale Dateien konnten nicht gelöscht werden. Schließen Sie geöffnete Dateien und versuchen Sie es erneut.",
       "finishFirst": "Bitte zuerst Aufnahme oder Verarbeitung beenden."
     }
   },
@@ -100,7 +111,8 @@
       "summary": "Zusammenfassung",
       "decisions": "Entscheidungen",
       "openQuestions": "Offene Fragen",
-      "tasks": "Aufgaben"
+      "tasks": "Aufgaben",
+      "transcript": "Transkript"
     },
     "labels": {
       "status": "Stand",
@@ -142,7 +154,7 @@
     },
     "errors": {
       "alreadyActive": "Meeting-Notizen sind bereits aktiv oder werden beendet.",
-      "rawDiscarded": "Rohtext verworfen; vorhandener Zwischenstand bleibt erhalten.",
+      "rawDiscarded": "Der Rohtext wurde verworfen. Das vorläufige Protokoll bleibt erhalten.",
       "shuttingDown": "Meeting-Notizen werden beendet.",
       "noCompleteRecording": "Keine vollständige Aufnahme verfügbar. Geräte, Eingangspegel und Speech-Zugang prüfen.",
       "rawUnavailable": "Rohtext nicht verfügbar oder Verarbeitung läuft bereits.",
@@ -153,14 +165,14 @@
       "reviewTaskChanges": "Bitte zuerst die Aufgabenänderungen in OneNote prüfen.",
       "notSaved": "Noch nicht gespeichert. Speicherort nicht beschreibbar oder Datenträger voll. Automatischer neuer Versuch in 10 Sekunden.",
       "historyLoadFailed": "Gespeicherte Meetings konnten nicht geladen werden. Speicherort prüfen.",
-      "closedBeforeCompletion": "Programm vor Meeting-Abschluss beendet. Dies ist der zuletzt gespeicherte Zwischenstand.",
+      "closedBeforeCompletion": "Die App wurde vor Abschluss des Meetings beendet. Dies ist das zuletzt gespeicherte vorläufige Protokoll.",
       "noteLoadFailed": "Eine gespeicherte Notiz konnte nicht geladen werden. Die Datei bleibt unverändert im Speicherordner.",
       "stillUpdating": "Notizen werden noch automatisch aktualisiert.",
       "invalidNotes": "Ungültige Notizen.",
       "changedElsewhere": "Die Notizen wurden anderweitig geändert. Fenster neu öffnen und Änderungen abgleichen.",
       "meetingUnavailable": "Meeting nicht verfügbar",
       "editingInOneNote": "Diese Notizen werden in OneNote bearbeitet.",
-      "interimDelayed": "Zwischenstand verzögert. Erfassung läuft weiter; erneuter Versuch automatisch.",
+      "interimDelayed": "Das vorläufige Protokoll verzögert sich. Die Aufnahme läuft weiter und das Protokoll wird automatisch erneut angefordert.",
       "setupFirst": "Bitte zuerst mit Microsoft anmelden und die Einrichtung mit „Fertig“ abschließen.",
       "waitForPreviousAudio": "Bitte den Audio-Abschluss des vorherigen Meetings abwarten.",
       "startFailedManaged": "Meeting-Notizen konnten nicht starten. Bitte in den Einstellungen die DAS-Anmeldung und Audiogeräte prüfen.",
@@ -241,6 +253,7 @@
   "settings": {
     "title": "Einstellungen",
     "errors": {
+      "integerDuration": "Geben Sie eine ganze Zahl ab 0 für die maximale Dauer ein.",
       "directEndpoint": "Direkten Azure-Ressourcenendpunkt eintragen, ohne API-Pfad oder Gateway.",
       "removeKeyAfterStop": "Einstellungen erst nach Stop ändern",
       "changeAfterStop": "Einstellungen erst nach Stop ändern.",
@@ -282,14 +295,18 @@
       "sessionEndTimeout": "Azure-Sitzung nicht rechtzeitig beendet.",
       "bufferFull": "Audiopuffer voll; Sitzung wird beendet.",
       "invalidAudioFormat": "Ungültiges Audioformat; Sitzung wird beendet.",
-      "transcriptLimit": "Transkriptlimit erreicht; Sitzung wird beendet."
+      "transcriptLimit": "Transkriptlimit erreicht; Sitzung wird beendet.",
+      "reconnectExhausted": "Spracherkennung konnte nach fünf Versuchen nicht wieder verbunden werden."
     },
     "notices": {
       "captureLost": "Audioaufnahme unterbrochen. Sie läuft weiter, sobald wieder ein Mikrofon und ein Wiedergabegerät verfügbar sind.",
       "processingBlocked": "Die Verarbeitung war mehrere Sekunden blockiert; ein Teil des Audios aus dieser Zeit fehlt in den Notizen. Die Aufnahme läuft weiter.",
+      "microphoneChanged": "Mikrofon gewechselt. Die Aufnahme läuft mit {{microphone}} weiter.",
       "deviceChanged": "Audiogerät gewechselt. Die Aufnahme läuft weiter mit Mikrofon „{{microphone}}“ und Wiedergabe „{{playback}}“.",
       "resumed": "Audioaufnahme nach kurzer Unterbrechung fortgesetzt.",
-      "dictionaryNotApplied": "Das Wörterbuch konnte der Spracherkennung nicht übergeben werden. Die Aufnahme läuft ohne die wichtigen Begriffe weiter."
+      "dictionaryNotApplied": "Das Wörterbuch konnte der Spracherkennung nicht übergeben werden. Die Aufnahme läuft ohne die wichtigen Begriffe weiter.",
+      "reconnecting": "Spracherkennung unterbrochen. Verbindung wird wiederhergestellt; Sprache während der Lücke kann fehlen.",
+      "reconnected": "Spracherkennung wieder verbunden. Das Transkript kann eine Lücke enthalten; Sprecherkennungen beginnen eine neue Verbindungsgruppe."
     },
     "summary": {
       "lostUntilEnd": "Audioaufnahme während des Meetings unterbrochen; danach war kein Audiogerät verfügbar. Die Notizen reichen nur bis zu dieser Stelle.",

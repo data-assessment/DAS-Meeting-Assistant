@@ -13,7 +13,7 @@ def install(app):
 
     @api.middleware("http")
     async def notes_boundary(request, call_next):
-        if not request.url.path.startswith("/api/notes"):
+        if not request.url.path.startswith(("/api/notes", "/api/settings")):
             return await call_next(request)
         if request.method == "POST":
             origin = request.headers.get("origin")
@@ -37,8 +37,14 @@ def install(app):
         notes = app.NOTES
         notes.sweep()
         current = notes.current
+        event = notes.next_calendar or {}
+        title = event.get("title") or notes.next_context.get("project")
+        prepared = {"title": title, "start": event.get("start")} if title else None
         return {"ok": True, "enabled": notes.enabled, "options": notes.public_options(),
-                "active": app.STATE.active, "autoStart": app.STATE.auto_start, "error": localize(notes.error),
+                "active": app.STATE.active, "autoStart": app.STATE.auto_start,
+                "compact": app.STATE.notes_mini, "preparedMeeting": prepared,
+                "directEntra": app.config.AI_MODE == "entra",
+                "usageEnabled": bool(app.config.AI_MODE == "gateway" and app.config.USAGE_SERVICE_ENDPOINT), "error": localize(notes.error),
                 "health": app.STATE.health, "autoStartSuppressed": app.STATE.autostart_suppressed,
                 "capture": current.session.snapshot() if current else None,
                 "currentId": current.id if current else None,
@@ -55,6 +61,53 @@ def install(app):
                     "default": bool(d.get("isSystemDefault"))} for d in values]}
         except Exception:
             return {"ok": False, "error": t("api.errors.audioDevicesLoadFailed")}
+
+    @api.get("/api/notes/preparation/calendar")
+    async def preparation_calendar():
+        import datetime as dt
+        from engine.notes_people import resolve_people
+        result = await asyncio.to_thread(resolve_people, dt.datetime.now(dt.timezone.utc))
+        if result.access_needed:
+            return {"ok": False, "error": t("api.errors.calendarAccess")}
+        app.NOTES.preparation_candidates = result.candidates
+        return {"ok": True, "candidates": [{**{k: c.get(k, "") for k in ("id", "title", "start", "end", "organizer")}, "people": c.get("people") or []} for c in result.candidates]}
+
+    @api.post("/api/notes/preparation/calendar")
+    async def preparation_calendar_select(request: Request):
+        identity = (await body(request)).get("id")
+        if identity == "":
+            app.NOTES.next_calendar = None
+            return {"ok": True}
+        selected = next((c for c in app.NOTES.preparation_candidates if c["id"] == identity), None)
+        if selected is None:
+            return JSONResponse({"ok": False, "error": t("api.errors.appointmentAssignFailed")}, status_code=409)
+        app.NOTES.next_calendar = selected.copy()
+        return {"ok": True, "title": selected["title"]}
+
+    @api.get("/api/notes/preparation/{identity}")
+    async def meeting_preparation(identity: str):
+        if identity == "next":
+            event = app.NOTES.next_calendar or {}
+            return {"ok": True, "context": app.NOTES.next_context,
+                    "calendarId": event.get("id", ""), "calendarTitle": event.get("title", "")}
+        else:
+            review = app.NOTES.reviews.get(identity)
+            if not review or review.discarded:
+                return JSONResponse({"ok": False}, status_code=404)
+            context = review.meeting_context
+        return {"ok": True, "context": {k: context.get(k, "") for k in ("project", "background", "agenda", "vocabulary")}}
+
+    @api.post("/api/notes/preparation/next")
+    async def prepare_next(request: Request):
+        from engine.notes_preparation import MeetingContext
+        try:
+            values = await body(request)
+            if not isinstance(values, dict) or set(values) - {"project", "background", "agenda", "vocabulary"}:
+                raise ValueError
+            app.NOTES.next_context = MeetingContext.model_validate({**app.NOTES.next_context, **values}).model_dump()
+        except ValueError:
+            return JSONResponse({"ok": False, "error": t("api.errors.invalidSettings")}, status_code=422)
+        return {"ok": True}
 
     @api.post("/api/notes/ui-language")
     async def ui_language(request: Request):
@@ -124,18 +177,75 @@ def install(app):
         app.STATE.autostart_suppressed = False
         if notes.enabled:
             app.STATE.live_on = False
-            app._hide_window()
+        app._show_notes_window("meeting", activate=True)
         await app.broadcast()
-        try:
-            app._hide_notes_window()
-        except Exception:
-            return {"ok": False, "error": t("api.errors.setupSaved")}
         return {"ok": True}
 
     @api.post("/api/notes/close")
     async def close():
         app._hide_notes_window()
         return {"ok": True}
+
+    @api.get("/api/notes/account")
+    async def microsoft_account():
+        from engine.graph_auth import signed_in_username
+        return {"username": await asyncio.to_thread(signed_in_username)}
+
+    @api.post("/api/notes/account/{action}")
+    async def manage_account(action: str):
+        from engine.graph_auth import change_account
+        if action not in ("switch", "sign-out"):
+            return JSONResponse({"ok": False}, status_code=404)
+        notes, state = app.NOTES, app.STATE
+        if (state.active or state.notes_starting or notes.current or state.jobs or notes.jobs
+                or any(review.busy for review in notes.reviews.values())
+                or any(lock.locked() for lock in notes.onenote.locks.values())):
+            return {"ok": False, "error": t("api.errors.accountBusy")}
+        if notes.setup_busy:
+            return {"ok": False, "error": t("api.errors.dasSignInRunning")}
+        notes.setup_busy = True
+        try:
+            await asyncio.to_thread(change_account, action == "switch", notes.managed)
+            state.onenote_notebooks_cache = None
+            state.onenote_sections_cache.clear()
+            state.onenote_choices = {"lastNotebookId": "", "sections": {}}
+            for catalog in (notes.onenote.catalogs, notes.onenote.sections, notes.onenote.checked):
+                catalog.clear()
+            notes.next_calendar = None
+            notes.preparation_candidates = []
+            app._reset_meeting_mapping()
+            state.last_presence = None
+            state.meeting_detected = False
+            if notes.managed:
+                notes.setup_complete = action == "switch"
+                if not notes.setup_complete:
+                    notes.onboarding_complete = False
+            app._save_settings(strict=True)
+            return {"ok": True}
+        except Exception:
+            return {"ok": False, "error": t("api.errors.accountChangeFailed")}
+        finally:
+            notes.setup_busy = False
+            await app.broadcast()
+
+    @api.post("/api/notes/check-access")
+    async def check_managed_access():
+        notes = app.NOTES
+        if not notes.managed or not notes.ready:
+            return {"ok": False, "error": t("api.errors.signInFirst")}
+        if app.STATE.active or app.STATE.notes_starting:
+            return {"ok": False, "error": t("api.errors.endMeetingFirst")}
+        from engine.notes_cloud import check_access
+        notes.setup_busy = True
+        try:
+            await asyncio.to_thread(check_access)
+            return {"ok": True}
+        except RuntimeError as exc:
+            return {"ok": False, "error": str(exc)}
+        except Exception:
+            return {"ok": False, "error": t("api.errors.dasSignInFailed")}
+        finally:
+            notes.setup_busy = False
 
     @api.post("/api/notes/connect")
     async def connect():
@@ -149,14 +259,17 @@ def install(app):
         app.NOTES.setup_complete = False
         app.NOTES.onboarding_complete = False
         try:
-            from engine.graph_auth import get_token
+            from engine.graph_auth import get_token, change_account, needs_account_selection
             from engine.ai_auth import cloud_token
             from engine.notes_cloud import check_access
-            token = await asyncio.to_thread(get_token, interactive=True)
-            if not token:
-                raise RuntimeError(t("api.errors.microsoftSignInIncomplete"))
-            await asyncio.to_thread(cloud_token, interactive=True)
-            await asyncio.to_thread(check_access)
+            if needs_account_selection():
+                await asyncio.to_thread(change_account, True, True)
+            else:
+                token = await asyncio.to_thread(get_token, interactive=True)
+                if not token:
+                    raise RuntimeError(t("api.errors.microsoftSignInIncomplete"))
+                await asyncio.to_thread(cloud_token, interactive=True)
+                await asyncio.to_thread(check_access)
             app.NOTES.setup_complete = True
             app.NOTES.enabled = True
             app.NOTES.error = ""
@@ -186,6 +299,20 @@ def install(app):
         app._show_notes_window()
         return {"ok": True}
 
+    @api.post("/api/notes/layout")
+    async def layout(request: Request):
+        previous = app.STATE.notes_mini
+        try:
+            data = await body(request)
+            if type(data.get("compact")) is not bool:
+                raise ValueError("Invalid compact state")
+            app.STATE.notes_mini = data["compact"]
+            app._save_settings()
+            return {"ok": True, "compact": app.STATE.notes_mini}
+        except Exception:
+            app.STATE.notes_mini = previous
+            return {"ok": False, "error": t("api.errors.windowResizeFailed")}
+
     @api.post("/api/notes/fit")
     async def fit(request: Request):
         try:
@@ -196,7 +323,12 @@ def install(app):
             expanded = data.get("expanded")
             if "expanded" in data and type(expanded) is not bool:
                 raise ValueError("Invalid expansion state")
-            if expanded is None:
+            compact = data.get("compact")
+            if "compact" in data and type(compact) is not bool:
+                raise ValueError("Invalid compact state")
+            if compact is not None:
+                app._fit_notes_window(height, expanded=expanded, compact=compact)
+            elif expanded is None:
                 app._fit_notes_window(height)
             else:
                 app._fit_notes_window(height, expanded=expanded)
@@ -329,7 +461,12 @@ def install(app):
     async def calendar_select(review_id: str, request: Request):
         from engine.notes_people import select_calendar
         try:
-            select_calendar(app.NOTES, app.NOTES.reviews[review_id], (await body(request))["id"])
+            payload = await body(request)
+            review = app.NOTES.reviews[review_id]
+            replace = payload.get("replace")
+            if replace is not None and (not isinstance(replace, str) or replace != review.calendar_selected):
+                raise ValueError(t("api.errors.changeConflict"))
+            select_calendar(app.NOTES, review, payload["id"], replace=replace)
             return {"ok": True}
         except Exception:
             return {"ok": False, "error": t("api.errors.appointmentAssignFailed")}
@@ -366,6 +503,15 @@ def install(app):
         except Exception:
             return {"ok": False, "error": t("api.errors.clipboardUnavailable")}
 
+    @api.post("/api/notes/{review_id}/rename")
+    async def rename(review_id: str, request: Request):
+        try:
+            result = app.NOTES.rename(review_id, await body(request))
+            await app.broadcast()
+            return {"ok": True, **result}
+        except ValueError:
+            return {"ok": False, "error": t("api.errors.changeConflict")}
+
     @api.post("/api/notes/{review_id}/edit")
     async def edit(review_id: str, request: Request):
         try:
@@ -381,6 +527,60 @@ def install(app):
             return {"ok": True, **result}
         except Exception:
             return {"ok": False, "error": t("api.errors.changeConflict")}
+
+    @api.post("/api/notes/{review_id}/preparation")
+    async def save_preparation(review_id: str, request: Request):
+        from engine.notes_preparation import MeetingContext
+        payload = await body(request)
+        allowed = {"project", "background", "agenda", "vocabulary"}
+        review = app.NOTES.reviews.get(review_id)
+        if not review or review.discarded or review.busy or review.live_task:
+            return JSONResponse({"ok": False, "error": t("api.errors.changeAfterMeeting")}, status_code=409)
+        if not isinstance(payload, dict) or set(payload) != {"values", "previous"}:
+            return JSONResponse({"ok": False, "error": t("api.errors.invalidSettings")}, status_code=422)
+        values, previous = payload["values"], payload["previous"]
+        if not isinstance(values, dict) or not isinstance(previous, dict) or set(values) - allowed or set(previous) != set(values):
+            return JSONResponse({"ok": False, "error": t("api.errors.invalidSettings")}, status_code=422)
+        old = review.meeting_context
+        if any(old.get(key, "") != value and old.get(key, "") != values[key] for key, value in previous.items()):
+            return JSONResponse({"ok": False, "error": t("api.errors.changeConflict")}, status_code=409)
+        try:
+            updated = MeetingContext.model_validate({**old, **values}).model_dump()
+        except ValueError:
+            return JSONResponse({"ok": False, "error": t("api.errors.invalidSettings")}, status_code=422)
+        review.meeting_context = updated
+        if not app.NOTES.persist(review):
+            review.meeting_context = old
+            return JSONResponse({"ok": False, "error": t("notes.errors.notSaved")}, status_code=500)
+        return {"ok": True, "context": updated}
+
+    @api.post("/api/notes/{review_id}/task-status")
+    async def task_status(review_id: str, request: Request):
+        payload = await body(request)
+        review = app.NOTES.reviews.get(review_id)
+        if not review or not review.ended or review.busy or not review.draft:
+            return {"ok": False, "error": t("api.errors.finishFirst")}
+        if not isinstance(payload, dict) or type(payload.get("completed")) != bool or not any(task["id"] == payload.get("id") for task in review.draft["tasks"]):
+            return {"ok": False, "error": t("api.errors.invalidSettings")}
+        old = review.completed_tasks.copy()
+        (review.completed_tasks.add if payload["completed"] else review.completed_tasks.discard)(payload["id"])
+        if not app.NOTES.persist(review):
+            review.completed_tasks = old
+            return {"ok": False, "error": t("notes.errors.notSaved")}
+        return {"ok": True}
+
+    @api.post("/api/notes/{review_id}/delete")
+    async def delete_meeting(review_id: str, request: Request):
+        payload = await body(request)
+        review = app.NOTES.reviews.get(review_id)
+        if not review or not isinstance(payload, dict) or payload.get("expectedRevision") != review.revision or payload.get("expectedTitle") != review.title:
+            return JSONResponse({"ok": False, "error": t("api.errors.changeConflict")}, status_code=409)
+        try:
+            app.NOTES.delete_local(review_id)
+        except (ValueError, OSError) as exc:
+            return {"ok": False, "error": str(exc) if isinstance(exc, ValueError) else t("api.errors.deleteFailed")}
+        await app.broadcast()
+        return {"ok": True}
 
     @api.post("/api/notes/{review_id}/discard")
     async def discard(review_id: str):

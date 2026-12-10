@@ -82,3 +82,63 @@ def test_failed_atomic_replace_keeps_previous_cache(monkeypatch, tmp_path):
 
     assert cache_path.read_text(encoding="utf-8") == '{"old": true}'
     assert list(tmp_path.glob(".token_cache.bin.*.tmp")) == []
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_interactive_browser_uses_localized_static_return_pages(monkeypatch, tmp_path, language):
+    from unittest.mock import Mock
+    from string import Template
+    from engine import notes_i18n
+
+    monkeypatch.setattr(notes_i18n, "_language", language)
+    monkeypatch.setattr(graph_auth.config, "GRAPH_AUTH_MODE", "interactive")
+    client = Mock()
+    client.get_accounts.return_value = []
+    client.acquire_token_interactive.return_value = {"access_token": "test-token"}
+    monkeypatch.setattr(graph_auth.msal, "PublicClientApplication", Mock(return_value=client))
+
+    result = graph_auth._acquire_token(["scope"], True, "Test", "client", "tenant", str(tmp_path / "cache"))
+    assert result == "test-token"
+    kwargs = client.acquire_token_interactive.call_args.kwargs
+    for name in ("success_template", "error_template"):
+        page = kwargs[name]
+        assert page.startswith("<!doctype html>") and f'<html lang="{language}">' in page
+        assert "<h1>" in page and "DAS Meeting Assistant" in page
+        assert Template(page).safe_substitute(code="private", state="session", error="denied") == page
+    assert kwargs["success_template"] != kwargs["error_template"]
+
+
+def test_account_switch_is_atomic_and_signout_clears_both_caches(tmp_path, monkeypatch):
+    legacy = tmp_path / "token_cache.bin"
+    ai = tmp_path / "ai_token_cache.bin"
+    monkeypatch.setattr(graph_auth, "_CACHE_PATH", str(legacy))
+    monkeypatch.setattr(graph_auth.config, "GRAPH_CLIENT_ID", "graph")
+    monkeypatch.setattr(graph_auth.config, "AI_CLIENT_ID", "azure")
+    old = '{"Account": {}}'
+    legacy.write_text(old)
+    ai.write_text(old)
+    monkeypatch.setattr(graph_auth, "get_token", lambda **_: False)
+    with pytest.raises(RuntimeError):
+        graph_auth.change_account(True, True)
+    assert graph_auth._generation() is None
+    assert legacy.read_text() == ai.read_text() == old
+
+    from engine import ai_auth, notes_cloud
+    def write_candidate(filename, account):
+        target = graph_auth._session_dir(graph_auth._candidate.get()) / filename
+        target.write_text(json.dumps({"Account": {"example": {"home_account_id": account, "username": "demo@example.org"}}}))
+        return "synthetic"
+    monkeypatch.setattr(graph_auth, "get_token", lambda **_: write_candidate(legacy.name, "new"))
+    monkeypatch.setattr(ai_auth, "cloud_token", lambda **_: write_candidate(ai.name, "different"))
+    with pytest.raises(RuntimeError, match="do not match"):
+        graph_auth.change_account(True, True)
+    assert legacy.read_text() == ai.read_text() == old
+    monkeypatch.setattr(ai_auth, "cloud_token", lambda **_: write_candidate(ai.name, "new"))
+    monkeypatch.setattr(notes_cloud, "check_access", lambda: None)
+    graph_auth.change_account(True, True)
+    active = graph_auth._session_dir(graph_auth._generation())
+    assert (active / ai.name).is_file()
+    assert graph_auth.signed_in_username() == "demo@example.org"
+    assert not legacy.exists() and not ai.exists()
+    graph_auth.change_account(False, True)
+    assert not active.exists() and not graph_auth.signed_in_username()

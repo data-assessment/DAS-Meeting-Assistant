@@ -1,19 +1,28 @@
 {
+  "browserAuth": {
+    "received": "Sign-in received",
+    "failed": "Sign-in incomplete",
+    "return": "Close this tab and return to DAS Meeting Assistant to continue.",
+    "retry": "Close this tab and try signing in again from DAS Meeting Assistant."
+  },
   "api": {
     "errors": {
+      "transcriptExpired": "The transcript has expired or was deleted.",
+      "retentionDisabled": "Retention is disabled by deployment policy.",
       "foreignOrigin": "Foreign origin not allowed.",
       "jsonRequired": "JSON required.",
       "inputTooLarge": "Input too large.",
       "audioDevicesLoadFailed": "Audio devices could not be loaded.",
       "languageChangeFailed": "The language could not be changed.",
       "languageNotSaved": "The language could not be saved. Check the storage location and try again.",
+      "accountBusy": "Finish the recording or pending export before changing accounts.",
+      "accountChangeFailed": "Could not complete the account change. Check the Microsoft sign-in and try again.",
       "signInFirst": "Please sign in with Microsoft first.",
       "invalidSettingsManaged": "Invalid settings. Check the language and inputs.",
       "invalidSettingsDirect": "Invalid settings. Check the direct Azure endpoint and inputs.",
       "invalidSettings": "Invalid settings. Please check your inputs.",
       "changeAfterMeeting": "Change settings only after the meeting.",
       "settingsSaveFailed": "Settings could not be saved. Please check your inputs and try again.",
-      "setupSaved": "Setup saved. Please close the window using the ×.",
       "dasSignInUnavailable": "DAS sign-in is only available in the DAS edition.",
       "endMeetingFirst": "Please end the current meeting first.",
       "dasSignInRunning": "DAS sign-in is already in progress.",
@@ -39,6 +48,8 @@
       "clipboardUnavailable": "Clipboard not available. Please try again.",
       "changeNotApplied": "Change not applied. Check your input and try again.",
       "changeConflict": "Change not applied. The notes may have been changed elsewhere or the input is invalid. Copy your changes and reopen the window.",
+      "deleteConflict": "The local protocol file was changed outside the app. Review the file before deleting it.",
+      "deleteFailed": "Could not delete the local files. Close any open files and retry.",
       "finishFirst": "Please finish the recording or processing first."
     }
   },
@@ -100,7 +111,8 @@
       "summary": "Summary",
       "decisions": "Decisions",
       "openQuestions": "Open questions",
-      "tasks": "Tasks"
+      "tasks": "Tasks",
+      "transcript": "Transcript"
     },
     "labels": {
       "status": "Status",
@@ -241,6 +253,7 @@
   "settings": {
     "title": "Settings",
     "errors": {
+      "integerDuration": "Enter a whole number of 0 or greater for maximum duration.",
       "directEndpoint": "Enter the direct Azure resource endpoint, without an API path or gateway.",
       "removeKeyAfterStop": "Change settings only after stopping",
       "changeAfterStop": "Change settings only after stopping.",
@@ -282,14 +295,18 @@
       "sessionEndTimeout": "Azure session did not end in time.",
       "bufferFull": "Audio buffer full; the session is ending.",
       "invalidAudioFormat": "Invalid audio format; the session is ending.",
-      "transcriptLimit": "Transcript limit reached; the session is ending."
+      "transcriptLimit": "Transcript limit reached; the session is ending.",
+      "reconnectExhausted": "Speech could not reconnect after five retries."
     },
     "notices": {
       "captureLost": "Audio recording interrupted. It resumes as soon as a microphone and a playback device are available again.",
       "processingBlocked": "Processing was blocked for several seconds; part of the audio from that time is missing from the notes. Recording continues.",
+      "microphoneChanged": "Microphone changed. Recording continues with {{microphone}}.",
       "deviceChanged": "Audio device changed. Recording continues with microphone “{{microphone}}” and playback “{{playback}}”.",
       "resumed": "Audio recording resumed after a short interruption.",
-      "dictionaryNotApplied": "The dictionary could not be passed to speech recognition. Recording continues without the important terms."
+      "dictionaryNotApplied": "The dictionary could not be passed to speech recognition. Recording continues without the important terms.",
+      "reconnecting": "Speech connection lost. Reconnecting; speech during the gap may be missing.",
+      "reconnected": "Speech reconnected. The transcript may have a gap; speaker labels start a new connection group."
     },
     "summary": {
       "lostUntilEnd": "Audio recording was interrupted during the meeting; afterwards no audio device was available. The notes only cover the meeting up to that point.",

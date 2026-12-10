@@ -13,16 +13,20 @@ Subsequent calls use the cached/refreshed token in either mode.
 """
 import datetime
 import os
+import re
+import shutil
 import tempfile
 import time
 import uuid
 from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 
 import msal
 
 import config
 import paths
+from engine.auth_browser import callback_page
 
 def _scopes(
     include_onenote: bool = False,
@@ -165,19 +169,109 @@ def _save_cache(cache: msal.SerializableTokenCache,
                 pass
 
 
+# One pointer selects the Graph and Azure caches together. Existing installations
+# continue using their original files until an explicit account change.
+_candidate = ContextVar("microsoft_candidate", default=None)
+
+
+def _pointer():
+    return Path(_CACHE_PATH).with_name("microsoft-session")
+
+
+def _generation():
+    try:
+        value = _pointer().read_text(encoding="ascii")
+    except FileNotFoundError:
+        return None
+    if not re.fullmatch(r"[a-f0-9]{32}", value):
+        raise RuntimeError("Invalid Microsoft session")
+    return value
+
+
+def _session_dir(generation):
+    base = _pointer().parent
+    return base / ("microsoft-" + generation) if generation else base
+
+
+def _account_rows(path):
+    return list(_load_cache(str(path)).search(msal.TokenCache.CredentialType.ACCOUNT))
+
+
+def _discard_generation(generation):
+    folder = _session_dir(generation)
+    if generation:
+        shutil.rmtree(folder, ignore_errors=True)
+    else:
+        for name in ("token_cache.bin", "ai_token_cache.bin"):
+            (folder / name).unlink(missing_ok=True)
+
+
+def needs_account_selection():
+    generation = _generation()
+    return bool(generation and not _account_rows(_session_dir(generation) / "token_cache.bin"))
+
+
+def change_account(switch, managed):
+    """Prepare credentials in isolation; commit only after the selected account works."""
+    from engine import ai_auth, notes_cloud
+
+    pointer = _pointer()
+    pointer.parent.mkdir(parents=True, exist_ok=True)
+    previous = _generation()
+    generation = uuid.uuid4().hex
+    directory = _session_dir(generation)
+    directory.mkdir()
+    context = _candidate.set(generation)
+    committed = False
+    try:
+        if switch:
+            if not get_token(interactive=True):
+                raise RuntimeError("Microsoft sign-in did not complete")
+            primary = _account_rows(directory / "token_cache.bin")
+            if len(primary) != 1 or not primary[0].get("home_account_id"):
+                raise RuntimeError("Microsoft account could not be identified")
+            if managed:
+                ai_auth.cloud_token(interactive=True)
+                cloud_path = "ai_token_cache.bin" if config.AI_CLIENT_ID and config.AI_CLIENT_ID != config.GRAPH_CLIENT_ID else "token_cache.bin"
+                cloud_accounts = _account_rows(directory / cloud_path)
+                if {row.get("home_account_id") for row in cloud_accounts} != {primary[0]["home_account_id"]}:
+                    raise RuntimeError("Microsoft accounts do not match")
+                notes_cloud.check_access()
+        # The temp file lives on the same volume as the pointer. Switching Graph
+        # and Azure access (including sign-out) is a single atomic replacement.
+        temporary = directory / "activate"
+        temporary.write_text(generation, encoding="ascii")
+        with _cache_write_lock(pointer):
+            if previous != _generation():
+                raise RuntimeError("Microsoft account changed during sign-in")
+            os.replace(temporary, pointer)
+            committed = True
+            _discard_generation(previous)
+    finally:
+        _candidate.reset(context)
+        if not committed:
+            _discard_generation(generation)
+
+
 def _acquire_token(
     scopes: list[str],
     interactive: bool,
     label: str,
     client_id: str,
     tenant_id: str,
-    cache_path: str = _CACHE_PATH,
+    cache_path: str | None = None,
     *, full_result: bool = False,
 ) -> str | dict | None:
     if not client_id:
         raise RuntimeError(f"Client ID is not set (required for {label}).")
 
-    cache = _load_cache(cache_path)
+    path = Path(cache_path or _CACHE_PATH)
+    scoped = path.parent == _pointer().parent and path.name in ("token_cache.bin", "ai_token_cache.bin")
+    candidate = _candidate.get()
+    generation = candidate or (_generation() if scoped else None)
+    if scoped:
+        path = _session_dir(generation) / path.name
+    cache = _load_cache(str(path))
     app = msal.PublicClientApplication(
         client_id,
         authority=f"https://login.microsoftonline.com/{tenant_id}",
@@ -200,7 +294,9 @@ def _acquire_token(
             # arrives when the user closes or never notices the browser, and
             # the caller (a dialog waiting on this request) hangs with it.
             result = app.acquire_token_interactive(
-                scopes, timeout=_INTERACTIVE_TIMEOUT
+                scopes, timeout=_INTERACTIVE_TIMEOUT,
+                **({"prompt": "select_account"} if not accounts and path.name == "token_cache.bin" else {}),
+                success_template=callback_page(True), error_template=callback_page(False),
             )
         else:
             flow = app.initiate_device_flow(scopes=scopes)
@@ -210,7 +306,14 @@ def _acquire_token(
             print(flow["message"])
             result = app.acquire_token_by_device_flow(flow)
 
-    _save_cache(cache, cache_path)
+    if scoped and not candidate:
+        _pointer().parent.mkdir(parents=True, exist_ok=True)
+        with _cache_write_lock(_pointer()):
+            if _generation() != generation:
+                raise RuntimeError("Microsoft account changed during authentication")
+            _save_cache(cache, str(path))
+    else:
+        _save_cache(cache, str(path))
     if "access_token" not in result:
         raise RuntimeError(f"Auth failed: {result.get('error_description', result)}")
     return result if full_result else result["access_token"]
@@ -223,18 +326,7 @@ def signed_in_username() -> str:
     customer's when guessing an export target.
     """
     try:
-        cache = _load_cache(_CACHE_PATH)
-        app = msal.PublicClientApplication(
-            config.GRAPH_CLIENT_ID or "unset",
-            authority=(
-                "https://login.microsoftonline.com/"
-                f"{config.GRAPH_TENANT_ID}"
-            ),
-            token_cache=cache,
-            timeout=_HTTP_TIMEOUT,
-            instance_discovery=False,
-        )
-        for account in app.get_accounts():
+        for account in _account_rows(_session_dir(_generation()) / "token_cache.bin"):
             username = str(account.get("username") or "").strip()
             if "@" in username:
                 return username

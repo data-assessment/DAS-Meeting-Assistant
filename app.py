@@ -48,6 +48,9 @@ DOCS_DIR = paths.resource_path("docs", "app")
 PRESENCE_ACTIVE_TRIGGER = "presence active"
 TEAMS_TRANSCRIPT_SOURCE = "Teams transcript"
 APP_DISPLAY_NAME = paths.current_profile().display_name
+# Logical pixels: the default visible frame includes the title bar.
+NOTES_DEFAULT_VISIBLE_SIZE = (368, 512)
+NOTES_COMPACT_WIDTH = 380
 
 _SINGLE_INSTANCE_MUTEX = "Local\\VoiceTranscriber." + paths.current_profile().data_namespace + ".SingleInstance"
 _ERROR_ALREADY_EXISTS = 183
@@ -69,7 +72,7 @@ class AppState:
         # Live transcript is an optional overlay (toggleable any time, incl. mid-meeting);
         # the batch recording/transcript runs regardless. Seeded from STT_MODE.
         self.live_on = config.STT_MODE == "realtime"
-        self.auto_start = True
+        self.auto_start = False
         self.language = config.STT_LANGUAGE  # "" = auto-detect; set to force (e.g. "de")
         self.stt_engine = config.default_stt_engine()  # active batch STT engine
         self.realtime_engine = config.default_realtime_engine()  # active live (realtime) model
@@ -93,11 +96,14 @@ class AppState:
         self.notes_visible = False
         self.notes_view = "meeting"
         self.notes_view_request = 0
-        self.notes_width = 680
-        self.notes_compact_width = 680
+        self.notes_mini = True
+        self.notes_layout_compact = False
+        self.notes_workspace_width = NOTES_COMPACT_WIDTH
+        self.notes_width = NOTES_COMPACT_WIDTH
+        self.notes_compact_width = NOTES_COMPACT_WIDTH
         self.notes_expanded = False
         self.notes_size = None
-        self.notes_content_height = 700
+        self.notes_content_height = NOTES_DEFAULT_VISIBLE_SIZE[1] - 48
         self.notes_starting = False
         self.recorder = None                  # engine.audio.MeetingRecorder while active
         self.background_transcription = None  # rolling batch STT session while active
@@ -248,15 +254,17 @@ def _has_transcripts() -> bool:
 
 
 def _has_recordings() -> bool:
+    return any(_recording_duration(path) for path in _completed_wav_paths())
+
+
+def _completed_wav_paths():
     try:
-        if not os.path.isdir(config.AUDIO_DIR):
-            return False
-        return any(
-            name.lower().endswith(".wav") and ".part" not in name.lower()
-            for name in os.listdir(config.AUDIO_DIR)
-        )
-    except Exception:
-        return False
+        with os.scandir(config.AUDIO_DIR) as entries:
+            for entry in entries:
+                if entry.name.lower().endswith(".wav") and ".part" not in entry.name.lower() and entry.is_file():
+                    yield entry.path
+    except OSError:
+        return
 
 
 async def _delete_recording_after_success(audio_path: str | None) -> None:
@@ -423,6 +431,7 @@ def _persistable_settings() -> dict:
         "meeting_notes_access_mode": config.AI_MODE,
         "meeting_notes_options": {k: v for k, v in NOTES.options.items() if not k.endswith("Key")},
         "ui_language": notes_i18n.app_language(),
+        "notes_mini": STATE.notes_mini,
         "live_on": STATE.live_on,
         "auto_start": STATE.auto_start,
         "win_w": STATE.win_w,
@@ -445,6 +454,8 @@ def _apply_settings(data: dict) -> None:
             NOTES.configure({**options, "enabled": data["meeting_notes_enabled"]})
         except Exception:
             NOTES.enabled = data["meeting_notes_enabled"]  # never fall back to file recording
+    if type(data.get("notes_mini")) is bool:
+        STATE.notes_mini = data["notes_mini"]
     NOTES.set_ui_language(_ui_language(data))
     NOTES.load_credentials()
     if isinstance(data.get("live_on"), bool):
@@ -951,6 +962,8 @@ async def _begin_meeting(
         if any(r.status == "Azure-Abschluss" and r.busy for r in NOTES.reviews.values()):
             NOTES.error = t("notes.errors.waitForPreviousAudio")
             await broadcast()
+            return
+        if NOTES.setup_busy:
             return
         STATE.notes_starting = True
         try:
@@ -1510,8 +1523,13 @@ def _recording_title(path: str) -> str:
 def _recording_duration(path: str) -> float:
     try:
         with wave.open(path, "rb") as wav:
-            rate = wav.getframerate() or config.AUDIO_SAMPLE_RATE
-            return wav.getnframes() / rate if rate else 0.0
+            frames = wav.getnframes()
+            if frames < 1:
+                return 0.0
+            wav.setpos(frames - 1)
+            if len(wav.readframes(1)) != wav.getnchannels() * wav.getsampwidth():
+                return 0.0
+            return frames / wav.getframerate()
     except Exception:
         return 0.0
 
@@ -1524,6 +1542,7 @@ async def _retry_transcription_job(
     ended_at: datetime.datetime,
     stt_engine: str,
     language: str,
+    summarize_afterwards: bool | None = None,
 ) -> None:
     loop = asyncio.get_running_loop()
     transcript_text: str | None = None
@@ -1566,7 +1585,7 @@ async def _retry_transcription_job(
         )
         transcript_text, transcript_segments, transcript_note = cleanup
 
-        if config.SUMMARIZE:
+        if (config.SUMMARIZE if summarize_afterwards is None else summarize_afterwards):
             summary_input = (
                 _segments_text(transcript_segments) or transcript_text
             )
@@ -1890,9 +1909,10 @@ async def close_docs_window() -> dict:
     return {"ok": True}
 
 
-def _docs_index() -> list[dict]:
+def _docs_index(directory=None) -> list[dict]:
+    directory = directory or DOCS_DIR
     try:
-        docs = json.loads((DOCS_DIR / "index.json").read_text(encoding="utf-8"))
+        docs = json.loads((directory / "index.json").read_text(encoding="utf-8"))
     except Exception as exc:
         print("could not read documentation index:", exc)
         return []
@@ -1908,20 +1928,28 @@ def _docs_index() -> list[dict]:
 
 
 @api.get("/api/docs")
-async def docs_index() -> dict:
-    docs = _docs_index()
+async def docs_index(lang: str = "en", include_content: bool = False) -> dict:
+    directory = DOCS_DIR / "de" if lang == "de" else DOCS_DIR
+    docs = _docs_index(directory)
     if not docs:
         return {"ok": False, "error": "documentation unavailable"}
+    if include_content:
+        for doc in docs:
+            try:
+                doc["content"] = (directory / (doc["id"] + ".md")).read_text(encoding="utf-8")
+            except OSError:
+                pass  # The remaining topics stay usable if one bundled file is missing.
     return {"ok": True, "docs": docs}
 
 
 @api.get("/api/docs/{doc_id}")
-async def docs_page(doc_id: str) -> dict:
-    allowed = {item["id"] for item in _docs_index()}
+async def docs_page(doc_id: str, lang: str = "en") -> dict:
+    directory = DOCS_DIR / "de" if lang == "de" else DOCS_DIR
+    allowed = {item["id"] for item in _docs_index(directory)}
     if doc_id not in allowed:
         return {"ok": False, "error": "document not found"}
     try:
-        content = (DOCS_DIR / f"{doc_id}.md").read_text(encoding="utf-8")
+        content = (directory / f"{doc_id}.md").read_text(encoding="utf-8")
     except Exception as exc:
         print("could not read documentation page:", doc_id, exc)
         return {"ok": False, "error": "document unavailable"}
@@ -2190,26 +2218,31 @@ def _list_transcripts() -> list[dict]:
 
 
 def _list_recordings() -> list[dict]:
-    try:
-        paths = [
-            os.path.join(config.AUDIO_DIR, name)
-            for name in os.listdir(config.AUDIO_DIR)
-            if name.lower().endswith(".wav") and ".part" not in name.lower()
-        ]
-    except Exception:
-        return []
-    paths.sort(key=lambda item: os.path.getmtime(item), reverse=True)
     recordings = []
-    for path in paths[:50]:
-        started = _recording_started_at(path)
+    timed_paths = []
+    for path in _completed_wav_paths():
+        try:
+            timed_paths.append((os.path.getmtime(path), path))
+        except OSError:
+            continue
+    for _, path in sorted(timed_paths, reverse=True):
         duration = _recording_duration(path)
+        if not duration:
+            continue
+        try:
+            started = _recording_started_at(path)
+            size = os.path.getsize(path)
+        except OSError:
+            continue
         recordings.append({
             "id": os.path.basename(path),
             "title": _recording_title(path),
             "startedAt": started.isoformat(),
-            "durationSeconds": round(duration) if duration else None,
-            "sizeBytes": os.path.getsize(path),
+            "durationSeconds": round(duration),
+            "sizeBytes": size,
         })
+        if len(recordings) == 50:
+            break
     return recordings
 
 
@@ -2219,6 +2252,7 @@ def _select_transcript(transcript_id: str = "") -> dict | None:
         match = next((r for r in records if r["id"] == transcript_id), None)
         if match:
             return match
+        return None
     if STATE.last_meeting:
         path = STATE.last_meeting.get("path")
         record = next((r for r in records if r["path"] == path), None)
@@ -2431,20 +2465,28 @@ async def transform_text(payload: dict) -> dict:
 
 @api.get("/api/retry-transcription/recordings")
 async def retry_transcription_recordings() -> dict:
-    return {"ok": True, "recordings": _list_recordings()}
+    return {"ok": True, "recordings": [] if NOTES.enabled else _list_recordings(), "language": STATE.language, "summarize": config.SUMMARIZE}
 
 
 @api.post("/api/retry-transcription/start")
 async def retry_transcription_start(payload: dict) -> dict:
+    if NOTES.enabled:
+        return {"ok": False, "error": "Retry is available only in recording mode"}
     recording_id = os.path.basename(payload.get("recordingId", ""))
-    if not recording_id.lower().endswith(".wav"):
+    if not recording_id.lower().endswith(".wav") or ".part" in recording_id.lower():
         return {"ok": False, "error": "Choose a WAV recording"}
     audio_path = os.path.join(config.AUDIO_DIR, recording_id)
     if not os.path.isfile(audio_path):
         return {"ok": False, "error": "Recording not found"}
-    started_at = _recording_started_at(audio_path)
+    language = payload.get("language", STATE.language)
+    summarize_afterwards = payload.get("summarize", config.SUMMARIZE)
+    if language not in (STATE.language, "", "de", "en") or not isinstance(summarize_afterwards, bool):
+        return {"ok": False, "error": "Invalid transcription options"}
     duration = _recording_duration(audio_path)
-    ended_at = started_at + datetime.timedelta(seconds=duration or 0)
+    if not duration:
+        return {"ok": False, "error": "Recording has no readable audio"}
+    started_at = _recording_started_at(audio_path)
+    ended_at = started_at + datetime.timedelta(seconds=duration)
     title = _recording_title(audio_path)
     job = ProcessingJob(f"Retry: {title}", started_at, ended_at)
     job.detail = "Queued retry transcription..."
@@ -2456,7 +2498,8 @@ async def retry_transcription_start(payload: dict) -> dict:
         started_at,
         ended_at,
         STATE.stt_engine,
-        STATE.language,
+        language,
+        summarize_afterwards,
     ))
     await broadcast()
     return {"ok": True, "jobId": job.id}
@@ -2893,7 +2936,6 @@ def _present_notes_window(activate: bool) -> None:
     try:
         from engine.notes_window import present
         present(window, activate)
-        _fit_notes_window(STATE.notes_content_height)
     except Exception:
         NOTES.error = t("notes.errors.windowShowFailed")
 
@@ -2918,10 +2960,14 @@ def _show_notes_window(view: str = "meeting", activate: bool = True) -> None:
         try:
             window = webview.create_window(APP_DISPLAY_NAME,
                 url=_ui_url("?view=notes&lang=" + notes_i18n.app_language()),
-                width=680, height=750, min_size=(360, 400), resizable=True,
-                hidden=True, on_top=False, focus=False, text_select=True)
+                width=NOTES_COMPACT_WIDTH, height=NOTES_DEFAULT_VISIBLE_SIZE[1], min_size=(380, 300), resizable=True,
+                hidden=True, on_top=True, focus=False, text_select=True)
             STATE.notes_window = window
             def loaded():
+                # WinForms can auto-scale the initial bounds again during load.
+                # Apply the intended outer size once, never on tab navigation.
+                from engine.notes_window import resize
+                resize(window, *NOTES_DEFAULT_VISIBLE_SIZE, visible_frame=True)
                 _present_notes_window(activate)
             def closing():
                 if STATE.quitting:
@@ -2934,8 +2980,9 @@ def _show_notes_window(view: str = "meeting", activate: bool = True) -> None:
             def resized(width, height):
                 STATE.notes_width = max(360, int(width))
                 STATE.notes_size = (STATE.notes_width, int(height))
-                if not STATE.notes_expanded:
+                if not STATE.notes_expanded and not STATE.notes_layout_compact:
                     STATE.notes_compact_width = STATE.notes_width
+                    STATE.notes_workspace_width = STATE.notes_width
             window.events.loaded += loaded
             window.events.closing += closing
             window.events.closed += closed
@@ -2950,8 +2997,19 @@ def _hide_notes_window() -> None:
     STATE.notes_visible = False
 
 
-def _fit_notes_window(content_height: int, expanded: bool | None = None) -> None:
+def _fit_notes_window(content_height: int, expanded: bool | None = None, compact: bool | None = None) -> None:
     STATE.notes_content_height = content_height
+    if compact is not None and compact != STATE.notes_layout_compact:
+        if compact:
+            STATE.notes_workspace_width = STATE.notes_compact_width if STATE.notes_expanded else STATE.notes_width
+            STATE.notes_width = NOTES_COMPACT_WIDTH
+        else:
+            STATE.notes_width = STATE.notes_workspace_width
+            STATE.notes_compact_width = STATE.notes_width
+        STATE.notes_expanded = False
+        STATE.notes_layout_compact = compact
+    if STATE.notes_layout_compact:
+        expanded = False
     if expanded is not None and expanded != STATE.notes_expanded:
         if expanded:
             STATE.notes_compact_width = STATE.notes_width
@@ -2962,7 +3020,8 @@ def _fit_notes_window(content_height: int, expanded: bool | None = None) -> None
     window = STATE.notes_window
     if not window or not STATE.notes_visible:
         return
-    height = min(1000 if STATE.notes_expanded else 750, max(400, ((content_height + 48 + 7) // 8) * 8))
+    minimum, maximum = (300, 585) if STATE.notes_layout_compact else (400, 1000 if STATE.notes_expanded else 750)
+    height = min(maximum, max(minimum, ((content_height + 48 + 7) // 8) * 8))
     size = (STATE.notes_width, height)
     if size == STATE.notes_size:
         return

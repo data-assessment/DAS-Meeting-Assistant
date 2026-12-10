@@ -208,14 +208,16 @@ def speech_sdk(recognizers):
     class Transcriber:
         def __init__(self, speech_config, audio_config):
             self.stream = audio_config.stream
+            self.heard_audio = threading.Event()
             for name in ("transcribed", "transcribing", "session_stopped", "canceled"):
                 setattr(self, name, Signal())
             recognizers.append(self)
         def start_transcribing_async(self):
             def consume():
                 target = memoryview(bytearray(3200))
-                while self.stream.callback.read(target):
-                    pass
+                while count := self.stream.callback.read(target):
+                    if any(target[:count]):
+                        self.heard_audio.set()
                 self.canceled.emit(NS(reason="eof"))
                 self.session_stopped.emit(NS())
             threading.Thread(target=consume, daemon=True).start()
@@ -244,7 +246,9 @@ def wait(condition, seconds=3):
         time.sleep(0.02)
 
 
-def test_meeting_summary_covers_the_time_after_the_headset_was_unplugged(notes, monkeypatch):
+@pytest.mark.parametrize("with_playback", [True, False], ids=["mixed", "microphone-only"])
+def test_meeting_summary_covers_the_time_after_the_headset_was_unplugged(notes, monkeypatch, with_playback):
+    notes.configure({"enabled": True, "captureLoopback": "true" if with_playback else "false"})
     machine, recognizers, summarized = Machine(), [], []
     def generate(text, provider, language="de"):
         summarized.append(text)
@@ -252,13 +256,19 @@ def test_meeting_summary_covers_the_time_after_the_headset_was_unplugged(notes, 
     monkeypatch.setattr(mn, "generate_draft", generate)
     factory = lambda name: MixedSession(name, speech_sdk(recognizers), machine.factory,
                                         lambda: list(machine.devices), machine.names)
-    review = notes.start("Test-Meeting", "2026-09-23T10:00:00", [HEADSET_MIC, HEADSET_OUT, LAPTOP_MIC, LAPTOP_OUT], factory)
+    review = notes.start("Test-Meeting", "2026-09-23T10:00:00", ([HEADSET_MIC, HEADSET_OUT, LAPTOP_MIC, LAPTOP_OUT] if with_playback else [HEADSET_MIC]), factory)
     session = review.session
     wait(lambda: session.phase == "Läuft")
+    expected_sources = {"mic", "loopback"} if with_playback else {"mic"}
+    assert set(session.capture.capture.selection) == expected_sources
+    samples = np.full(4800, 0.125, dtype="<f4").tobytes()
+    assert session.capture.capture.inputs["mic"].offer(samples)
+    assert recognizers[0].heard_audio.wait(3), "microphone PCM should reach the speech SDK"
     recognizers[0].say("Vor dem Stecker", 1)
     machine.unplug()
     wait(lambda: (c := session.capture.capture) is not None and "Laptop" in names(c)["mic"])
     assert not session.cancel.is_set() and not session.finished.is_set() and session.error == ""
+    assert all(set(capture.selection) == expected_sources for capture in machine.captures)
     assert "gewechselt" in review.public()["warning"]
     recognizers[0].say("Nach dem Stecker", 30)
     notes.current = None
@@ -266,3 +276,23 @@ def test_meeting_summary_covers_the_time_after_the_headset_was_unplugged(notes, 
     assert session.error == "" and review.status == "Gespräch beendet"
     assert "Vor dem Stecker" in summarized[0] and "Nach dem Stecker" in summarized[0]
     assert "1× unterbrochen" in review.warning
+
+
+def test_live_diagnostics_follow_current_inputs_and_count_only_final_speech():
+    session = MixedSession("Test")
+    session.recognition_language = "en-US"
+    session.capture = NS(current=SELECTION, metrics={}, notice="")
+    initial = session.snapshot()
+    assert initial["recognitionLanguage"] == "en-US"
+    assert initial["deviceNames"]["loopback"] == HEADSET_OUT["name"]
+    assert initial["segmentCount"] == 0 and initial["lastSpeechSeconds"] is None
+
+    session.capture.current = {"mic": LAPTOP_MIC, "loopback": LAPTOP_OUT}
+    session.transcript.add("mixed", "Guest-1", "first final", offset=0)
+    session.transcript.add("mixed", "Guest-1", "interim", offset=6, final=False)
+    state = session.snapshot()
+    assert state["deviceNames"]["mic"] == LAPTOP_MIC["name"]
+    assert (state["segmentCount"], state["lastSpeechSeconds"]) == (1, 0)
+    assert "first final" not in repr(state) and "interim" not in repr(state)
+    session.transcript.add("mixed", "Guest-1", "second final", offset=67.5)
+    assert session.snapshot()["lastSpeechSeconds"] == 67.5

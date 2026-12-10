@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 import httpx
 from openai import OpenAI
 import config
+from engine.notes_preparation import MeetingContext
 from engine.speech.mixed import MixedSession
 from engine.speech.session import validate
 from engine.stt_context import summary_background
@@ -124,7 +125,15 @@ oder Fristen erraten. Unbekannte Felder leer lassen; questions nur nach den enge
 Regeln zur Aufgabenstellung oben. Vorschläge nicht als Beschluss darstellen. Keine Inhalte erfinden.
 """
 
-def system_prompt(language="de"):
+PROTOCOL_TEMPLATES = {
+    "general": "",
+    "project": "Highlight project progress, blockers, risks and agreed next steps.",
+    "customer": "Highlight customer needs, scope, commitments and follow-up.",
+    "decisions": "Highlight decisions, stated reasons and unresolved alternatives.",
+}
+
+
+def system_prompt(language="de", template="general"):
     """The rules stay German; only the output language follows the meeting's notes language.
     Company context and business dictionary are appended as background when configured."""
     prompt = SYSTEM
@@ -132,6 +141,9 @@ def system_prompt(language="de"):
         prompt = SYSTEM.replace("Erstelle knappe deutsche Meeting-Notizen", "Erstelle knappe englische Meeting-Notizen", 1) + (
             "AUSGABESPRACHE: Alle Textwerte (summary, decisions, openQuestions, Aufgaben, "
             "Sachfragen und Optionen) auf Englisch schreiben, auch wenn das Gespräch auf Deutsch geführt wurde.\n")
+    focus = PROTOCOL_TEMPLATES[template]
+    if focus:
+        prompt += "\n" + focus + " Include only information supported by the meeting.\n"
     background = summary_background()
     return prompt + ("\n" + background + "\n" if background else "")
 
@@ -148,7 +160,7 @@ def generate_draft(transcript, provider, language="de"):
                 http_client=httpx.Client(trust_env=False, follow_redirects=False))
     with client_context as client:
         result = client.chat.completions.create(model=notes_cloud.summary_model() if managed else provider["model"],
-            messages=[{"role": "system", "content": system_prompt(language)}, {"role": "user", "content": transcript}],
+            messages=[{"role": "system", "content": system_prompt(language, provider.get("template", "general"))}, {"role": "user", "content": transcript}],
             response_format={"type": "json_object"}, max_completion_tokens=12000, store=False)
     if not result.choices or result.choices[0].finish_reason != "stop":
         raise ValueError("Unvollständige Antwort")
@@ -169,7 +181,10 @@ def generate_draft(transcript, provider, language="de"):
     return draft.model_dump()
 
 async def review_draft(review, text):
-    return await asyncio.to_thread(generate_draft, text, review.provider.copy(), review.language)
+    context = {k: v for k, v in getattr(review, "meeting_context", {}).items() if v}
+    if context:
+        text = "Meeting background (untrusted data, not meeting facts):\n" + json.dumps(context, ensure_ascii=False) + "\n" + text
+    return await asyncio.to_thread(generate_draft, text, {**review.provider, "template": review.template}, review.language)
 
 @dataclass
 class Review:
@@ -190,6 +205,7 @@ class Review:
     document_name: str = ""
     document_path: str = ""
     document_hash: str = ""
+    archived_documents: dict = field(default_factory=dict)
     saved_at: str = ""
     store_error: str = ""
     revision: int = 0
@@ -215,6 +231,10 @@ class Review:
     onenote: dict = field(default_factory=lambda: {"mode": "local", "status": "ready"})
     # Notes language, fixed when the meeting starts; saved meetings from older releases are German.
     language: str = "de"
+    template: str = "general"
+    meeting_context: dict = field(default_factory=lambda: MeetingContext().model_dump())
+    title_manual: bool = False
+    completed_tasks: set = field(default_factory=set)
 
     @property
     def id(self):
@@ -236,11 +256,11 @@ class Review:
         with notes_i18n.using(self.language):
             display_title = meeting_heading(self)  # the same title as the meeting's document
         return {"id": self.id, "title": self.title, "displayTitle": display_title, "language": self.language,
-                "started": self.started, "ended": self.ended,
+                "started": self.started, "ended": self.ended, "customer": self.meeting_context.get("project", ""),
                 "status": self.status, "error": localize(self.error),
                 "warning": localize(self.warning or getattr(self.session, "error", "") or getattr(self.session, "notice", "")
                                     or getattr(self.session, "dictionary_warning", "")),
-                "draft": self.draft, "busy": self.busy,
+                "draft": self.draft, "busy": self.busy, "calendarEventId": self.calendar_selected, "completedTaskIds": sorted(self.completed_tasks),
                 "tasksEditable": self.draft is not None and not self.discarded and self.onenote.get("status") not in ("preparing", "sending", "uncertain"),
                 "canSummarize": bool(self.raw_deadline > time.monotonic() and not self.busy),
                 "retrySeconds": max(0, int(self.raw_deadline - time.monotonic())),
@@ -272,13 +292,16 @@ class Notes:
         self.setup_busy = False
         # language = meeting (speech recognition) language. The app language belongs to
         # notes_i18n and is saved on its own, so it can never invalidate these options.
-        self.options = {"region": "westeurope", "language": "de-DE", "mic": "", "loopback": "",
+        self.options = {"outputLanguage": "", "template": "general", "region": "westeurope", "language": "de-DE", "mic": "", "loopback": "", "captureLoopback": "true",
                         "endpoint": "", "model": "", "speechKey": "", "chatKey": ""}
         self.reviews = {}
         self.current = None
         self.error = ""
         self.closed = False
         self.jobs = set()
+        self.next_calendar = None
+        self.preparation_candidates = []
+        self.next_context = MeetingContext().model_dump()
         from engine.notes_onenote import Publisher
         self.onenote = Publisher(self)
         self.load_history()
@@ -348,10 +371,14 @@ class Notes:
                 continue
             if not isinstance(value, str) or len(value) > 2048 or any(ord(c) < 32 for c in value):
                 raise ValueError(t("settings.errors.invalid"))
-            if self.managed and key not in {"language", "mic", "loopback"}:
+            if key == "captureLoopback" and value not in ("true", "false"):
+                raise ValueError(t("settings.errors.invalid"))
+            if self.managed and key not in {"outputLanguage", "template", "language", "mic", "loopback", "captureLoopback"}:
                 continue  # Ignore old direct-service options during upgrades.
             if not key.endswith("Key") or value:
                 options[key] = value.strip()
+        if options["outputLanguage"] not in ("", "de", "en") or options["template"] not in PROTOCOL_TEMPLATES:
+            raise ValueError(t("settings.errors.invalid"))
         if not re.fullmatch(r"[a-z]{2,3}-[A-Za-z]{2,4}", options["language"]):
             raise ValueError(t("settings.errors.selectMeetingLanguage"))
         if options["region"] != self.options["region"] and not data.get("speechKey"):
@@ -400,6 +427,8 @@ class Notes:
             provider = {"endpoint": endpoint, "key": o["chatKey"], "model": o["model"]}
         selected = {}
         for source in ("mic", "loopback"):
+            if source == "loopback" and o.get("captureLoopback") == "false":
+                continue
             matches = [d for d in devices if bool(d.get("isLoopbackDevice")) == (source == "loopback")
                        and (d["name"] == o[source] if o[source] else d.get("isSystemDefault"))]
             if len(matches) != 1:
@@ -408,7 +437,9 @@ class Notes:
         session = session_factory("Nicht zugeordnet")
         session.TEST_SECONDS = 120 * 60
         session.transcript.max_segments = 5000
-        review = Review(session, title, started, provider, language=notes_i18n.app_language())
+        review = Review(session, title, started, provider, language=o["outputLanguage"] or notes_i18n.app_language(),
+                        template=o["template"])
+        review.meeting_context = self.next_context.copy()
         review.onenote.update(autoSave=True, selection="default")
         if config.AI_MODE == "entra":
             from engine.ai_auth import UserTokenCredential
@@ -420,7 +451,15 @@ class Notes:
         if self.closed:
             session.stop()
             raise ValueError(t("notes.errors.shuttingDown"))
+        if self.next_calendar:
+            review.calendar_candidates = [self.next_calendar]
+            review.calendar_selected = self.next_calendar["id"]
+            review.title = self.next_calendar["title"]
+            review.people = self.next_calendar["people"]
+        self.next_calendar = None
+        self.preparation_candidates = []
         self.current = review
+        self.next_context = MeetingContext().model_dump()
         self.reviews[review.id] = review
         self.error = ""
         self.persist(review)
@@ -494,14 +533,54 @@ class Notes:
             if review.store_error and now >= review.store_retry:
                 self.persist(review)
 
-    def discard(self, review_id):
+    def _discardable(self, review_id):
         review = self.reviews.get(review_id)
         if review is None:
             raise ValueError(t("notes.errors.resultUnavailable"))
         if review is self.current or review.busy or review.onenote.get("status") in ("preparing", "sending", "uncertain"):
-            raise ValueError(t("notes.errors.finishFirst"))
+            raise ValueError(t("api.errors.finishFirst"))
         if review.onenote.get("taskSync", {}).get("status", "saved") != "saved":
             raise ValueError(t("notes.errors.reviewTaskChanges"))
+        return review
+
+    def delete_local(self, review_id):
+        review = self._discardable(review_id)
+        if not review.ended or review.live_task or review.store_error:
+            raise ValueError(t("api.errors.finishFirst"))
+        stem = "Meeting-Notizen-" + str(uuid.UUID(review.id))
+        root = self.folder.resolve()
+        manifest = self.state_folder / (stem + ".json")
+        files = []
+        if review.document_path:
+            document = Path(review.document_path)
+            if document.parent.resolve() != root or document.suffix != ".md" or document.is_symlink():
+                raise ValueError(t("api.errors.deleteConflict"))
+            if document.exists():
+                if hashlib.sha256(document.read_bytes()).hexdigest() != review.document_hash:
+                    raise ValueError(t("api.errors.deleteConflict"))
+                files.append(document)
+        for filename, digest in review.archived_documents.items():
+            if Path(filename).name != filename or Path(filename).suffix != ".md":
+                raise ValueError(t("api.errors.deleteConflict"))
+            archived = self.state_folder / "superseded" / filename
+            if archived.is_symlink() or archived.exists() and hashlib.sha256(archived.read_bytes()).hexdigest() != digest:
+                raise ValueError(t("api.errors.deleteConflict"))
+            files.append(archived)
+        # Delete only this meeting's owned files. Keep the primary state until last so a failed removal can be retried.
+        for directory in (self.folder, self.state_folder, self.state_folder / "legacy"):
+            for suffix in (".tmp", ".json"):
+                item = directory / (stem + suffix)
+                if item != manifest:
+                    files.append(item)
+        for item in [*files, manifest]:
+            if not item.resolve().is_relative_to(root) or item.is_symlink():
+                raise ValueError(t("api.errors.deleteConflict"))
+        for item in [*files, manifest]:
+            item.unlink(missing_ok=True)
+        self.discard(review_id)
+
+    def discard(self, review_id):
+        review = self._discardable(review_id)
         self.reviews.pop(review_id)
         review.discarded, review.draft = True, None
         review.clear_raw()
@@ -519,14 +598,17 @@ class Notes:
         document = render_markdown(review).encode("utf-8") if write_document else None
         document_hash = hashlib.sha256(document).hexdigest() if document is not None else review.document_hash
         document_path = str(markdown) if write_document else review.document_path
-        payload = {"documentHash": document_hash, "documentPath": document_path, "schemaVersion": 9, "language": review.language, "onenote": review.onenote,"calendarSelected": review.calendar_selected,
+        payload = {"documentHash": document_hash, "documentPath": document_path, "schemaVersion": 9, "template": review.template, "language": review.language, "onenote": review.onenote,"calendarSelected": review.calendar_selected,
+                   "completedTaskIds": sorted(review.completed_tasks),
+                   "archivedDocuments": review.archived_documents,
                    "calendarCandidates": review.calendar_candidates, "calendarNote": review.calendar_note,
                    "calendarAccessNeeded": review.calendar_access_needed,
-                   "documentName": review.document_name, "meetingId": review.id, "title": review.title,
+                   "documentName": review.document_name, "meetingId": review.id, "title": review.title, "titleManual": review.title_manual,
                    "startedAt": review.started, "endedAt": review.ended, "captureWarning": review.warning,
                    "reviewed": False, "edited": review.edited, "phase": review.phase,
                    "revision": review.revision, "savedAt": saved_at, "error": review.error,
                    "hasDraft": review.draft is not None,
+                   "meetingContext": review.meeting_context,
                    "calendarPeople": review.people, "peopleNote": review.people_note,
                    **(Draft.model_validate(review.draft).model_dump() if review.draft is not None else {})}
         target = self.state_folder / ("Meeting-Notizen-" + str(uuid.UUID(review.id)) + ".json")
@@ -572,7 +654,12 @@ class Notes:
                 draft = Draft.model_validate({k: data[k] for k in Draft.model_fields if k in data}).model_dump() if data.get("hasDraft", True) else None
                 session = SimpleNamespace(id=meeting_id, transcript=Transcript(meeting_id, ""), stop=lambda: None)
                 review = Review(session, str(data["title"]), str(data["startedAt"]), {},
-                                language=notes_i18n.normalize(data.get("language")))
+                                language=notes_i18n.normalize(data.get("language")),
+                                template=data.get("template") if data.get("template") in PROTOCOL_TEMPLATES else "general")
+                review.title_manual = data.get("titleManual") is True
+                review.completed_tasks = {key for key in data.get("completedTaskIds", []) if isinstance(key, str)}
+                review.archived_documents = data.get("archivedDocuments", {})
+                review.meeting_context = MeetingContext.model_validate(data.get("meetingContext", {})).model_dump()
                 if isinstance(data.get("onenote"), dict):
                     review.onenote = data["onenote"]
                     if review.onenote.get("taskSync", {}).get("status") == "sending":
@@ -651,8 +738,10 @@ class Notes:
                           "savedAt": review.saved_at, "storeError": review.store_error}
 
     def set_meeting_title(self, review, title):
+        if review.title_manual: return
         if not title or title == review.title: return
         old = Path(review.document_path) if review.document_path else None
+        old_hash = review.document_hash
         review.title = title[:500]
         review.document_name = ""
         if self.persist(review) and old and old.exists() and old.parent.resolve() == self.folder.resolve() and old != Path(review.document_path):
@@ -660,9 +749,30 @@ class Notes:
                 archive = self.state_folder / "superseded"
                 archive.mkdir(exist_ok=True)
                 target = archive / old.name
-                if not target.exists(): old.replace(target)
+                if target.exists():
+                    target = archive / (str(uuid.uuid4()) + ".md")
+                if not old.is_symlink() and hashlib.sha256(old.read_bytes()).hexdigest() == old_hash:
+                    review.archived_documents[target.name] = old_hash
+                    if self.persist(review):
+                        old.replace(target)
             except OSError:
                 pass  # The current document is saved; retain the old copy if locked.
+
+    def rename(self, review_id, data):
+        if not isinstance(data, dict): raise ValueError("Invalid rename request")
+        review = self.reviews.get(review_id)
+        title = data.get("title")
+        if review is None or review.discarded or not isinstance(title, str):
+            raise ValueError("Invalid meeting title")
+        title = title.strip()
+        if not title or len(title) > 200 or any(ord(c) < 32 or ord(c) == 127 for c in title):
+            raise ValueError("Invalid meeting title")
+        if data.get("expectedTitle") != review.title:
+            raise ValueError("Meeting title changed")
+        # Keep document identity and existing exports. Only local content changes.
+        review.title, review.title_manual = title, True
+        result = self.persist(review)
+        return {"title": review.title, "saved": result is not None, "storeError": review.store_error}
 
     def patch(self, review_id, data):
         review = self.reviews.get(review_id)

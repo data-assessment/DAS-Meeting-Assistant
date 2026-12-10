@@ -166,6 +166,10 @@ class Transcript:
             self.revision += 1
             return True
 
+    def recognition_progress(self):
+        with self._lock:
+            return len(self.finals), self.finals[-1].audio_offset if self.finals else None
+
     def snapshot(self):
         with self._lock:
             return self.revision, list(self.finals), dict(self.partials)

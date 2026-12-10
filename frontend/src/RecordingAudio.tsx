@@ -1,0 +1,62 @@
+import { DetailBack } from './DetailBack'
+import { t } from './i18n'
+
+type Source = 'mic' | 'loopback'
+type Level = { frames: number; dbfs: number; frameAge: number | null }
+export type CaptureStatus = {
+  metrics?: Partial<Record<Source, Level>>
+  deviceNames?: Partial<Record<Source, string>>
+  recognitionLanguage?: string
+  segmentCount?: number
+  lastSpeechSeconds?: number | null
+  warning?: string
+  error?: string
+}
+
+type Props = {
+  playbackEnabled: boolean
+  capture?: CaptureStatus | null
+  back: () => void
+  settings: () => void
+  error: string
+}
+
+export function RecordingAudio({ capture, back, settings, error, playbackEnabled }: Props) {
+  const offset = capture?.lastSpeechSeconds
+  const lastSpeech = offset == null ? '—' : `${Math.floor(offset / 60)}:${String(Math.floor(offset % 60)).padStart(2, '0')}`
+  const warning = error || capture?.error || capture?.warning
+
+  return <section className="audio-page compact-audio">
+    <DetailBack label={t('transcriptView.backRecorder')} onBack={back} />
+    <div className="audio-heading">
+      <h1>{t('detail.audioTitle')}</h1>
+      <button className="action" onClick={settings}>{t('navigation.settings')}</button>
+    </div>
+    <p className="audio-caption">{t('detail.liveLevels')}</p>
+    <div className="audio-inputs">
+      {(['mic', 'loopback'] as const).map(source => {
+        if (source === 'loopback' && !playbackEnabled) return null
+        const label = t(source === 'mic' ? 'denseSettings.microphone' : 'denseSettings.playbackDevice')
+        const level = capture?.metrics?.[source]
+        const current = !error && !capture?.error && level && level.frames > 0 && level.frameAge != null && level.frameAge < 3
+        return <section key={source}>
+          <div className="audio-source">
+            <h2>{label}</h2>
+            <span>{t(current ? 'detail.received' : 'detail.noFrames')}</span>
+          </div>
+          <div className="audio-device">{capture?.deviceNames?.[source] || '—'}</div>
+          {current && <div className="level-row">
+            <meter className="audio-level" min={-100} max={0} value={level.dbfs} aria-label={label} aria-valuetext={Math.round(level.dbfs) + ' dBFS'} />
+            <span>{Math.round(level.dbfs)} dBFS</span>
+          </div>}
+        </section>
+      })}
+    </div>
+    {warning && <p role="alert">{warning}</p>}
+    <dl className="audio-facts">
+      <div><dt>{t('detail.language')}</dt><dd>{capture?.recognitionLanguage || '—'}</dd></div>
+      <div><dt>{t('detail.segments')}</dt><dd>{capture?.segmentCount ?? '—'}</dd></div>
+      <div><dt>{t('detail.lastSpeech')}</dt><dd>{lastSpeech}</dd></div>
+    </dl>
+  </section>
+}

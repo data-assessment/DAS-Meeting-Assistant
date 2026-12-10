@@ -30,7 +30,7 @@ own HTTP UI. Do not change `LOCALAPPDATA` or copy an existing token cache for th
 ## Manual acceptance with authorized resources
 
 1. Install on a clean Windows account and complete Microsoft sign-in. Settings remain
-   optional after successful sign-in and Finish clearly closes onboarding.
+   optional after successful sign-in. Select **Done** and verify that the same window displays the Recorder.
 2. Join an Outlook meeting. Check the foreground window, invitation title and people list.
    Invitation participants are not a confirmed attendance list.
 3. Change the destination during the meeting; verify customer-domain preferences on a

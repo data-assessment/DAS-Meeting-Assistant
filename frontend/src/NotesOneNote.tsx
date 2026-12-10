@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { SearchableSelect } from './SearchableSelect'
 import { t } from './i18n'
+type Presentation={title:string;label:string;tasks:number;change?:()=>void;back:()=>void}
 
 export type OneNoteState = { mode: 'local' | 'onenote'; status: 'ready' | 'preparing' | 'sending' | 'uncertain' | 'saved';
   taskSync?: { status: 'saved' | 'pending' | 'sending' | 'uncertain' | 'error' | 'conflict'; error?: string };
-  autoSave?: boolean; reason?: string; notice?: string; localNotice?: string;
+  awaitingReview?: boolean; autoSave?: boolean; reason?: string; notice?: string; localNotice?: string;
   error?: string; url?: string; target?: { book: string; bookName: string; sectionId: string; sectionName: string; account: string } }
 type Book = { id: string; label: string; sectionsUrl: string }
 type Section = { id: string; name: string }
@@ -26,8 +27,8 @@ export function oneNoteSavedLabel(value: OneNoteState) {
     : t('oneNote.taskSync.saved')
 }
 
-function DestinationDialog({ base, value, complete, disabled, onClose, onSaved }: {
-  base: string; value: OneNoteState; complete: boolean; disabled: boolean; onClose: () => void; onSaved: () => Promise<void>
+function DestinationDialog({ base, value, complete, disabled, onClose, onSaved, presentation }: {
+  presentation?:Presentation; base: string; value: OneNoteState; complete: boolean; disabled: boolean; onClose: () => void; onSaved: () => Promise<void>
 }) {
   const dialog = useRef<HTMLDialogElement>(null), heading = useRef<HTMLHeadingElement>(null)
   const titleId = useId(), helpId = useId()
@@ -53,11 +54,11 @@ function DestinationDialog({ base, value, complete, disabled, onClose, onSaved }
   useEffect(() => {
     const previous = document.activeElement
     const element = dialog.current!
-    element.showModal(); heading.current?.focus()
+    element?.showModal(); heading.current?.focus()
     void load()
     return () => {
       catalogGeneration.current++; sectionGeneration.current++
-      element.close()
+      element?.close()
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus()
     }
   }, [])
@@ -84,9 +85,42 @@ function DestinationDialog({ base, value, complete, disabled, onClose, onSaved }
       await onSaved()
     } catch (e) { setError(message(e)); setSaving(false) }
   }
+  async function keepLocal() {
+    setSaving(true); setError('')
+    try {
+      await post(base + '/select', { mode: 'local' })
+      await onSaved()
+      if (complete) presentation?.back()
+    } catch (e) { setError(message(e)); setSaving(false) }
+  }
   const selectedBook = targets?.notebooks.find(b => b.sectionsUrl === book)
   const selectedSection = sections.find(s => s.id === section)
   const canFinish = !saving && !disabled && !loading && !loadingSections && !!selectedBook && !!selectedSection
+  const pickerFields = targets && <>
+    <div className="destination-field"><span>{t('oneNote.destination.notebook')}</span>
+      <SearchableSelect ariaLabel={t('oneNote.destination.notebook')} value={book} disabled={saving} placeholder={t('oneNote.destination.notebookPlaceholder')}
+        emptyMessage={t('oneNote.destination.notebookEmpty')} toggleLabel={t('oneNote.destination.showNotebooks')}
+        options={targets.notebooks.map(b => ({ value: b.sectionsUrl, label: b.label }))}
+        onChange={next => { if (next !== book) { sectionGeneration.current++; setSection(''); setSections([]); setBook(next) } setError('') }} />
+      {book === targets.suggestedBook && targets.reason && <p className="destination-suggestion">{targets.reason}</p>}
+    </div>
+    <div className="destination-field"><span>{t('oneNote.destination.section')}</span>
+      <SearchableSelect ariaLabel={t('oneNote.destination.section')} value={section} disabled={saving || loadingSections || !book}
+        placeholder={loadingSections ? t('oneNote.destination.loadingSections') : book ? t('oneNote.destination.sectionPlaceholder') : t('oneNote.destination.chooseNotebookFirst')}
+        emptyMessage={t('oneNote.destination.sectionEmpty')} toggleLabel={t('oneNote.destination.showSections')}
+        options={sections.map(s => ({ value: s.id, label: s.name }))} onChange={setSection} />
+    </div>
+  </>
+  if(presentation) return <div className="workspace-detail onenote-page"><div className="page-heading"><h1>{t(complete ? 'exportUI.oneNoteTitle' : 'oneNote.destination.titleChoose')}</h1></div><div className="meeting-context"><strong>{presentation.label}</strong>{presentation.change && <button className="text-action" onClick={presentation.change}>{t('compactActions.change')}</button>}</div>
+    {error&&<p role="alert">{error}</p>}{loading&&<p role="status">{t('oneNote.destination.loadingNotebooks')}</p>}
+    <section className="surface"><div className="choice-row"><button className="choice selected">OneNote</button><button className="choice" disabled={saving || disabled} onClick={()=>void keepLocal()}>{t('exportUI.localOnly')}</button></div>
+      <div className="form-grid">{pickerFields}</div>
+      <button className="text-action" disabled={loading || saving} onClick={() => void load()}>{t('oneNote.destination.reloadList')}</button>
+      {sectionError&&<p role="alert">{sectionError}<button onClick={()=>setSectionRetry(n=>n+1)}>{t('oneNote.destination.reloadSections')}</button></p>}
+      {complete ? <div className="document-preview"><span className="eyebrow">{t('exportUI.newPage')}</span><h2>{presentation.title}</h2><p>{t('exportUI.protocolContents',{count:presentation.tasks})}</p></div> : <p className="fine">{t('oneNote.destination.helpChoose')}</p>}
+      <label className="check"><input type="checkbox" disabled={!targets?.domain||saving} checked={remember} onChange={e=>setRemember(e.target.checked)}/>{t('exportUI.rememberCustomer')}</label><p className="fine">{t('exportUI.oneNoteVisibility')}</p>
+      {(error||targets?.warning)&&<><p>{targets?.warning}</p><button className="action" disabled={loading||saving} onClick={()=>void load(true)}>{t('oneNote.destination.checkAccess')}</button></>}
+    </section><div className="bottom-actions"><button className="action" disabled={saving} onClick={presentation.back}>{t('detail.back')}</button><button className="action primary" disabled={!canFinish} onClick={()=>void finish()}>{saving?t('common.pleaseWait'):t(complete ? 'exportUI.createPage' : 'oneNote.destination.done')}</button></div></div>
   return <dialog ref={dialog} className="notes-destination-dialog" aria-labelledby={titleId} aria-describedby={helpId}
     onCancel={event => { event.preventDefault(); if (!saving) onClose() }}>
     <header className="destination-header">
@@ -100,19 +134,7 @@ function DestinationDialog({ base, value, complete, disabled, onClose, onSaved }
         {loading && <p className="destination-loading" role="status"><span className="notes-spinner" />{t('oneNote.destination.loadingNotebooks')}</p>}
         {targets && <>
           {targets.warning && <p className="notice">{targets.warning}</p>}
-          <div className="destination-field"><span>{t('oneNote.destination.notebook')}</span>
-            <SearchableSelect ariaLabel={t('oneNote.destination.notebook')} value={book} disabled={saving} placeholder={t('oneNote.destination.notebookPlaceholder')}
-              emptyMessage={t('oneNote.destination.notebookEmpty')} toggleLabel={t('oneNote.destination.showNotebooks')}
-              options={targets.notebooks.map(b => ({ value: b.sectionsUrl, label: b.label }))}
-              onChange={next => { if (next !== book) { sectionGeneration.current++; setSection(''); setSections([]); setBook(next) }; setError('') }} />
-            {book === targets.suggestedBook && targets.reason && <p className="destination-suggestion">{targets.reason}</p>}
-          </div>
-          <div className="destination-field"><span>{t('oneNote.destination.section')}</span>
-            <SearchableSelect ariaLabel={t('oneNote.destination.section')} value={section} disabled={saving || loadingSections || !book}
-              placeholder={loadingSections ? t('oneNote.destination.loadingSections') : book ? t('oneNote.destination.sectionPlaceholder') : t('oneNote.destination.chooseNotebookFirst')}
-              emptyMessage={t('oneNote.destination.sectionEmpty')} toggleLabel={t('oneNote.destination.showSections')}
-              options={sections.map(s => ({ value: s.id, label: s.name }))} onChange={setSection} />
-          </div>
+          {pickerFields}
           {sectionError && <div className="notice" role="alert"><p>{sectionError}</p><button disabled={saving || loadingSections} onClick={() => setSectionRetry(n => n + 1)}>{t('oneNote.destination.reloadSections')}</button></div>}
           {book && !loadingSections && !sectionError && !sections.length && <p className="quiet">{t('oneNote.destination.noSections')}</p>}
           {targets.domain && <><label className="checkbox destination-remember"><input type="checkbox" disabled={saving} checked={remember} onChange={e => setRemember(e.target.checked)} /><span>{t('oneNote.destination.rememberBefore')}<strong>{targets.domain}</strong>{t('oneNote.destination.rememberAfter')}</span></label><p className="quiet">{t('oneNote.destination.rememberHelp')}</p></>}
@@ -135,11 +157,12 @@ function DestinationDialog({ base, value, complete, disabled, onClose, onSaved }
   </dialog>
 }
 
-export function NotesOneNote({ id, value, complete, ended, savedLocally, revision, disabled, refresh, storage, documentName, onFolder }: {
+export function NotesOneNote({ id, value, complete, ended, savedLocally, revision, disabled, refresh, storage, documentName, onFolder, openOnMount = false, presentation }: {
+  openOnMount?: boolean; presentation?:Presentation;
   storage: string; documentName?: string; onFolder: () => void;
   id: string; value: OneNoteState; complete: boolean; ended: boolean; savedLocally: boolean; revision: number; disabled: boolean; refresh: () => void | Promise<void>
 }) {
-  const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('')
+  const [open, setOpen] = useState(openOnMount), [busy, setBusy] = useState(false), [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const folder = storage.split(/[\\/]/).filter(Boolean).pop() || t('oneNote.storage.defaultFolder')
   const base = `/api/notes/${id}/onenote`
@@ -163,7 +186,9 @@ export function NotesOneNote({ id, value, complete, ended, savedLocally, revisio
     catch (e) { setError(message(e)) }
     finally { setBusy(false) }
   }
+  if(presentation && open && !locked) return <DestinationDialog presentation={presentation} base={base} value={value} complete={complete} disabled={disabled} onClose={presentation.back} onSaved={async()=>{setOpen(false);await refresh();if (!ended) presentation.back()}} />
   return <section className="notes-onenote" aria-label={t('oneNote.storage.label')}>
+    {presentation && <button className="text-action" onClick={presentation.back}>{t('detail.back')}</button>}
     <div className="onenote-heading"><div>{ended && <span className="destination-eyebrow">{t('oneNote.storage.eyebrow')}</span>}<strong>{!ended ? t('oneNote.storage.afterMeeting') : value.status === 'saved' ? t('oneNote.storage.savedToOneNote') : complete && savedLocally && value.mode === 'local' ? t('oneNote.storage.savedOnPc') : value.mode === 'onenote' ? 'OneNote' : t('oneNote.storage.onPc')}</strong></div>
       {value.status === 'saved' && <button onClick={() => void post(base + '/open').catch(e => setError(message(e)))}>{t('oneNote.storage.openOneNote')}</button>}
       {!locked && value.mode === 'onenote' && <button disabled={busy || disabled} onClick={start}>{value.target ? t('oneNote.storage.change') : t('oneNote.storage.chooseDestination')}</button>}</div>
@@ -180,9 +205,9 @@ export function NotesOneNote({ id, value, complete, ended, savedLocally, revisio
         </>
         : ['preparing', 'sending'].includes(value.status) || busy ? <p className="destination-loading" role="status"><span className="notes-spinner" />{value.status === 'uncertain' ? t('oneNote.status.checkingTransfer') : t('oneNote.status.saving')}</p>
         : value.status === 'uncertain' ? <p className="notice" role="status">{t('oneNote.status.unconfirmed')}</p>
-        : <p className="quiet">{value.error ? t('oneNote.status.notYetSaved') : !value.target ? t('oneNote.status.chooseTarget') : complete ? t('oneNote.status.autoSaveStarting') : t('oneNote.status.savedAfterMeeting')}</p>}
+        : <p className="quiet">{value.error ? t('oneNote.status.notYetSaved') : !value.target ? t('oneNote.status.chooseTarget') : value.awaitingReview ? t('insights.reviewExport') : complete ? t('oneNote.status.autoSaveStarting') : t('oneNote.status.savedAfterMeeting')}</p>}
       {value.reason && !locked && <p className="quiet">{value.reason}</p>}
-      {!locked && value.target && value.error && <button className="primary" disabled={busy || disabled || !complete} onClick={() => void publish()}>{t('oneNote.status.retry')}</button>}
+      {!locked && value.target && (value.error || value.awaitingReview) && <button className="primary" disabled={busy || disabled || !complete} onClick={() => void publish()}>{t(value.awaitingReview ? 'insights.publishReviewed' : 'oneNote.status.retry')}</button>}
       {value.status === 'uncertain' && <button disabled={busy} onClick={() => void publish()}>{t('oneNote.status.checkStatus')}</button>}
       {value.status === 'uncertain' && <button disabled={busy} onClick={() => void post(base + '/open').catch(e => setError(message(e)))}>{t('oneNote.storage.openOneNote')}</button>}
       {ended && !locked && <button disabled={busy || disabled} onClick={() => void local()}>{t('oneNote.status.keepOnPc')}</button>}

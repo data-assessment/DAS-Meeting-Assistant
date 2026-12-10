@@ -1,22 +1,42 @@
 [
   {
     "id": "getting-started",
-    "title": "Getting Started",
-    "summary": "Set up Meeting Notes, control recording, and review summaries and follow-up actions."
+    "title": "Getting started",
+    "summary": "Sign-in, start and stop"
+  },
+  {
+    "id": "own-azure",
+    "title": "Use your own Azure resources",
+    "summary": "Speech and chat setup in the Community edition"
+  },
+  {
+    "id": "preparation",
+    "title": "Preparation & Outlook",
+    "summary": "Agenda, terminology and calendar"
+  },
+  {
+    "id": "protocol",
+    "title": "Protocol & tasks",
+    "summary": "Find, edit, rename and copy"
   },
   {
     "id": "onenote",
-    "title": "OneNote Pages",
-    "summary": "Save meeting notes into OneNote notebooks and sections."
+    "title": "OneNote pages",
+    "summary": "Notebook, section and access"
   },
   {
     "id": "recordings",
-    "title": "Recordings and Retry",
-    "summary": "Understand saved WAV files, retry transcription, and cleanup behavior."
+    "title": "Reprocess a recording",
+    "summary": "Saved WAV files and retry"
+  },
+  {
+    "id": "settings",
+    "title": "Settings & usage",
+    "summary": "Devices, services and usage totals"
   },
   {
     "id": "troubleshooting",
     "title": "Troubleshooting",
-    "summary": "Fix common sign-in, Graph, OneNote, and audio issues."
+    "summary": "Sign-in, missing content and exports"
   }
 ]

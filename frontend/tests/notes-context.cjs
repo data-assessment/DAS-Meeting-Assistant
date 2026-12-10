@@ -33,7 +33,9 @@ const serveDist = require('./serve-dist.cjs');
       return route.fulfill({ json:{ok:true} });
     });
     await page.goto(`http://127.0.0.1:${server.address().port}/?view=notes&lang=de`);
-    await page.getByRole('heading', {name:'Unternehmenskontext', exact:true}).waitFor();
+    assert.equal(await page.getByLabel('Erkennungssprache',{exact:true}).isDisabled(),true);
+    await page.getByRole('button', {name:'Kontext bearbeiten →', exact:true}).click();
+    await page.getByRole('heading', {name:'Kontext', exact:true}).waitFor();
 
     // Loaded values, editable even while a meeting runs (devices and access are locked then).
     const terms = page.getByLabel('Wichtige Begriffe', {exact:true});
@@ -41,14 +43,13 @@ const serveDist = require('./serve-dist.cjs');
     await page.waitForFunction(() => !document.querySelector('.company-context textarea')?.disabled);
     assert.equal(await terms.inputValue(), 'decídalo');
     assert.equal(await context.inputValue(), 'Wir beraten.');
-    assert.equal(await page.locator('fieldset').first().evaluate(element => element.disabled), true);
 
     await terms.fill('decídalo\n  Review-Agent \n\nDecídalo\nData Assessment Solutions');
     const about = 'Data Assessment Solutions GmbH entwickelt decídalo.\n\nTeams: Plattform, Beratung.';
     await context.fill(about);
-    await page.getByText(`${about.length} von 4000 Zeichen`, {exact:false}).waitFor();
-    await page.getByText('auch mit den Zwischenständen während des Meetings', {exact:false}).waitFor();
-    await page.getByText('ohne Komma, =, < oder >', {exact:false}).waitFor();
+    assert.equal(await context.getAttribute('maxlength'),'4000');
+    await page.getByText('auch mit Zwischenständen', {exact:false}).waitFor();
+    await page.getByText('Kein Komma, =, < oder >', {exact:false}).waitFor();
     await page.getByRole('button', {name:'Kontext speichern', exact:true}).click();
     await page.getByRole('status').filter({hasText:'Kontext gespeichert'}).waitFor();
     assert.deepEqual(saved, [{

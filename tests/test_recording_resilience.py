@@ -247,3 +247,28 @@ def test_the_rescued_meeting_is_finalized_after_the_restart(monkeypatch):
     # The WAV the crash handler wrote is what gets transcribed.
     assert finalized["audio"] == "C:/audio/meeting.wav"
     assert app._RESCUED == []
+
+
+def test_retry_lists_only_readable_saved_recordings(tmp_path, monkeypatch):
+    import asyncio
+    import wave
+    import app
+
+    monkeypatch.setattr(app.config, "AUDIO_DIR", str(tmp_path))
+    monkeypatch.setattr(app.NOTES, "enabled", False)
+    (tmp_path / "broken.wav").write_bytes(b"unfinished header")
+    (tmp_path / "folder.wav").mkdir()
+    with wave.open(str(tmp_path / "test.part.wav"), "wb") as stream:
+        stream.setparams((1, 2, 16000, 0, "NONE", ""))
+        stream.writeframes(bytes(32000))
+    audio = (tmp_path / "test.part.wav").read_bytes()
+    (tmp_path / "truncated.wav").write_bytes(audio[:-100])
+    assert not app._has_recordings()
+    (tmp_path / "saved.wav").write_bytes(audio)
+    assert app._has_recordings()
+    result = asyncio.run(app.retry_transcription_recordings())
+    assert [r["id"] for r in result["recordings"]] == ["saved.wav"]
+    for name in ("broken.wav", "test.part.wav", "truncated.wav"):
+        assert not asyncio.run(app.retry_transcription_start({"recordingId": name}))["ok"]
+    monkeypatch.setattr(app.NOTES, "enabled", True)
+    assert asyncio.run(app.retry_transcription_recordings())["recordings"] == []

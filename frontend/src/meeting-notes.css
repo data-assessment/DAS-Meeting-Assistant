@@ -168,3 +168,14 @@
 
 
 .onenote-local-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+/* Optional context, diagnostics and transient source review. */
+.notes-insights { margin: 16px 0; padding: 12px; border: 1px solid #aaa5; border-radius: 8px; }
+.notes-insights summary { cursor: pointer; font-weight: 600; }
+.notes-insights fieldset { display: grid; gap: 10px; min-width: 0; margin: 12px 0; }
+.notes-insights label { display: block; }
+.notes-insights label.insights-check { display: flex; flex-direction: row; align-items: flex-start; gap: 8px; }
+.notes-insights input[type="checkbox"] { width: auto; flex: 0 0 auto; margin: 3px 0; }
+.notes-insights textarea { display: block; width: 100%; box-sizing: border-box; min-height: 60px; }
+.notes-insights meter { display: inline-block; margin: 0 8px; }
+.insights-transcript { max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.notes-insights blockquote { margin: 10px 0; border-left: 3px solid #888; padding-left: 12px; overflow-wrap: anywhere; }
