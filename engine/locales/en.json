@@ -287,6 +287,7 @@
     "notices": {
       "captureLost": "Audio recording interrupted. It resumes as soon as a microphone and a playback device are available again.",
       "processingBlocked": "Processing was blocked for several seconds; part of the audio from that time is missing from the notes. Recording continues.",
+      "microphoneChanged": "Microphone changed. Recording continues with {{microphone}}.",
       "deviceChanged": "Audio device changed. Recording continues with microphone “{{microphone}}” and playback “{{playback}}”.",
       "resumed": "Audio recording resumed after a short interruption.",
       "dictionaryNotApplied": "The dictionary could not be passed to speech recognition. Recording continues without the important terms."

@@ -58,6 +58,7 @@ def wait_future(future, timeout, cancel=None):
 
 class Session:
     TEST_SECONDS = 20 * 60
+    input_sets = ({"mic", "loopback"},)
 
     def transcript_source(self, source):
         return source
@@ -70,6 +71,7 @@ class Session:
         self.cancel = threading.Event()
         self.finished = threading.Event()
         self.phase = "Bereit"
+        self.recognition_language = ""
         self.error = ""
         # Shown, not fatal: the meeting is captured, only without the business dictionary.
         self.dictionary_warning = ""
@@ -155,12 +157,13 @@ class Session:
         self._start(region, key, language, selection)
 
     def _start(self, region, key, language, selection):
-        if set(selection) != {"mic", "loopback"}:
+        if set(selection) not in self.input_sets:
             raise ValueError(t("speech.errors.selectDevices"))
         with self._lock:
             if self.phase != "Bereit":
                 raise ValueError(t("speech.errors.alreadyStarted"))
             self.phase = "Verbindung wird aufgebaut"
+            self.recognition_language = language
         threading.Thread(target=self._run, args=(region, key, language, selection), daemon=True).start()
 
     def stop(self):
@@ -308,6 +311,18 @@ class Session:
             self.finished.set()
 
     def snapshot(self):
+        now = time.monotonic()
+        capture = self.capture
+        metrics = capture.metrics.copy() if capture else {}
+        devices = getattr(capture, "current", getattr(capture, "selection", {}))
+        count, last_speech = self.transcript.recognition_progress()
         return {"phase": self.phase, "error": self.error,
+                "deviceNames": {source: device.get("name", "") for source, device in devices.items()
+                                if source in ("mic", "loopback")},
+                "recognitionLanguage": self.recognition_language,
+                "segmentCount": count, "lastSpeechSeconds": last_speech,
+                "warning": getattr(capture, "notice", "") or self.dictionary_warning,
                 "buffers": {k: (v.size, v.capacity) for k, v in self.buffers.copy().items()},
-                "metrics": self.capture.metrics.copy() if self.capture else {}}
+                "metrics": {source: {**values, "frameAge": now - values["last_frame"]
+                                     if values.get("last_frame") is not None else None}
+                            for source, values in metrics.items()}}

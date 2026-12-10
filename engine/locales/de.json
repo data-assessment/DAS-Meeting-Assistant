@@ -287,6 +287,7 @@
     "notices": {
       "captureLost": "Audioaufnahme unterbrochen. Sie läuft weiter, sobald wieder ein Mikrofon und ein Wiedergabegerät verfügbar sind.",
       "processingBlocked": "Die Verarbeitung war mehrere Sekunden blockiert; ein Teil des Audios aus dieser Zeit fehlt in den Notizen. Die Aufnahme läuft weiter.",
+      "microphoneChanged": "Mikrofon gewechselt. Die Aufnahme läuft mit {{microphone}} weiter.",
       "deviceChanged": "Audiogerät gewechselt. Die Aufnahme läuft weiter mit Mikrofon „{{microphone}}“ und Wiedergabe „{{playback}}“.",
       "resumed": "Audioaufnahme nach kurzer Unterbrechung fortgesetzt.",
       "dictionaryNotApplied": "Das Wörterbuch konnte der Spracherkennung nicht übergeben werden. Die Aufnahme läuft ohne die wichtigen Begriffe weiter."

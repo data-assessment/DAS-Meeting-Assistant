@@ -345,12 +345,14 @@ class MixedCapture:
         if self.silent_since is not None:
             self.silent_seconds += time.monotonic() - self.silent_since
             self.silent_since = None
-        print(f"[audio] capture reopened: mic {self.current['mic']['name']!r}, "
-              f"playback {self.current['loopback']['name']!r}")
+        print("[audio] capture reopened:", {source: device["name"] for source, device in self.current.items()})
         if self._on_fallback():
             mic = self.current["mic"]["name"]
-            playback = self.current["loopback"]["name"].removesuffix(" [Loopback]")
-            self.notice = t("speech.notices.deviceChanged", microphone=mic, playback=playback)
+            if "loopback" in self.current:
+                playback = self.current["loopback"]["name"].removesuffix(" [Loopback]")
+                self.notice = t("speech.notices.deviceChanged", microphone=mic, playback=playback)
+            else:
+                self.notice = t("speech.notices.microphoneChanged", microphone=mic)
         elif self.interruptions:
             self.notice = t("speech.notices.resumed")
         return True
@@ -459,6 +461,7 @@ class MixedCapture:
 
 class MixedSession(Session):
     TEST_SECONDS = 5 * 60
+    input_sets = ({"mic"}, {"mic", "loopback"})
 
     def __init__(self, local_name, sdk_module=None, capture_factory=None, device_list=None, present_names=None):
         super().__init__(local_name, sdk_module, capture_factory)

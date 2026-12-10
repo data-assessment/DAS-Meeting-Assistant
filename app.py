@@ -248,15 +248,17 @@ def _has_transcripts() -> bool:
 
 
 def _has_recordings() -> bool:
+    return any(_recording_duration(path) for path in _completed_wav_paths())
+
+
+def _completed_wav_paths():
     try:
-        if not os.path.isdir(config.AUDIO_DIR):
-            return False
-        return any(
-            name.lower().endswith(".wav") and ".part" not in name.lower()
-            for name in os.listdir(config.AUDIO_DIR)
-        )
-    except Exception:
-        return False
+        with os.scandir(config.AUDIO_DIR) as entries:
+            for entry in entries:
+                if entry.name.lower().endswith(".wav") and ".part" not in entry.name.lower() and entry.is_file():
+                    yield entry.path
+    except OSError:
+        return
 
 
 async def _delete_recording_after_success(audio_path: str | None) -> None:
@@ -1510,8 +1512,13 @@ def _recording_title(path: str) -> str:
 def _recording_duration(path: str) -> float:
     try:
         with wave.open(path, "rb") as wav:
-            rate = wav.getframerate() or config.AUDIO_SAMPLE_RATE
-            return wav.getnframes() / rate if rate else 0.0
+            frames = wav.getnframes()
+            if frames < 1:
+                return 0.0
+            wav.setpos(frames - 1)
+            if len(wav.readframes(1)) != wav.getnchannels() * wav.getsampwidth():
+                return 0.0
+            return frames / wav.getframerate()
     except Exception:
         return 0.0
 
@@ -1524,6 +1531,7 @@ async def _retry_transcription_job(
     ended_at: datetime.datetime,
     stt_engine: str,
     language: str,
+    summarize_afterwards: bool | None = None,
 ) -> None:
     loop = asyncio.get_running_loop()
     transcript_text: str | None = None
@@ -1566,7 +1574,7 @@ async def _retry_transcription_job(
         )
         transcript_text, transcript_segments, transcript_note = cleanup
 
-        if config.SUMMARIZE:
+        if (config.SUMMARIZE if summarize_afterwards is None else summarize_afterwards):
             summary_input = (
                 _segments_text(transcript_segments) or transcript_text
             )
@@ -2190,26 +2198,31 @@ def _list_transcripts() -> list[dict]:
 
 
 def _list_recordings() -> list[dict]:
-    try:
-        paths = [
-            os.path.join(config.AUDIO_DIR, name)
-            for name in os.listdir(config.AUDIO_DIR)
-            if name.lower().endswith(".wav") and ".part" not in name.lower()
-        ]
-    except Exception:
-        return []
-    paths.sort(key=lambda item: os.path.getmtime(item), reverse=True)
     recordings = []
-    for path in paths[:50]:
-        started = _recording_started_at(path)
+    timed_paths = []
+    for path in _completed_wav_paths():
+        try:
+            timed_paths.append((os.path.getmtime(path), path))
+        except OSError:
+            continue
+    for _, path in sorted(timed_paths, reverse=True):
         duration = _recording_duration(path)
+        if not duration:
+            continue
+        try:
+            started = _recording_started_at(path)
+            size = os.path.getsize(path)
+        except OSError:
+            continue
         recordings.append({
             "id": os.path.basename(path),
             "title": _recording_title(path),
             "startedAt": started.isoformat(),
-            "durationSeconds": round(duration) if duration else None,
-            "sizeBytes": os.path.getsize(path),
+            "durationSeconds": round(duration),
+            "sizeBytes": size,
         })
+        if len(recordings) == 50:
+            break
     return recordings
 
 
@@ -2219,6 +2232,7 @@ def _select_transcript(transcript_id: str = "") -> dict | None:
         match = next((r for r in records if r["id"] == transcript_id), None)
         if match:
             return match
+        return None
     if STATE.last_meeting:
         path = STATE.last_meeting.get("path")
         record = next((r for r in records if r["path"] == path), None)
@@ -2431,20 +2445,28 @@ async def transform_text(payload: dict) -> dict:
 
 @api.get("/api/retry-transcription/recordings")
 async def retry_transcription_recordings() -> dict:
-    return {"ok": True, "recordings": _list_recordings()}
+    return {"ok": True, "recordings": [] if NOTES.enabled else _list_recordings(), "language": STATE.language, "summarize": config.SUMMARIZE}
 
 
 @api.post("/api/retry-transcription/start")
 async def retry_transcription_start(payload: dict) -> dict:
+    if NOTES.enabled:
+        return {"ok": False, "error": "Retry is available only in recording mode"}
     recording_id = os.path.basename(payload.get("recordingId", ""))
-    if not recording_id.lower().endswith(".wav"):
+    if not recording_id.lower().endswith(".wav") or ".part" in recording_id.lower():
         return {"ok": False, "error": "Choose a WAV recording"}
     audio_path = os.path.join(config.AUDIO_DIR, recording_id)
     if not os.path.isfile(audio_path):
         return {"ok": False, "error": "Recording not found"}
-    started_at = _recording_started_at(audio_path)
+    language = payload.get("language", STATE.language)
+    summarize_afterwards = payload.get("summarize", config.SUMMARIZE)
+    if language not in (STATE.language, "", "de", "en") or not isinstance(summarize_afterwards, bool):
+        return {"ok": False, "error": "Invalid transcription options"}
     duration = _recording_duration(audio_path)
-    ended_at = started_at + datetime.timedelta(seconds=duration or 0)
+    if not duration:
+        return {"ok": False, "error": "Recording has no readable audio"}
+    started_at = _recording_started_at(audio_path)
+    ended_at = started_at + datetime.timedelta(seconds=duration)
     title = _recording_title(audio_path)
     job = ProcessingJob(f"Retry: {title}", started_at, ended_at)
     job.detail = "Queued retry transcription..."
@@ -2456,7 +2478,8 @@ async def retry_transcription_start(payload: dict) -> dict:
         started_at,
         ended_at,
         STATE.stt_engine,
-        STATE.language,
+        language,
+        summarize_afterwards,
     ))
     await broadcast()
     return {"ok": True, "jobId": job.id}
