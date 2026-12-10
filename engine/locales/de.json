@@ -1,4 +1,10 @@
 {
+  "browserAuth": {
+    "received": "Anmeldung übermittelt",
+    "failed": "Anmeldung nicht abgeschlossen",
+    "return": "Schließen Sie diesen Tab und wechseln Sie zurück zum DAS Meeting Assistant, um fortzufahren.",
+    "retry": "Schließen Sie diesen Tab und starten Sie die Anmeldung im DAS Meeting Assistant erneut."
+  },
   "api": {
     "errors": {
       "transcriptExpired": "Das Transkript ist abgelaufen oder wurde gelöscht.",
@@ -9,13 +15,14 @@
       "audioDevicesLoadFailed": "Audiogeräte konnten nicht geladen werden.",
       "languageChangeFailed": "Sprache konnte nicht geändert werden.",
       "languageNotSaved": "Sprache konnte nicht gespeichert werden. Speicherort prüfen und erneut versuchen.",
+      "accountBusy": "Beenden Sie die Aufnahme oder den laufenden Export, bevor Sie das Konto wechseln.",
+      "accountChangeFailed": "Die Kontoänderung konnte nicht abgeschlossen werden. Prüfen Sie die Microsoft-Anmeldung und versuchen Sie es erneut.",
       "signInFirst": "Bitte zuerst mit Microsoft anmelden.",
       "invalidSettingsManaged": "Einstellungen ungültig. Sprache und Eingaben prüfen.",
       "invalidSettingsDirect": "Einstellungen ungültig. Direkten Azure-Endpunkt und Eingaben prüfen.",
       "invalidSettings": "Einstellungen ungültig. Bitte Eingaben prüfen.",
       "changeAfterMeeting": "Einstellungen erst nach dem Meeting ändern.",
       "settingsSaveFailed": "Einstellungen konnten nicht gespeichert werden. Bitte Eingaben prüfen und erneut versuchen.",
-      "setupSaved": "Einrichtung gespeichert. Bitte das Fenster über das × schließen.",
       "dasSignInUnavailable": "DAS-Anmeldung ist nur in der DAS-Version verfügbar.",
       "endMeetingFirst": "Bitte das laufende Meeting zuerst beenden.",
       "dasSignInRunning": "Die DAS-Anmeldung läuft bereits.",

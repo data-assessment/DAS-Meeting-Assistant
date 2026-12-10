@@ -33,7 +33,7 @@ def present(window, activate: bool) -> None:
     form.Invoke(Action(show))
 
 
-def resize(window, width: int, height: int) -> None:
+def resize(window, width: int, height: int, *, visible_frame: bool = False) -> None:
     from System import Action
     from System.Drawing import Size, Point
     from System.Windows.Forms import Screen
@@ -46,7 +46,18 @@ def resize(window, width: int, height: int) -> None:
         # native frame without showing its managed children. Size has no such side effect.
         scale = form._scale
         area = Screen.FromControl(form).WorkingArea
-        form.Size = Size(min(round(width * scale), area.Width), min(round(height * scale), area.Height))
+        target_width, target_height = round(width * scale), round(height * scale)
+        if visible_frame:
+            # WinForms Size includes the invisible resize margins around the DWM frame.
+            hwnd = wintypes.HWND(form.Handle.ToInt64())
+            outer, frame = wintypes.RECT(), wintypes.RECT()
+            if (ctypes.windll.user32.GetWindowRect(hwnd, ctypes.byref(outer))
+                    and ctypes.windll.dwmapi.DwmGetWindowAttribute(
+                        hwnd, 9, ctypes.byref(frame), ctypes.sizeof(frame)) == 0
+                    and frame.right > frame.left and frame.bottom > frame.top):
+                target_width += (outer.right - outer.left) - (frame.right - frame.left)
+                target_height += (outer.bottom - outer.top) - (frame.bottom - frame.top)
+        form.Size = Size(min(target_width, area.Width), min(target_height, area.Height))
         form.Location = Point(max(area.Left, min(form.Left, area.Right - form.Width)),
                               max(area.Top, min(form.Top, area.Bottom - form.Height)))
 

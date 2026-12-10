@@ -41,3 +41,46 @@ def test_size_api_accepts_explicit_mode_and_legacy_height(monkeypatch):
 def test_size_api_rejects_invalid_mode_without_changing_window(monkeypatch, expanded):
     monkeypatch.setattr(app, '_fit_notes_window', lambda *a, **kw: pytest.fail('invalid resize'))
     assert not TestClient(app.api).post('/api/notes/fit', json={'height': 700, 'expanded': expanded}).json()['ok']
+
+
+def test_present_preserves_user_window_size(monkeypatch):
+    state = app.AppState()
+    state.notes_window = object()
+    state.notes_visible = True
+    monkeypatch.setattr(app, 'STATE', state)
+    calls = []
+    monkeypatch.setattr(notes_window, 'present', lambda window, activate: calls.append(activate))
+    monkeypatch.setattr(app, '_fit_notes_window', lambda *args: pytest.fail('Showing a window must not resize it'))
+    app._present_notes_window(True)
+    assert calls == [True]
+
+
+def test_new_window_starts_compact_and_navigation_preserves_size(monkeypatch):
+    from types import SimpleNamespace
+    class Event:
+        def __iadd__(self, handler):
+            self.handler = handler
+            return self
+    window = SimpleNamespace(events=SimpleNamespace(**{name: Event() for name in ('loaded', 'closing', 'closed', 'resized')}))
+    created = []
+    def create(*args, **kwargs):
+        created.append(kwargs)
+        return window
+    monkeypatch.setattr(app, 'STATE', app.AppState())
+    monkeypatch.setattr(app, 'NOTES', SimpleNamespace(managed=False))
+    monkeypatch.setattr(app, '_hide_window', lambda: None)
+    monkeypatch.setattr(app, '_ui_url', lambda path: path)
+    monkeypatch.setattr(app.webview, 'create_window', create)
+    monkeypatch.setattr(notes_window, 'present', lambda *args: None)
+    sizes = []
+    monkeypatch.setattr(notes_window, 'resize', lambda window, w, h, **kw: sizes.append((w, h, kw)))
+    app._show_notes_window()
+    assert (created[0]['width'], created[0]['height']) == (380, 512)
+    window.events.loaded.handler()
+    assert sizes == [(368, 512, {"visible_frame": True})]
+    assert created[0]['min_size'] == (380, 300)
+    assert created[0]['resizable']
+    app._show_notes_window('settings')
+    app._show_notes_window('history')
+    assert len(created) == 1
+    assert sizes == [(368, 512, {"visible_frame": True})]

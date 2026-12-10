@@ -327,3 +327,12 @@ def test_protocol_preferences_round_trip_separately_from_speech_and_ui(api, monk
     for invalid in [{"template": "unknown"}, {"outputLanguage": "unknown"}]:
         assert not client.post("/api/notes/configure", json={"enabled": True, **invalid}).json()["ok"]
     assert notes.options["template"] == "decisions"
+
+
+def test_account_changes_refused_during_capture(api, monkeypatch):
+    app, _, client = api
+    from engine import graph_auth
+    monkeypatch.setattr(graph_auth, "change_account", lambda *args: pytest.fail("changed account during a recording"))
+    app.STATE.active = True
+    for action in ("switch", "sign-out"):
+        assert not client.post("/api/notes/account/" + action, json={}).json()["ok"]

@@ -1,4 +1,10 @@
 {
+  "browserAuth": {
+    "received": "Sign-in received",
+    "failed": "Sign-in incomplete",
+    "return": "Close this tab and return to DAS Meeting Assistant to continue.",
+    "retry": "Close this tab and try signing in again from DAS Meeting Assistant."
+  },
   "api": {
     "errors": {
       "transcriptExpired": "The transcript has expired or was deleted.",
@@ -9,13 +15,14 @@
       "audioDevicesLoadFailed": "Audio devices could not be loaded.",
       "languageChangeFailed": "The language could not be changed.",
       "languageNotSaved": "The language could not be saved. Check the storage location and try again.",
+      "accountBusy": "Finish the recording or pending export before changing accounts.",
+      "accountChangeFailed": "Could not complete the account change. Check the Microsoft sign-in and try again.",
       "signInFirst": "Please sign in with Microsoft first.",
       "invalidSettingsManaged": "Invalid settings. Check the language and inputs.",
       "invalidSettingsDirect": "Invalid settings. Check the direct Azure endpoint and inputs.",
       "invalidSettings": "Invalid settings. Please check your inputs.",
       "changeAfterMeeting": "Change settings only after the meeting.",
       "settingsSaveFailed": "Settings could not be saved. Please check your inputs and try again.",
-      "setupSaved": "Setup saved. Please close the window using the ×.",
       "dasSignInUnavailable": "DAS sign-in is only available in the DAS edition.",
       "endMeetingFirst": "Please end the current meeting first.",
       "dasSignInRunning": "DAS sign-in is already in progress.",

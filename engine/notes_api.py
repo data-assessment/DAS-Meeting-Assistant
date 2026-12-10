@@ -42,7 +42,7 @@ def install(app):
         prepared = {"title": title, "start": event.get("start")} if title else None
         return {"ok": True, "enabled": notes.enabled, "options": notes.public_options(),
                 "active": app.STATE.active, "autoStart": app.STATE.auto_start,
-                "preparedMeeting": prepared,
+                "compact": app.STATE.notes_mini, "preparedMeeting": prepared,
                 "directEntra": app.config.AI_MODE == "entra",
                 "usageEnabled": bool(app.config.AI_MODE == "gateway" and app.config.USAGE_SERVICE_ENDPOINT), "error": localize(notes.error),
                 "health": app.STATE.health, "autoStartSuppressed": app.STATE.autostart_suppressed,
@@ -177,18 +177,75 @@ def install(app):
         app.STATE.autostart_suppressed = False
         if notes.enabled:
             app.STATE.live_on = False
-            app._hide_window()
+        app._show_notes_window("meeting", activate=True)
         await app.broadcast()
-        try:
-            app._hide_notes_window()
-        except Exception:
-            return {"ok": False, "error": t("api.errors.setupSaved")}
         return {"ok": True}
 
     @api.post("/api/notes/close")
     async def close():
         app._hide_notes_window()
         return {"ok": True}
+
+    @api.get("/api/notes/account")
+    async def microsoft_account():
+        from engine.graph_auth import signed_in_username
+        return {"username": await asyncio.to_thread(signed_in_username)}
+
+    @api.post("/api/notes/account/{action}")
+    async def manage_account(action: str):
+        from engine.graph_auth import change_account
+        if action not in ("switch", "sign-out"):
+            return JSONResponse({"ok": False}, status_code=404)
+        notes, state = app.NOTES, app.STATE
+        if (state.active or state.notes_starting or notes.current or state.jobs or notes.jobs
+                or any(review.busy for review in notes.reviews.values())
+                or any(lock.locked() for lock in notes.onenote.locks.values())):
+            return {"ok": False, "error": t("api.errors.accountBusy")}
+        if notes.setup_busy:
+            return {"ok": False, "error": t("api.errors.dasSignInRunning")}
+        notes.setup_busy = True
+        try:
+            await asyncio.to_thread(change_account, action == "switch", notes.managed)
+            state.onenote_notebooks_cache = None
+            state.onenote_sections_cache.clear()
+            state.onenote_choices = {"lastNotebookId": "", "sections": {}}
+            for catalog in (notes.onenote.catalogs, notes.onenote.sections, notes.onenote.checked):
+                catalog.clear()
+            notes.next_calendar = None
+            notes.preparation_candidates = []
+            app._reset_meeting_mapping()
+            state.last_presence = None
+            state.meeting_detected = False
+            if notes.managed:
+                notes.setup_complete = action == "switch"
+                if not notes.setup_complete:
+                    notes.onboarding_complete = False
+            app._save_settings(strict=True)
+            return {"ok": True}
+        except Exception:
+            return {"ok": False, "error": t("api.errors.accountChangeFailed")}
+        finally:
+            notes.setup_busy = False
+            await app.broadcast()
+
+    @api.post("/api/notes/check-access")
+    async def check_managed_access():
+        notes = app.NOTES
+        if not notes.managed or not notes.ready:
+            return {"ok": False, "error": t("api.errors.signInFirst")}
+        if app.STATE.active or app.STATE.notes_starting:
+            return {"ok": False, "error": t("api.errors.endMeetingFirst")}
+        from engine.notes_cloud import check_access
+        notes.setup_busy = True
+        try:
+            await asyncio.to_thread(check_access)
+            return {"ok": True}
+        except RuntimeError as exc:
+            return {"ok": False, "error": str(exc)}
+        except Exception:
+            return {"ok": False, "error": t("api.errors.dasSignInFailed")}
+        finally:
+            notes.setup_busy = False
 
     @api.post("/api/notes/connect")
     async def connect():
@@ -202,14 +259,17 @@ def install(app):
         app.NOTES.setup_complete = False
         app.NOTES.onboarding_complete = False
         try:
-            from engine.graph_auth import get_token
+            from engine.graph_auth import get_token, change_account, needs_account_selection
             from engine.ai_auth import cloud_token
             from engine.notes_cloud import check_access
-            token = await asyncio.to_thread(get_token, interactive=True)
-            if not token:
-                raise RuntimeError(t("api.errors.microsoftSignInIncomplete"))
-            await asyncio.to_thread(cloud_token, interactive=True)
-            await asyncio.to_thread(check_access)
+            if needs_account_selection():
+                await asyncio.to_thread(change_account, True, True)
+            else:
+                token = await asyncio.to_thread(get_token, interactive=True)
+                if not token:
+                    raise RuntimeError(t("api.errors.microsoftSignInIncomplete"))
+                await asyncio.to_thread(cloud_token, interactive=True)
+                await asyncio.to_thread(check_access)
             app.NOTES.setup_complete = True
             app.NOTES.enabled = True
             app.NOTES.error = ""
@@ -239,6 +299,20 @@ def install(app):
         app._show_notes_window()
         return {"ok": True}
 
+    @api.post("/api/notes/layout")
+    async def layout(request: Request):
+        previous = app.STATE.notes_mini
+        try:
+            data = await body(request)
+            if type(data.get("compact")) is not bool:
+                raise ValueError("Invalid compact state")
+            app.STATE.notes_mini = data["compact"]
+            app._save_settings()
+            return {"ok": True, "compact": app.STATE.notes_mini}
+        except Exception:
+            app.STATE.notes_mini = previous
+            return {"ok": False, "error": t("api.errors.windowResizeFailed")}
+
     @api.post("/api/notes/fit")
     async def fit(request: Request):
         try:
@@ -249,7 +323,12 @@ def install(app):
             expanded = data.get("expanded")
             if "expanded" in data and type(expanded) is not bool:
                 raise ValueError("Invalid expansion state")
-            if expanded is None:
+            compact = data.get("compact")
+            if "compact" in data and type(compact) is not bool:
+                raise ValueError("Invalid compact state")
+            if compact is not None:
+                app._fit_notes_window(height, expanded=expanded, compact=compact)
+            elif expanded is None:
                 app._fit_notes_window(height)
             else:
                 app._fit_notes_window(height, expanded=expanded)

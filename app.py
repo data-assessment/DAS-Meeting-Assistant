@@ -48,6 +48,9 @@ DOCS_DIR = paths.resource_path("docs", "app")
 PRESENCE_ACTIVE_TRIGGER = "presence active"
 TEAMS_TRANSCRIPT_SOURCE = "Teams transcript"
 APP_DISPLAY_NAME = paths.current_profile().display_name
+# Logical pixels: the default visible frame includes the title bar.
+NOTES_DEFAULT_VISIBLE_SIZE = (368, 512)
+NOTES_COMPACT_WIDTH = 380
 
 _SINGLE_INSTANCE_MUTEX = "Local\\VoiceTranscriber." + paths.current_profile().data_namespace + ".SingleInstance"
 _ERROR_ALREADY_EXISTS = 183
@@ -69,7 +72,7 @@ class AppState:
         # Live transcript is an optional overlay (toggleable any time, incl. mid-meeting);
         # the batch recording/transcript runs regardless. Seeded from STT_MODE.
         self.live_on = config.STT_MODE == "realtime"
-        self.auto_start = True
+        self.auto_start = False
         self.language = config.STT_LANGUAGE  # "" = auto-detect; set to force (e.g. "de")
         self.stt_engine = config.default_stt_engine()  # active batch STT engine
         self.realtime_engine = config.default_realtime_engine()  # active live (realtime) model
@@ -93,11 +96,14 @@ class AppState:
         self.notes_visible = False
         self.notes_view = "meeting"
         self.notes_view_request = 0
-        self.notes_width = 680
-        self.notes_compact_width = 680
+        self.notes_mini = True
+        self.notes_layout_compact = False
+        self.notes_workspace_width = NOTES_COMPACT_WIDTH
+        self.notes_width = NOTES_COMPACT_WIDTH
+        self.notes_compact_width = NOTES_COMPACT_WIDTH
         self.notes_expanded = False
         self.notes_size = None
-        self.notes_content_height = 700
+        self.notes_content_height = NOTES_DEFAULT_VISIBLE_SIZE[1] - 48
         self.notes_starting = False
         self.recorder = None                  # engine.audio.MeetingRecorder while active
         self.background_transcription = None  # rolling batch STT session while active
@@ -425,6 +431,7 @@ def _persistable_settings() -> dict:
         "meeting_notes_access_mode": config.AI_MODE,
         "meeting_notes_options": {k: v for k, v in NOTES.options.items() if not k.endswith("Key")},
         "ui_language": notes_i18n.app_language(),
+        "notes_mini": STATE.notes_mini,
         "live_on": STATE.live_on,
         "auto_start": STATE.auto_start,
         "win_w": STATE.win_w,
@@ -447,6 +454,8 @@ def _apply_settings(data: dict) -> None:
             NOTES.configure({**options, "enabled": data["meeting_notes_enabled"]})
         except Exception:
             NOTES.enabled = data["meeting_notes_enabled"]  # never fall back to file recording
+    if type(data.get("notes_mini")) is bool:
+        STATE.notes_mini = data["notes_mini"]
     NOTES.set_ui_language(_ui_language(data))
     NOTES.load_credentials()
     if isinstance(data.get("live_on"), bool):
@@ -953,6 +962,8 @@ async def _begin_meeting(
         if any(r.status == "Azure-Abschluss" and r.busy for r in NOTES.reviews.values()):
             NOTES.error = t("notes.errors.waitForPreviousAudio")
             await broadcast()
+            return
+        if NOTES.setup_busy:
             return
         STATE.notes_starting = True
         try:
@@ -2916,7 +2927,6 @@ def _present_notes_window(activate: bool) -> None:
     try:
         from engine.notes_window import present
         present(window, activate)
-        _fit_notes_window(STATE.notes_content_height)
     except Exception:
         NOTES.error = t("notes.errors.windowShowFailed")
 
@@ -2941,10 +2951,14 @@ def _show_notes_window(view: str = "meeting", activate: bool = True) -> None:
         try:
             window = webview.create_window(APP_DISPLAY_NAME,
                 url=_ui_url("?view=notes&lang=" + notes_i18n.app_language()),
-                width=680, height=750, min_size=(360, 400), resizable=True,
-                hidden=True, on_top=False, focus=False, text_select=True)
+                width=NOTES_COMPACT_WIDTH, height=NOTES_DEFAULT_VISIBLE_SIZE[1], min_size=(380, 300), resizable=True,
+                hidden=True, on_top=True, focus=False, text_select=True)
             STATE.notes_window = window
             def loaded():
+                # WinForms can auto-scale the initial bounds again during load.
+                # Apply the intended outer size once, never on tab navigation.
+                from engine.notes_window import resize
+                resize(window, *NOTES_DEFAULT_VISIBLE_SIZE, visible_frame=True)
                 _present_notes_window(activate)
             def closing():
                 if STATE.quitting:
@@ -2957,8 +2971,9 @@ def _show_notes_window(view: str = "meeting", activate: bool = True) -> None:
             def resized(width, height):
                 STATE.notes_width = max(360, int(width))
                 STATE.notes_size = (STATE.notes_width, int(height))
-                if not STATE.notes_expanded:
+                if not STATE.notes_expanded and not STATE.notes_layout_compact:
                     STATE.notes_compact_width = STATE.notes_width
+                    STATE.notes_workspace_width = STATE.notes_width
             window.events.loaded += loaded
             window.events.closing += closing
             window.events.closed += closed
@@ -2973,8 +2988,19 @@ def _hide_notes_window() -> None:
     STATE.notes_visible = False
 
 
-def _fit_notes_window(content_height: int, expanded: bool | None = None) -> None:
+def _fit_notes_window(content_height: int, expanded: bool | None = None, compact: bool | None = None) -> None:
     STATE.notes_content_height = content_height
+    if compact is not None and compact != STATE.notes_layout_compact:
+        if compact:
+            STATE.notes_workspace_width = STATE.notes_compact_width if STATE.notes_expanded else STATE.notes_width
+            STATE.notes_width = NOTES_COMPACT_WIDTH
+        else:
+            STATE.notes_width = STATE.notes_workspace_width
+            STATE.notes_compact_width = STATE.notes_width
+        STATE.notes_expanded = False
+        STATE.notes_layout_compact = compact
+    if STATE.notes_layout_compact:
+        expanded = False
     if expanded is not None and expanded != STATE.notes_expanded:
         if expanded:
             STATE.notes_compact_width = STATE.notes_width
@@ -2985,7 +3011,8 @@ def _fit_notes_window(content_height: int, expanded: bool | None = None) -> None
     window = STATE.notes_window
     if not window or not STATE.notes_visible:
         return
-    height = min(1000 if STATE.notes_expanded else 750, max(400, ((content_height + 48 + 7) // 8) * 8))
+    minimum, maximum = (300, 585) if STATE.notes_layout_compact else (400, 1000 if STATE.notes_expanded else 750)
+    height = min(maximum, max(minimum, ((content_height + 48 + 7) // 8) * 8))
     size = (STATE.notes_width, height)
     if size == STATE.notes_size:
         return

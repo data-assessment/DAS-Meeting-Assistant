@@ -93,6 +93,7 @@ def check_access():
 def check_speech_access():
     """Test the same SDK, endpoint and diarization service as meetings, with no microphone."""
     import threading
+    from contextvars import copy_context
     import azure.cognitiveservices.speech as sdk
     from engine.ai_auth import UserTokenCredential
     from engine.speech.session import wait_future
@@ -101,7 +102,15 @@ def check_speech_access():
     transcriber = None
     connected, ended, failed = threading.Event(), threading.Event(), threading.Event()
     try:
-        speech = sdk.SpeechConfig(endpoint=config.SPEECH_ENDPOINT, token_credential=UserTokenCredential())
+        # The Speech SDK requests tokens from a native thread. Keep this explicit
+        # access check in the same account session as its caller.
+        context = copy_context()
+
+        class ProbeCredential(UserTokenCredential):
+            def get_token(self, *scopes, **kwargs):
+                return context.copy().run(super().get_token, *scopes, **kwargs)
+
+        speech = sdk.SpeechConfig(endpoint=config.SPEECH_ENDPOINT, token_credential=ProbeCredential())
         speech.speech_recognition_language = "de-DE"
         speech.set_property(sdk.PropertyId.SpeechServiceConnection_EnableAudioLogging, "false")
         transcriber = sdk.transcription.ConversationTranscriber(

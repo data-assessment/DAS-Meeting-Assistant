@@ -52,13 +52,21 @@ def test_no_capture_until_setup_finished(setup, monkeypatch, signed_in, enabled,
     show.assert_called_once_with('settings', activate=True)
 
 
-def test_finish_saves_preferences_closes_window_and_survives_restart(setup, monkeypatch):
+def test_finish_saves_preferences_opens_recorder_in_same_window_and_survives_restart(setup, monkeypatch):
     notes, state, client = setup
     notes.setup_complete = True
     state.auto_start = True
+    state.notes_view = 'settings'
+    request_id = state.notes_view_request
+    window = state.notes_window
+    present = Mock()
+    monkeypatch.setattr('engine.notes_window.present', present)
     assert client.post('/api/notes/finish-setup', json=PREFERENCES).json()['ok']
-    assert notes.ready and not state.auto_start and not state.notes_visible
-    state.notes_window.hide.assert_called_once()
+    assert notes.ready and not state.auto_start and not state.active
+    assert state.notes_visible and state.notes_window is window
+    assert state.notes_view == 'meeting' and state.notes_view_request == request_id + 1
+    present.assert_called_once_with(window, True)
+    window.hide.assert_not_called()
     saved = settings_store.load()
     assert saved['meeting_notes_onboarding_complete'] is True
     notes.setup_complete = notes.onboarding_complete = False
@@ -86,10 +94,13 @@ def test_close_without_finish_keeps_setup_pending(setup):
 def test_failed_save_does_not_complete_or_close_setup(setup, monkeypatch):
     notes, state, client = setup
     notes.setup_complete = True
+    state.notes_view = 'settings'
+    request_id = state.notes_view_request
     before = (notes.options.copy(), state.auto_start)
     monkeypatch.setattr(settings_store, '_PATH', notes.folder.parent)  # A directory cannot be written as a settings file.
     result = client.post('/api/notes/finish-setup', json={**PREFERENCES, 'language': 'en-US'}).json()
     assert not result['ok'] and not notes.ready
+    assert state.notes_visible and state.notes_view == 'settings' and state.notes_view_request == request_id
     assert (notes.options, state.auto_start) == before
     state.notes_window.hide.assert_not_called()
 
@@ -114,6 +125,20 @@ def test_existing_signed_in_users_migrate_but_incomplete_setup_stays_pending(set
     assert not notes.ready and notes.setup_complete
     app._apply_settings({**data, 'meeting_notes_access_mode': 'gateway'})
     assert not notes.setup_complete and not notes.onboarding_complete
+
+@pytest.mark.parametrize('service_ok', [False, True])
+def test_service_recheck_preserves_completed_setup(setup, monkeypatch, service_ok):
+    notes, state, client = setup
+    notes.setup_complete = notes.onboarding_complete = True
+    check = Mock(side_effect=None if service_ok else RuntimeError("Service unavailable"))
+    monkeypatch.setattr("engine.notes_cloud.check_access", check)
+    result = client.post('/api/notes/check-access', json={}).json()
+    assert result['ok'] is service_ok
+    assert notes.ready and not notes.setup_busy
+    check.assert_called_once()
+    state.active = True
+    assert not client.post('/api/notes/check-access', json={}).json()['ok']
+    check.assert_called_once()
 
 
 def test_recorder_exposes_only_prepared_title_and_time(setup):
