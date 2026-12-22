@@ -3,6 +3,15 @@ import ctypes
 from ctypes import wintypes
 
 
+def set_on_top(window, on_top: bool) -> None:
+    """Change stacking on the owning thread without showing or activating the window."""
+    from System import Action
+    from webview.platforms.winforms import BrowserView
+
+    form = BrowserView.instances[window.uid]
+    form.Invoke(Action(lambda: setattr(form, 'TopMost', on_top)))
+
+
 def present(window, activate: bool) -> None:
     from System import Action
     from System.Windows.Forms import FormWindowState
@@ -62,6 +71,26 @@ def resize(window, width: int, height: int, *, visible_frame: bool = False) -> N
                               max(area.Top, min(form.Top, area.Bottom - form.Height)))
 
     form.Invoke(Action(fit))
+
+
+def choose_folder(window, directory: str) -> str | None:
+    """Run the Windows folder picker on the owning WebView's STA thread."""
+    from System import Action
+    from webview import FileDialog
+    from webview.platforms.winforms import BrowserView
+
+    form = BrowserView.instances[window.uid]
+    selection = []
+
+    def choose():
+        if form.Visible and not form.IsDisposed:
+            paths = window.create_file_dialog(FileDialog.FOLDER, directory=directory)
+            selection.append(paths[0] if paths else None)
+
+    form.Invoke(Action(choose))
+    if not selection:
+        raise RuntimeError("Meeting window unavailable")
+    return selection[0]
 
 
 def copy_text(window, text: str) -> None:

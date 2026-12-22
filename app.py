@@ -95,6 +95,7 @@ class AppState:
         self.transcript_window = None         # separate live transcript window
         self.docs_window = None               # separate documentation window
         self.notes_window = None
+        self.notes_on_top = True
         self.notes_visible = False
         self.notes_view = "meeting"
         self.notes_view_request = 0
@@ -204,7 +205,7 @@ def state_payload() -> dict:
         "type": "state",
         "notesEnabled": NOTES.enabled,
         "notesError": notes_i18n.localize(NOTES.error),
-        "notesCount": len(NOTES.reviews),
+        "notesCount": len(NOTES.visible),
         "active": STATE.active,
         "title": STATE.title,
         "startedAt": STATE.started_at.isoformat() if STATE.started_at else None,
@@ -434,6 +435,7 @@ def _persistable_settings() -> dict:
         "meeting_notes_options": {k: v for k, v in NOTES.options.items() if not k.endswith("Key")},
         "ui_language": notes_i18n.app_language(),
         "notes_mini": STATE.notes_mini,
+        "notes_on_top": STATE.notes_on_top,
         "live_on": STATE.live_on,
         "auto_start": STATE.auto_start,
         "win_w": STATE.win_w,
@@ -458,6 +460,8 @@ def _apply_settings(data: dict) -> None:
             NOTES.enabled = data["meeting_notes_enabled"]  # never fall back to file recording
     if type(data.get("notes_mini")) is bool:
         STATE.notes_mini = data["notes_mini"]
+    if type(data.get("notes_on_top")) is bool:
+        STATE.notes_on_top = data["notes_on_top"]
     NOTES.set_ui_language(_ui_language(data))
     NOTES.load_credentials()
     if isinstance(data.get("live_on"), bool):
@@ -970,6 +974,7 @@ async def _begin_meeting(
         STATE.notes_starting = True
         try:
             from engine.speech.capture import devices
+            await asyncio.to_thread(NOTES.audio_preview.stop)
             selection = await asyncio.to_thread(devices)
             review = await asyncio.to_thread(NOTES.start, title, datetime.datetime.now().isoformat(), selection)
             from engine.notes_calls import schedule_people
@@ -2950,6 +2955,25 @@ def _destroy_window(window) -> None:
         pass
 
 
+def _set_notes_on_top(on_top: bool) -> None:
+    from engine.notes_window import set_on_top
+    with _NOTES_WINDOW_LOCK:
+        previous = STATE.notes_on_top
+        if previous == on_top:
+            return
+        window = STATE.notes_window
+        if window is not None:
+            set_on_top(window, on_top)
+        STATE.notes_on_top = on_top
+        try:
+            _save_settings(strict=True)
+        except Exception:
+            STATE.notes_on_top = previous
+            if window is not None:
+                set_on_top(window, previous)
+            raise
+
+
 def _present_notes_window(activate: bool) -> None:
     window = STATE.notes_window
     if not window or not STATE.notes_visible:
@@ -2982,7 +3006,7 @@ def _show_notes_window(view: str = "meeting", activate: bool = True) -> None:
             window = webview.create_window(APP_DISPLAY_NAME,
                 url=_ui_url("?view=notes&lang=" + notes_i18n.app_language()),
                 width=NOTES_COMPACT_WIDTH, height=NOTES_DEFAULT_VISIBLE_SIZE[1], min_size=(380, 300), resizable=True,
-                hidden=True, on_top=True, focus=False, text_select=True)
+                hidden=True, on_top=STATE.notes_on_top, focus=False, text_select=True)
             STATE.notes_window = window
             def loaded():
                 # WinForms can auto-scale the initial bounds again during load.
@@ -3013,9 +3037,10 @@ def _show_notes_window(view: str = "meeting", activate: bool = True) -> None:
 
 
 def _hide_notes_window() -> None:
+    STATE.notes_visible = False
+    NOTES.audio_preview.stop()
     if STATE.notes_window:
         STATE.notes_window.hide()
-    STATE.notes_visible = False
 
 
 def _fit_notes_window(content_height: int, expanded: bool | None = None, compact: bool | None = None) -> None:

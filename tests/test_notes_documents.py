@@ -63,11 +63,14 @@ def test_markdown_failure_is_not_reported_as_saved_and_recovers(notes, monkeypat
         return original(source,target)
     monkeypatch.setattr(Path,'replace',fail_markdown)
     response=notes.patch(review.id,{"operationId":"edit","text":{"summary":"Korrigiert","decisions":"","openQuestions":""}})
-    assert response['storeError'] and response['savedAt'] == saved
+    # The edit itself is safe; only the readable copy is behind and says so.
+    assert not response['storeError'] and response['savedAt'] > saved
+    assert 'Korrigiert' in Path(review.saved_path).read_text(encoding='utf-8')
+    assert review.public()['documentNotice']
     assert 'Korrigiert' not in Path(review.document_path).read_text(encoding='utf-8')
     monkeypatch.setattr(Path,'replace',original)
-    review.store_retry=0;notes.sweep()
-    assert not review.store_error and 'Korrigiert' in Path(review.document_path).read_text(encoding='utf-8')
+    review.document_retry=0;notes.sweep()
+    assert not review.public()["documentNotice"] and 'Korrigiert' in Path(review.document_path).read_text(encoding='utf-8')
 
 def test_copy_native_route_confirms_success_and_reports_failure(notes, monkeypatch):
     review=start(notes);finish(notes,review)

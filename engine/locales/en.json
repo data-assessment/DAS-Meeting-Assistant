@@ -50,7 +50,8 @@
       "changeConflict": "Change not applied. The notes may have been changed elsewhere or the input is invalid. Copy your changes and reopen the window.",
       "deleteConflict": "The local protocol file was changed outside the app. Review the file before deleting it.",
       "deleteFailed": "Could not delete the local files. Close any open files and retry.",
-      "finishFirst": "Please finish the recording or processing first."
+      "finishFirst": "Please finish the recording or processing first.",
+      "protocolFolderFailed": "Could not change the protocol folder. Check for missing or edited protocols, matching filenames and write access. The originals are still in place."
     }
   },
   "calendar": {
@@ -112,7 +113,9 @@
       "decisions": "Decisions",
       "openQuestions": "Open questions",
       "tasks": "Tasks",
-      "transcript": "Transcript"
+      "transcript": "Transcript",
+      "keyPoints": "Key points",
+      "discussion": "Discussion"
     },
     "labels": {
       "status": "Status",
@@ -181,8 +184,12 @@
       "processingInterrupted": "Processing was interrupted; raw transcript discarded.",
       "windowShowFailed": "The meeting window could not be shown. Open it from the tray icon.",
       "windowOpenFailed": "The meeting window could not be opened.",
-      "interrupted": "Meeting notes were interrupted. No audio file was created."
-    }
+      "interrupted": "Meeting notes were interrupted. No audio file was created.",
+      "documentPending": "Your changes are saved in the app. The protocol file could not be updated and will be retried automatically.",
+      "otherVersion_one": "1 meeting was saved by a different version of this app. It was left unchanged.",
+      "otherVersion_other": "{{count}} meetings were saved by a different version of this app. They were left unchanged."
+    },
+    "documentKept": "You edited {{name}} outside the app. That file was kept unchanged. The app continues in a new copy."
   },
   "oneNote": {
     "page": {
@@ -243,7 +250,8 @@
       "rememberedForDomain": "Remembered for this customer domain",
       "matchesEmailDomain": "Matches the email domain {{domain}}",
       "lastUsed": "Last used",
-      "chosenForMeeting": "Chosen for this meeting."
+      "chosenForMeeting": "Chosen for this meeting.",
+      "configured": "Suggested by your OneNote settings"
     },
     "local": {
       "changedFileKept": "A locally changed file was kept as well.",
@@ -306,7 +314,8 @@
       "resumed": "Audio recording resumed after a short interruption.",
       "dictionaryNotApplied": "The dictionary could not be passed to speech recognition. Recording continues without the important terms.",
       "reconnecting": "Speech connection lost. Reconnecting; speech during the gap may be missing.",
-      "reconnected": "Speech reconnected. The transcript may have a gap; speaker labels start a new connection group."
+      "reconnected": "Speech reconnected. The transcript may have a gap; speaker labels start a new connection group.",
+      "savedDeviceMissing": "{{device}} is not connected. Recording uses the Windows default device."
     },
     "summary": {
       "lostUntilEnd": "Audio recording was interrupted during the meeting; afterwards no audio device was available. The notes only cover the meeting up to that point.",

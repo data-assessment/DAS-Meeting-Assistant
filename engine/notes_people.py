@@ -32,6 +32,13 @@ def person(name, email, source):
                   name=name[:200], email=email[:300], source=source).model_dump()
 
 
+def calendar_key(candidate):
+    """Keep the original key used for calendar links in saved recordings."""
+    identity = (str(getattr(candidate, "join_url", "")) + str(candidate.start)
+                + str(getattr(candidate, "subject", "")))
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, identity))
+
+
 def calendar_context(review):
     """Invitation metadata is rendered deterministically, never invented by AI."""
     if not review.calendar_selected: return None
@@ -67,6 +74,7 @@ def reconcile_owners(review):
     changed = False
     for task in review.draft["tasks"]:
         if task.get("ownerId") or not task["owner"].strip(): continue
+        if task["id"] in getattr(review, "completed_tasks", ()) or task["id"] in getattr(review, "edited_tasks", ()): continue
         if {"owner", "ownerId"} & review.task_edits.get(task["id"], {}).keys(): continue
         owner = words(task["owner"])
         if owner in (("ich",), ("wir",), ("i",), ("we",)): continue
@@ -118,7 +126,7 @@ def invitation_lines(review):
     return lines
 
 
-def resolve_people(started):
+def resolve_people(started, recording_end=None):
     from engine.attendance import list_calendar_candidates
     people = {}
     def add(name, email, source):
@@ -143,29 +151,35 @@ def resolve_people(started):
         return PeopleResult(list(people.values()), t("calendar.notes.accessMissing"), access_needed=True)
     try:
         # No attendance or transcript permission is needed for invitation details.
-        candidates = list_calendar_candidates(headers, started, started + dt.timedelta(minutes=1), diagnostics=False, online_only=False)
+        candidates = list_calendar_candidates(headers, started, recording_end or started + dt.timedelta(minutes=1), diagnostics=False, online_only=False)
         def moment(value):
             value = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
             return value.replace(tzinfo=dt.timezone.utc) if value.tzinfo is None else value
         anchor = started.astimezone(dt.timezone.utc)
-        current = [c for c in candidates if c.start and c.end and moment(c.start) <= anchor <= moment(c.end)]
-        nearby = [c for c in candidates if c.start and c.end and moment(c.start) - dt.timedelta(minutes=5) <= anchor <= moment(c.end) + dt.timedelta(minutes=5)]
-        choices = current if current else nearby
+        if recording_end:
+            stop = recording_end.astimezone(dt.timezone.utc)
+            choices = [c for c in candidates if c.start and c.end and
+                       moment(c.start) < stop and moment(c.end) > anchor]
+        else:
+            grace = dt.timedelta(minutes=5)
+            current = [c for c in candidates if c.start and c.end and moment(c.start) <= anchor <= moment(c.end)]
+            choices = current or [c for c in candidates if c.start and c.end and
+                                  moment(c.start) - grace <= anchor <= moment(c.end) + grace]
         if len(choices) > 20:
             return PeopleResult(list(people.values()), t("calendar.notes.tooManyEvents"))
         values = []
         for c in choices:
-            identity = str(uuid.uuid5(uuid.NAMESPACE_URL, str(getattr(c, "join_url", "")) + str(c.start) + str(getattr(c, "subject", ""))))
+            identity = calendar_key(c)
             values.append({"id":identity,"title":str(getattr(c,"subject","") or t("calendar.fallbackTitle")),"start":c.start,
                            "end":c.end,"organizer":getattr(c,"organizer","") or "","response":getattr(c,"response","") or "",
                            "people":[p for v in c.invitees if (p := person(v.get("name"),v.get("email"),"calendar"))]})
-        if len(values) == 1:
+        if len(values) == 1 and not recording_end:
             selected = values[0]
             for p in selected["people"]:
                 if p["id"] not in people: people[p["id"]] = p
             return PeopleResult(list(people.values()), "", selected["title"], values, selected["id"])
-        note = (t("calendar.notes.severalMatches") if values
-                else t("calendar.notes.noMatch"))
+        note = "" if values and recording_end else (
+            t("calendar.notes.severalMatches") if values else t("calendar.notes.noMatch"))
         return PeopleResult(list(people.values())[:100], note, candidates=values)
     except requests.HTTPError as exc:
         access = exc.response is not None and exc.response.status_code in (401,403)
@@ -195,16 +209,42 @@ async def load_people(notes, review):
     elif not any(p["source"] in ("call", "contact") for p in review.people): review.people_note = note
     notes.persist(review)
 
+async def recording_choices(review):
+    """Explicit lookup only. Do not change the linked event or persist other rosters."""
+    def locked():
+        return review.discarded or review.onenote.get("status") in ("preparing", "sending", "uncertain", "saved")
+    if locked():
+        raise ValueError(t("calendar.errors.editedInOneNote"))
+    started = dt.datetime.fromisoformat(review.started).astimezone()
+    ended = dt.datetime.fromisoformat(review.ended).astimezone() if review.ended else dt.datetime.now().astimezone()
+    if ended <= started:
+        raise ValueError(t("calendar.notes.unavailable"))
+    result = await asyncio.to_thread(resolve_people, started, ended)
+    if locked():
+        raise ValueError(t("calendar.errors.editedInOneNote"))
+    review.calendar_choices = result.candidates
+    return result
+
 def select_calendar(notes, review, identity, *, replace=None):
     if review.onenote.get("status") in ("preparing", "sending", "uncertain", "saved"):
         raise ValueError(t("calendar.errors.editedInOneNote"))
-    selected = next((c for c in review.calendar_candidates if c["id"] == identity), None)
+    selected = next((c for c in review.calendar_choices + review.calendar_candidates if c["id"] == identity), None)
     if not selected: raise ValueError(t("calendar.errors.eventUnavailable"))
     from engine.notes_calls import merge_people
     # Do not silently replace a previously selected invitation.
     if review.calendar_selected and review.calendar_selected not in (identity, replace): raise ValueError(t("calendar.errors.alreadyAssigned"))
-    if review.calendar_selected == identity: return
+    if review.calendar_selected == identity:
+        review.calendar_choices = []
+        return
+    if review.calendar_selected:
+        # A previous invitation must not influence contact or OneNote suggestions.
+        # Keep actual callers, the signed-in user and explicit task assignments.
+        review.people = [p for p in review.people if p["source"] != "calendar"]
+    if selected in review.calendar_choices:
+        review.calendar_candidates = [selected]
+    review.calendar_choices = []
     review.calendar_selected = identity
+    review.calendar_access_needed = False
     review.revision += 1
     review.calendar_note = ""
     review.people = merge_people(review.people, selected["people"])

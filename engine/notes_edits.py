@@ -5,10 +5,20 @@ import json
 import re
 from difflib import SequenceMatcher
 from engine.notes_i18n import t
-from engine.notes_schema import Draft, Person
+from engine.notes_schema import Draft, Person, TaskDraft
 
 TASK_FIELDS = {"title", "owner", "ownerId", "recipient", "due", "questions", "included"}
 TEXT_FIELDS = {"summary", "decisions", "openQuestions"}
+PROTOCOL_FIELDS = TEXT_FIELDS | {"keyPoints"}
+
+
+def remember_edits(review, draft):
+    """Persist only field names and task IDs, never a second copy of the text."""
+    old = review.draft
+    review.edited_fields.update(key for key in PROTOCOL_FIELDS if old.get(key, "") != draft[key])
+    before = {task["id"]: task for task in old["tasks"]}
+    review.edited_tasks.update(task["id"] for task in draft["tasks"] if before.get(task["id"]) != task)
+
 
 def normalized(title):
     return " ".join(re.findall(r"\w+", title.casefold()))
@@ -25,6 +35,11 @@ def merge_generated(review, generated):
     merged = []
     for previous in old["tasks"]:
         identity = previous["id"]
+        if identity.startswith("manual:") and identity in review.task_edits:
+            # A user-created row is not a withdrawn model suggestion.
+            merged.append(copy.deepcopy(previous))
+            remaining = [row for row in remaining if row["id"] != identity]
+            continue
         titles = review.task_titles.setdefault(identity, [previous["title"]])
         match = next((candidate for candidate in remaining if candidate["id"] == identity), None)
         if match is None:
@@ -63,7 +78,7 @@ def merge_generated(review, generated):
 def apply_edit(review, data):
     if review.discarded or review.draft is None or not isinstance(data, dict):
         raise ValueError(t("edits.errors.notesUnavailable"))
-    if set(data) - {"operationId", "tasks", "people", "text"}:
+    if set(data) - {"operationId", "tasks", "people", "text", "addTask"}:
         raise ValueError(t("edits.errors.unknownField"))
     operation = data.get("operationId")
     if not isinstance(operation, str) or not 1 <= len(operation) <= 100:
@@ -74,6 +89,16 @@ def apply_edit(review, data):
         return
     draft = copy.deepcopy(review.draft)
     overrides = copy.deepcopy(review.task_edits)
+    if "addTask" in data:
+        title = data["addTask"]
+        identity = "manual:" + hashlib.sha256(operation.encode()).hexdigest()
+        if (set(data) != {"operationId", "addTask"} or not isinstance(title, str)
+                or not title.strip() or len(title) > 1000 or len(draft["tasks"]) >= 40
+                or any(row["id"] == identity for row in draft["tasks"])):
+            raise ValueError(t("edits.errors.invalidTask"))
+        row = TaskDraft(id=identity, title=title.strip(), owner="", recipient="", due="", uncertainty="")
+        draft["tasks"].append(row.model_dump())
+        overrides[identity] = {"title": row.title}
     patches = data.get("tasks", {})
     if not isinstance(patches, dict) or len(patches) > 40: raise ValueError(t("edits.errors.invalidTasks"))
     for identity, patch in patches.items():
@@ -93,10 +118,11 @@ def apply_edit(review, data):
         draft["people"] = list(people.values())
     if "text" in data:
         if not review.public()["editable"]: raise ValueError(t("edits.errors.summaryUpdating"))
-        if not isinstance(data["text"], dict) or set(data["text"]) != TEXT_FIELDS:
+        if not isinstance(data["text"], dict) or set(data["text"]) not in (TEXT_FIELDS, PROTOCOL_FIELDS):
             raise ValueError(t("edits.errors.invalidSummary"))
         draft.update(data["text"])
     draft = Draft.model_validate(draft).model_dump()
+    remember_edits(review, draft)
     review.draft, review.task_edits, review.edited = draft, overrides, True
     review.revision += 1
     review.edit_operations[operation] = digest

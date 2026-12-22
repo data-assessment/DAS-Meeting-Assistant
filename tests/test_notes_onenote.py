@@ -59,6 +59,30 @@ def setup(tmp_path, monkeypatch):
     return notes, review
 
 
+def test_configured_destination_is_only_a_unique_picker_hint(setup, monkeypatch):
+    import config
+    notes, review = setup
+    review.people = []
+    monkeypatch.setattr(config, 'ONENOTE_ENABLED', True)
+    monkeypatch.setattr(config, 'ONENOTE_NOTEBOOK', 'contoso')
+    monkeypatch.setattr(config, 'ONENOTE_SECTION', 'Project')
+    sections = [{'id': 'a', 'name': 'General'}, {'id': 'b', 'name': 'Project'}]
+    monkeypatch.setattr(FakeGraph, 'sections', lambda self, book: sections)
+    before = copy.deepcopy(review.onenote)
+    result = asyncio.run(notes.onenote.targets(review, frozenset()))
+    assert result['suggestedBook'] == BOOK
+    load = lambda: asyncio.run(notes.onenote.load_sections(ACCOUNT, BOOK))['suggestedSection']
+    assert load() == 'b'
+    sections.append({'id': 'c', 'name': 'Project'})
+    assert load() == ''
+    sections.pop()
+    notes.onenote.catalogs[ACCOUNT].append({'name': 'Contoso', 'sectionsUrl': BOOK + '/other'})
+    assert load() == ''
+    notes.onenote.preferences['accounts'][ACCOUNT] = {'sections': {BOOK: 'a'}}
+    assert load() == 'a'
+    assert review.onenote == before and not FakeGraph.created
+
+
 def choose(notes, review, remember=True):
     async def discover():
         targets = await notes.onenote.targets(review, frozenset({'own.example'}))
