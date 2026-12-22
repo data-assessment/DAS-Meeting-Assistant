@@ -38,6 +38,7 @@ import paths
 from engine import choice_memory, graph_auth, settings_store, suggest
 from engine.meeting import write_transcript
 from engine.meeting_notes import Notes
+from engine.local_access import LocalAccess
 from engine.local_ui import LocalUI, StartupError, INSTANCE_HEADER, validate_assets
 from engine import notes_i18n
 from engine.notes_i18n import t
@@ -1664,7 +1665,7 @@ async def lifespan(_: FastAPI):
     rescue_task.cancel()
 
 
-api = FastAPI(lifespan=lifespan)
+api = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
 @api.middleware("http")
 async def _local_instance_header(request, call_next):
@@ -2806,6 +2807,8 @@ else:
 # --------------------------------------------------------------------------- #
 def _ui_url(query: str = "") -> str:
     base = STATE.local_ui.url if STATE.local_ui else f"http://{config.HOST}:{config.PORT}/"
+    if STATE.local_ui:
+        query += ("&" if query else "?") + "access=" + STATE.local_ui.access
     return base + query
 
 
@@ -3371,8 +3374,8 @@ def _serve_once(*, background: bool = True) -> None:
     endpoint = STATE.local_ui
     if endpoint is None:
         raise StartupError(t("startup.errors.connectionNotPrepared"))
-    cfg = uvicorn.Config(api, host=endpoint.host, port=endpoint.port, log_level="warning",
-                         lifespan="auto" if background else "off")
+    cfg = uvicorn.Config(LocalAccess(api, endpoint), host=endpoint.host, port=endpoint.port, log_level="warning",
+                         lifespan="auto" if background else "off", access_log=False)
     server = uvicorn.Server(cfg)
     server.install_signal_handlers = lambda: None  # not on main thread
     STATE.server = server

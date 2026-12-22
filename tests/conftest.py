@@ -5,7 +5,28 @@ os.environ.pop("VOICE_TRANSCRIBER_DATA_ROOT", None)
 _TEST_STATE = tempfile.TemporaryDirectory(prefix="das-client-tests-")
 os.environ["LOCALAPPDATA"] = _TEST_STATE.name
 
+import socket
+
 import pytest
+
+_LOOPBACK = {"127.0.0.1", "::1", "localhost", "0.0.0.0", "::", "", None}
+_connect, _resolve = socket.socket.connect, socket.getaddrinfo
+
+
+def _local_connect(self, address):
+    if isinstance(address, tuple) and address[0] not in _LOOPBACK:
+        raise OSError("Tests must not contact external services")
+    return _connect(self, address)
+
+
+def _local_resolve(host, *args, **kwargs):
+    if host not in _LOOPBACK:
+        raise OSError("Tests must not contact external services")
+    return _resolve(host, *args, **kwargs)
+
+
+# Background loops of the app under test may try to sign in. Never let them out.
+socket.socket.connect, socket.getaddrinfo = _local_connect, _local_resolve
 
 
 @pytest.fixture(autouse=True)

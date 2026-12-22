@@ -221,7 +221,7 @@ def test_api_never_leaks_keys_or_raw_by_default(notes, monkeypatch):
     assert client.post('/api/notes/configure', json={'enabled': True}, headers={'Origin': 'https://evil.example'}).status_code == 403
     invalid = client.post('/api/notes/configure', json={'enabled': True, 'chatKey': ['SECRET']})
     assert 'SECRET' not in invalid.text
-    assert '/api/notes/{review_id}/preview' not in client.get('/openapi.json').json()['paths']
+    assert '/api/notes/{review_id}/preview' not in {getattr(route, 'path', '') for route in app.api.routes}
     assert response.json()['autoStart'] is False
 
 
