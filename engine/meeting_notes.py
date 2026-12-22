@@ -21,7 +21,7 @@ from openai import OpenAI
 import config
 from engine.notes_preparation import MeetingContext
 from engine.speech.mixed import MixedSession
-from engine.speech.session import validate
+from engine.speech.session import validate, valid_recognition_language
 from engine.stt_context import summary_background
 from engine import notes_i18n
 from engine.notes_i18n import t
@@ -29,12 +29,27 @@ from engine.notes_i18n import t
 RAW_TTL = 15 * 60
 REVIEW_TTL = 24 * 60 * 60
 LIVE_INTERVAL = 120
+MAX_SEGMENTS, MAX_CHARACTERS = 20000, 2_000_000
+# Longer meetings are summarized in consecutive parts that build on each other.
+SUMMARY_CHARACTERS = 400_000
 HISTORY_LIMIT = 100
 
 from engine.notes_schema import Draft, TaskDraft, Person
 from engine.notes_edits import merge_generated, apply_edit
 from engine.notes_credentials import CredentialStore, CredentialError
 from engine.notes_markdown import document_name, render as render_markdown
+
+def split_source(text):
+    """Split at line ends only, so every part keeps whole utterances."""
+    parts, size = [[]], 0
+    for line in text.split("\n"):
+        if size and size + len(line) + 1 > SUMMARY_CHARACTERS:
+            parts.append([])
+            size = 0
+        parts[-1].append(line)
+        size += len(line) + 1
+    return ["\n".join(part) for part in parts]
+
 
 def direct_endpoint(value):
     parsed = urlsplit(value)
@@ -292,7 +307,7 @@ class Notes:
         self.setup_busy = False
         # language = meeting (speech recognition) language. The app language belongs to
         # notes_i18n and is saved on its own, so it can never invalidate these options.
-        self.options = {"outputLanguage": "", "template": "general", "region": "westeurope", "language": "de-DE", "mic": "", "loopback": "", "captureLoopback": "true",
+        self.options = {"outputLanguage": "", "template": "general", "region": "westeurope", "language": "auto", "mic": "", "loopback": "", "captureLoopback": "true",
                         "endpoint": "", "model": "", "speechKey": "", "chatKey": ""}
         self.reviews = {}
         self.current = None
@@ -379,7 +394,7 @@ class Notes:
                 options[key] = value.strip()
         if options["outputLanguage"] not in ("", "de", "en") or options["template"] not in PROTOCOL_TEMPLATES:
             raise ValueError(t("settings.errors.invalid"))
-        if not re.fullmatch(r"[a-z]{2,3}-[A-Za-z]{2,4}", options["language"]):
+        if not valid_recognition_language(options["language"]):
             raise ValueError(t("settings.errors.selectMeetingLanguage"))
         if options["region"] != self.options["region"] and not data.get("speechKey"):
             options["speechKey"] = ""
@@ -435,8 +450,9 @@ class Notes:
                 raise ValueError(t("settings.errors.reselectDevices"))
             selected[source] = matches[0]
         session = session_factory("Nicht zugeordnet")
-        session.TEST_SECONDS = 120 * 60
-        session.transcript.max_segments = 5000
+        session.TEST_SECONDS = max(0, config.MAX_RECORDING_MINUTES) * 60
+        session.transcript.max_segments = MAX_SEGMENTS
+        session.transcript.max_chars = MAX_CHARACTERS
         review = Review(session, title, started, provider, language=o["outputLanguage"] or notes_i18n.app_language(),
                         template=o["template"])
         review.meeting_context = self.next_context.copy()
@@ -471,7 +487,7 @@ class Notes:
         review.expires = time.monotonic() + REVIEW_TTL
         review.raw_deadline = time.monotonic() + RAW_TTL
         review.session.stop()
-        done = await asyncio.to_thread(review.session.finished.wait, 25)
+        done = await asyncio.to_thread(review.session.finished.wait, 40)
         capture_warning = getattr(review.session, "capture_warning", None)
         review.warning = (review.session.error or (capture_warning() if capture_warning else "")
                           or getattr(review.session, "dictionary_warning", ""))
@@ -494,15 +510,23 @@ class Notes:
         self.sweep()
         if review.discarded or review.busy or self.closed or not review.raw_deadline:
             raise ValueError(t("notes.errors.rawUnavailable"))
-        text = review.source_text()
-        if review.draft:
-            text = "Bisheriger Notizenstand (IDs beibehalten):\n" + json.dumps(review.draft, ensure_ascii=False) + "\nVollständiges Gespräch für den Abschluss:\n" + text
+        parts = split_source(review.source_text())
+        text = ""
         review.busy, review.error = True, ""
         review.retry_at = 0
         review.attempts += 1
         review.status = "Zusammenfassung wird erstellt"
         try:
-            draft = Draft.model_validate(await review_draft(review, text)).model_dump()
+            draft, known = None, review.draft
+            for number, part in enumerate(parts):
+                heading = ("Vollständiges Gespräch für den Abschluss:\n" if len(parts) == 1 else
+                           f"Teil {number + 1} von {len(parts)} des Gesprächs für den Abschluss:\n")
+                text = heading + part
+                if known:
+                    text = "Bisheriger Notizenstand (IDs beibehalten):\n" + json.dumps(known, ensure_ascii=False) + "\n" + text
+                draft = known = Draft.model_validate(await review_draft(review, text)).model_dump()
+                if review.discarded or self.closed:
+                    break
             if not review.discarded and not self.closed:
                 merge_generated(review, draft)
                 review.status, review.phase = "Gespräch beendet", "complete"

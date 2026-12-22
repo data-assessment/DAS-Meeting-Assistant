@@ -38,6 +38,7 @@ import paths
 from engine import choice_memory, graph_auth, settings_store, suggest
 from engine.meeting import write_transcript
 from engine.meeting_notes import Notes
+from engine.recording_alerts import RecordingAlerts
 from engine.local_access import LocalAccess
 from engine.local_ui import LocalUI, StartupError, INSTANCE_HEADER, validate_assets
 from engine import notes_i18n
@@ -919,8 +920,8 @@ async def _set_health(state: str, detail: str = "") -> None:
     if state == "auth":
         # Grab attention: a background browser is easy to miss, so surface it.
         _show_window()
-        if not NOTES.enabled:
-            _tray_notify("Sign-in required", f"Open {APP_DISPLAY_NAME} and click Sign in.")
+        if not NOTES.enabled or STATE.auto_start:
+            _tray_notify(APP_DISPLAY_NAME, t("tray.alerts.signIn"))
     await broadcast()
 
 
@@ -1087,13 +1088,28 @@ async def _finish_notes(review) -> None:
     await broadcast()
 
 
+_ALERTS = RecordingAlerts(lambda title, message: _tray_notify(title, message))
+
+
 async def _notes_watchdog() -> None:
     while True:
-        NOTES.tick(_own_domains())
-        if NOTES.current and NOTES.current.session.finished.is_set() and STATE.active:
-            STATE.autostart_suppressed = True
-            await _end_meeting("Audio-Stream beendet")
+        try:
+            await _watch_notes()
+        except Exception as exc:
+            # One failed check must never end supervision of a running meeting.
+            print("notes watchdog:", type(exc).__name__)
         await asyncio.sleep(1)
+
+
+async def _watch_notes() -> None:
+    NOTES.tick(_own_domains())
+    current = NOTES.current
+    if current and current.session.finished.is_set() and STATE.active:
+        _ALERTS.ended(current.session)
+        STATE.autostart_suppressed = True
+        await _end_meeting("Audio-Stream beendet")
+    elif current is None or STATE.active:
+        _ALERTS.check(current.session if current else None)
 
 
 async def _set_meeting_detected(detected: bool) -> None:
@@ -1144,6 +1160,8 @@ async def poll_loop() -> None:
                     # after a call ended, or never dropped between back-to-back calls).
                     minutes = config.MAX_RECORDING_MINUTES
                     reason = f"max duration {minutes} min reached"
+                    # The limit is the user's choice; do not start over right away.
+                    STATE.autostart_suppressed = True
                     await _end_meeting(
                         reason
                     )

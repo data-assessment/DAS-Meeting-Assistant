@@ -233,7 +233,8 @@
       "german": "German",
       "english": "English",
       "french": "French",
-      "other": "Other …"
+      "other": "Other …",
+      "auto": "Auto"
     },
     "microphone": "Microphone",
     "teamsPlayback": "Teams playback / headset",
@@ -276,7 +277,8 @@
     "removeSpeechKey": "Remove speech key",
     "removeTextModelKey": "Remove text model key",
     "keysPrivacy": "Keys are encrypted with Windows and stored in your user profile. Azure generates interim and final protocols. Full transcripts are not saved by default.",
-    "apply": "Apply settings"
+    "apply": "Apply settings",
+    "autoLanguages": "Detects German, English and French."
   },
   "setup": {
     "tab": "Setup",
@@ -698,7 +700,8 @@
     "signinTitle": "Sign in with Microsoft",
     "signinHint": "Connect with your work account.",
     "signinAction": "Sign in",
-    "ownAzure": "Use your own Azure resources"
+    "ownAzure": "Use your own Azure resources",
+    "lastDetected": "Last detected language"
   },
   "preparation": {
     "backPrepare": "Back to preparation",

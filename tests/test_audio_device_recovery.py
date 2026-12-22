@@ -206,7 +206,8 @@ def speech_sdk(recognizers):
         def __init__(self, **kwargs): pass
         def set_property(self, key, value): pass
     class Transcriber:
-        def __init__(self, speech_config, audio_config):
+        def __init__(self, speech_config, audio_config, auto_detect_source_language_config=None):
+            self.languages = auto_detect_source_language_config
             self.stream = audio_config.stream
             self.heard_audio = threading.Event()
             for name in ("transcribed", "transcribing", "session_stopped", "canceled"):
@@ -223,8 +224,9 @@ def speech_sdk(recognizers):
             threading.Thread(target=consume, daemon=True).start()
             return Future()
         def stop_transcribing_async(self): return Future()
-        def say(self, text, seconds):
-            self.transcribed.emit(NS(result=NS(reason="final", text=text, speaker_id="Guest-1", offset=seconds * 10_000_000)))
+        def say(self, text, seconds, language=""):
+            self.transcribed.emit(NS(result=NS(reason="final", text=text, language=language,
+                                               speaker_id="Guest-1", offset=seconds * 10_000_000)))
     class Pull:
         def __init__(self): pass
     class Stream:
@@ -233,7 +235,10 @@ def speech_sdk(recognizers):
               SpeechRecognizer=lambda **_: pytest.fail("mixed mode uses one transcriber"),
               audio=NS(PullAudioInputStreamCallback=Pull, PullAudioInputStream=Stream,
                        AudioStreamFormat=lambda **kwargs: kwargs, AudioConfig=lambda **kwargs: NS(**kwargs)),
-              PropertyId=NS(SpeechServiceResponse_DiarizeIntermediateResults="diarize",
+              languageconfig=NS(AutoDetectSourceLanguageConfig=lambda languages: languages),
+              AutoDetectSourceLanguageResult=lambda result: result,
+              PropertyId=NS(SpeechServiceConnection_LanguageIdMode="mode",
+                            SpeechServiceResponse_DiarizeIntermediateResults="diarize",
                             SpeechServiceConnection_EnableAudioLogging="audio_logging", Speech_LogFilename="log_file"),
               ResultReason=NS(RecognizedSpeech="final", RecognizingSpeech="partial"),
               CancellationReason=NS(Error="error", EndOfStream="eof"))
@@ -264,18 +269,52 @@ def test_meeting_summary_covers_the_time_after_the_headset_was_unplugged(notes, 
     samples = np.full(4800, 0.125, dtype="<f4").tobytes()
     assert session.capture.capture.inputs["mic"].offer(samples)
     assert recognizers[0].heard_audio.wait(3), "microphone PCM should reach the speech SDK"
-    recognizers[0].say("Vor dem Stecker", 1)
+    assert recognizers[0].languages == ["de-DE", "en-US", "fr-FR"]
+    assert session.snapshot()["detectedLanguage"] == ""
+    recognizers[0].say("Vor dem Stecker", 1, "de-DE")
+    assert session.snapshot()["detectedLanguage"] == "de-DE"
     machine.unplug()
     wait(lambda: (c := session.capture.capture) is not None and "Laptop" in names(c)["mic"])
     assert not session.cancel.is_set() and not session.finished.is_set() and session.error == ""
     assert all(set(capture.selection) == expected_sources for capture in machine.captures)
-    assert "gewechselt" in review.public()["warning"]
-    recognizers[0].say("Nach dem Stecker", 30)
+    wait(lambda: "gewechselt" in review.public()["warning"])  # Set right after the devices.
+    recognizers[0].say("After switching", 30, "en-US")
+    assert session.snapshot()["detectedLanguage"] == "en-US"
     notes.current = None
     asyncio.run(notes.finish(review))
     assert session.error == "" and review.status == "Gespräch beendet"
-    assert "Vor dem Stecker" in summarized[0] and "Nach dem Stecker" in summarized[0]
+    assert "Vor dem Stecker" in summarized[0] and "After switching" in summarized[0]
     assert "1× unterbrochen" in review.warning
+
+
+@pytest.mark.parametrize("auth", ["entra", "gateway", "key"])
+def test_auto_and_fixed_languages_in_native_transcriber(auth):
+    import azure.cognitiveservices.speech as sdk
+    from engine.ai_auth import UserTokenCredential
+
+    session = MixedSession("Test")
+    if auth == "entra":
+        session._endpoint = "https://synthetic.cognitiveservices.azure.com"
+        session._token_credential = UserTokenCredential()
+    elif auth == "gateway":
+        session._credential = NS(token="offline")
+    # Construct the real recognizers without starting capture or a cloud request.
+    for language in ("auto", "de-CH"):
+        stream = sdk.audio.PushAudioInputStream()
+        try:
+            transcriber = session._create_recognizer(sdk, "loopback", stream, "westeurope", "offline", language)
+            properties = transcriber.properties
+            candidates = properties.get_property(sdk.PropertyId.SpeechServiceConnection_AutoDetectSourceLanguages)
+            if language == "auto":
+                assert candidates == "de-DE,en-US,fr-FR"
+                assert properties.get_property(sdk.PropertyId.SpeechServiceConnection_LanguageIdMode) == "Continuous"
+            else:
+                assert not candidates
+                assert properties.get_property(sdk.PropertyId.SpeechServiceConnection_RecoLanguage) == language
+            if auth == "gateway":
+                assert transcriber.authorization_token == "offline"
+        finally:
+            stream.close()
 
 
 def test_live_diagnostics_follow_current_inputs_and_count_only_final_speech():

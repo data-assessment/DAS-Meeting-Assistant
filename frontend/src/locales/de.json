@@ -233,7 +233,8 @@
       "german": "Deutsch",
       "english": "Englisch",
       "french": "Französisch",
-      "other": "Andere …"
+      "other": "Andere …",
+      "auto": "Auto"
     },
     "microphone": "Mikrofon",
     "teamsPlayback": "Teams-Wiedergabe / Headset",
@@ -276,7 +277,8 @@
     "removeSpeechKey": "Speech-Schlüssel entfernen",
     "removeTextModelKey": "Textmodell-Schlüssel entfernen",
     "keysPrivacy": "Schlüssel werden mit Windows verschlüsselt und in Ihrem Benutzerprofil gespeichert. Azure erstellt Zwischenstände und Protokolle. Vollständige Transkripte werden standardmäßig nicht gespeichert.",
-    "apply": "Einstellungen übernehmen"
+    "apply": "Einstellungen übernehmen",
+    "autoLanguages": "Erkennt Deutsch, Englisch und Französisch."
   },
   "setup": {
     "tab": "Einrichtung",
@@ -698,7 +700,8 @@
     "signinTitle": "Bei Microsoft anmelden",
     "signinHint": "Mit Ihrem Arbeitskonto verbinden.",
     "signinAction": "Anmelden",
-    "ownAzure": "Eigene Azure-Ressourcen verwenden"
+    "ownAzure": "Eigene Azure-Ressourcen verwenden",
+    "lastDetected": "Zuletzt erkannt"
   },
   "preparation": {
     "backPrepare": "Zurück zur Vorbereitung",

@@ -7,6 +7,7 @@ export type CaptureStatus = {
   metrics?: Partial<Record<Source, Level>>
   deviceNames?: Partial<Record<Source, string>>
   recognitionLanguage?: string
+  detectedLanguage?: string
   segmentCount?: number
   lastSpeechSeconds?: number | null
   warning?: string
@@ -22,6 +23,14 @@ type Props = {
 }
 
 export function RecordingAudio({ capture, back, settings, error, playbackEnabled }: Props) {
+  const automatic = capture?.recognitionLanguage === 'auto'
+  const detected = capture?.detectedLanguage
+  const languageNames: Record<string, string> = {
+    'de-DE': t('settings.languages.german'),
+    'en-US': t('settings.languages.english'),
+    'fr-FR': t('settings.languages.french'),
+  }
+  const language = automatic ? detected : capture?.recognitionLanguage
   const offset = capture?.lastSpeechSeconds
   const lastSpeech = offset == null ? '—' : `${Math.floor(offset / 60)}:${String(Math.floor(offset % 60)).padStart(2, '0')}`
   const warning = error || capture?.error || capture?.warning
@@ -54,7 +63,10 @@ export function RecordingAudio({ capture, back, settings, error, playbackEnabled
     </div>
     {warning && <p role="alert">{warning}</p>}
     <dl className="audio-facts">
-      <div><dt>{t('detail.language')}</dt><dd>{capture?.recognitionLanguage || '—'}</dd></div>
+      <div>
+        <dt>{t(automatic && detected ? 'detail.lastDetected' : 'detail.language')}</dt>
+        <dd>{language ? languageNames[language] || language : automatic ? t('settings.languages.auto') : '—'}</dd>
+      </div>
       <div><dt>{t('detail.segments')}</dt><dd>{capture?.segmentCount ?? '—'}</dd></div>
       <div><dt>{t('detail.lastSpeech')}</dt><dd>{lastSpeech}</dd></div>
     </dl>

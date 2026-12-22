@@ -63,7 +63,7 @@ def test_stop_automatically_saves_derived_notes_without_raw_files(notes, monkeyp
         return json.loads(json.dumps(DRAFT))
     monkeypatch.setattr(mn, "generate_draft", generate)
     review = start(notes)
-    assert review.session.TEST_SECONDS == 7200
+    assert review.session.TEST_SECONDS == app.config.MAX_RECORDING_MINUTES * 60
     assert set(review.session.selection) == {"mic", "loopback"}
     finish(notes, review)
     assert len(calls) == 1

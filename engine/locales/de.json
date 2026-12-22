@@ -296,7 +296,7 @@
       "bufferFull": "Audiopuffer voll; Sitzung wird beendet.",
       "invalidAudioFormat": "Ungültiges Audioformat; Sitzung wird beendet.",
       "transcriptLimit": "Transkriptlimit erreicht; Sitzung wird beendet.",
-      "reconnectExhausted": "Spracherkennung konnte nach fünf Versuchen nicht wieder verbunden werden."
+      "reconnectExhausted": "Spracherkennung konnte innerhalb von zehn Minuten nicht wieder verbunden werden."
     },
     "notices": {
       "captureLost": "Audioaufnahme unterbrochen. Sie läuft weiter, sobald wieder ein Mikrofon und ein Wiedergabegerät verfügbar sind.",
@@ -312,7 +312,9 @@
       "lostUntilEnd": "Audioaufnahme während des Meetings unterbrochen; danach war kein Audiogerät verfügbar. Die Notizen reichen nur bis zu dieser Stelle.",
       "interrupted": "Audioaufnahme während des Meetings {{times}}× unterbrochen; ca. {{seconds}} s ohne Ton. Die Notizen umfassen die Zeit davor und danach.",
       "missingAudio": "Wegen einer Verzögerung fehlen ca. {{seconds}} s Audio.",
-      "both": "{{first}} {{second}}"
+      "both": "{{first}} {{second}}",
+      "connection": "Die Sprachverbindung war während des Meetings {{times}}× unterbrochen; bis zu {{seconds}} s fehlen.",
+      "limit": "Die Aufnahme endete am eingestellten Limit von {{minutes}} Minuten."
     }
   },
   "startup": {
@@ -337,6 +339,16 @@
       "recordingProcessing": "Aufnahme läuft … · {{count}} in Verarbeitung",
       "processing_one": "1 Transkript wird verarbeitet …",
       "processing_other": "{{count}} Transkripte werden verarbeitet …"
+    },
+    "alerts": {
+      "title": "Problem mit der Aufnahme",
+      "connection": "Die Sprachverbindung ist unterbrochen. Die Aufnahme läuft weiter und verbindet sich automatisch neu.",
+      "connected": "Die Sprachverbindung besteht wieder. Die Aufnahme läuft weiter.",
+      "device": "Kein Audiogerät verfügbar. Die Aufnahme geht weiter, sobald eines angeschlossen ist.",
+      "ended": "Die Aufnahme wurde beendet. Den Grund sehen Sie in der App.",
+      "quiet": "Seit {{minutes}} Min. kein Ton. Ist das Meeting vorbei? Die Aufnahme läuft, bis Sie sie beenden.",
+      "limit": "Die Aufnahme endet in {{minutes}} Minuten am eingestellten Limit.",
+      "signIn": "Für den automatischen Start ist eine Microsoft-Anmeldung nötig."
     }
   }
 }

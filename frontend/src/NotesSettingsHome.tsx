@@ -82,7 +82,7 @@ export function NotesSettingsHome(p: Props) {
   const [storedDuration, setStoredDuration] = useState('')
   const changes = p.edits
   const stored: MeetingPreferences = {
-    language: String(p.options.language || 'de-DE'),
+    language: String(p.options.language || 'auto'),
     outputLanguage: String(p.options.outputLanguage || ''),
     template: String(p.options.template || 'general'),
     mic: String(p.options.mic || ''),
@@ -106,7 +106,7 @@ export function NotesSettingsHome(p: Props) {
     })
     setSaved(false)
   }
-  const knownLanguages = ['de-DE', 'en-US', 'fr-FR']
+  const knownLanguages = ['auto', 'de-DE', 'en-US', 'fr-FR']
   const [customLanguage, setCustomLanguage] = useState(
     !knownLanguages.includes(form.language),
   )
@@ -324,6 +324,7 @@ export function NotesSettingsHome(p: Props) {
         {row(
           title('recognition'),
           <select
+            title={!customLanguage && form.language === 'auto' ? t('settings.autoLanguages') : undefined}
             value={customLanguage ? 'other' : form.language}
             onChange={(e) => {
               setCustomLanguage(e.target.value === 'other')
@@ -332,6 +333,7 @@ export function NotesSettingsHome(p: Props) {
             }}
           >
             {[
+              ['auto', t('settings.languages.auto')],
               ['de-DE', 'Deutsch'],
               ['en-US', 'English'],
               ['fr-FR', 'Français'],

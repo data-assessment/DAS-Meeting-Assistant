@@ -296,7 +296,7 @@
       "bufferFull": "Audio buffer full; the session is ending.",
       "invalidAudioFormat": "Invalid audio format; the session is ending.",
       "transcriptLimit": "Transcript limit reached; the session is ending.",
-      "reconnectExhausted": "Speech could not reconnect after five retries."
+      "reconnectExhausted": "Speech could not reconnect within ten minutes."
     },
     "notices": {
       "captureLost": "Audio recording interrupted. It resumes as soon as a microphone and a playback device are available again.",
@@ -312,7 +312,9 @@
       "lostUntilEnd": "Audio recording was interrupted during the meeting; afterwards no audio device was available. The notes only cover the meeting up to that point.",
       "interrupted": "Audio recording was interrupted {{times}}× during the meeting; about {{seconds}} s without sound. The notes cover the time before and after.",
       "missingAudio": "About {{seconds}} s of audio are missing due to a delay.",
-      "both": "{{first}} {{second}}"
+      "both": "{{first}} {{second}}",
+      "connection": "The speech connection was lost {{times}}× during the meeting; up to {{seconds}} s are missing.",
+      "limit": "Recording ended at the limit of {{minutes}} minutes set in Settings."
     }
   },
   "startup": {
@@ -337,6 +339,16 @@
       "recordingProcessing": "Recording… · {{count}} processing",
       "processing_one": "Processing 1 transcript…",
       "processing_other": "Processing {{count}} transcripts…"
+    },
+    "alerts": {
+      "title": "Recording problem",
+      "connection": "The speech connection was lost. Recording continues and reconnects automatically.",
+      "connected": "The speech connection is back. Recording continues.",
+      "device": "No audio device is available. Recording resumes as soon as one is connected.",
+      "ended": "The recording has ended. Open the app to see why.",
+      "quiet": "No audio for {{minutes}} min. Is the meeting over? Recording continues until you stop it.",
+      "limit": "Recording ends in {{minutes}} minutes at the limit set in Settings.",
+      "signIn": "Microsoft sign-in is needed before meetings can start automatically."
     }
   }
 }

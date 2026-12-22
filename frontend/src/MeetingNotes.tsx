@@ -380,12 +380,12 @@ type SettingsProps = { edits: SettingsEdits; setEdits: React.Dispatch<React.SetS
 // any locale such as de-CH or it-IT; Managed keeps the fixed list.
 function MeetingLanguageSelect({ value, onChange, free = false, compact = false }: { value: string; onChange: (value: string) => void; free?: boolean; compact?: boolean }) {
   const label = t('settings.meetingLanguage'), customLabel = t('settings.meetingLanguageCustom')
-  const known = [['de-DE', t('settings.languages.german')], ['en-US', t('settings.languages.english')], ['fr-FR', t('settings.languages.french')]]
+  const known = [['auto', t('settings.languages.auto')], ['de-DE', t('settings.languages.german')], ['en-US', t('settings.languages.english')], ['fr-FR', t('settings.languages.french')]]
   const listed = known.some(([code]) => code === value)
   const [other, setOther] = useState(free && !listed)
   const custom = free && (other || !listed)
   return <>
-    <label className={compact ? 'dense-row' : undefined}>{label}<select aria-label={label} value={custom ? 'other' : value}
+    <label className={compact ? 'dense-row' : undefined}>{label}<select aria-label={label} title={!custom && value === 'auto' ? t('settings.autoLanguages') : undefined} value={custom ? 'other' : value}
       onChange={e => { if (e.target.value === 'other') setOther(true); else { setOther(false); onChange(e.target.value) } }}>
       {known.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
       {free ? <option value="other">{t('settings.languages.other')}</option>
@@ -464,7 +464,7 @@ function ManagedSetup({ state, refresh, openRecorder }: { state: NotesState; ref
   const helpButton = useRef<HTMLButtonElement>(null)
   const signedIn = state.options.setupComplete === true
   const [form, setForm] = useState(() => ({
-    language: String(state.options.language || 'de-DE'), mic: String(state.options.mic || ''),
+    language: String(state.options.language || 'auto'), mic: String(state.options.mic || ''),
     loopback: String(state.options.loopback || ''), autoStart: state.autoStart,
     outputLanguage: String(state.options.outputLanguage || ''), template: String(state.options.template || 'general'),
   }))
@@ -565,7 +565,7 @@ function IntegrationSettings() {
 }
 
 function CommunitySettings({ state, back, refresh }: SettingsProps) {
-  const [form, setForm] = useState<Record<string, string>>(() => ({ region: 'westeurope', language: 'de-DE', mic: '', loopback: '', endpoint: '', model: '',
+  const [form, setForm] = useState<Record<string, string>>(() => ({ region: 'westeurope', language: 'auto', mic: '', loopback: '', endpoint: '', model: '',
     ...Object.fromEntries(Object.entries(state.options).filter(([k, v]) => ['region','language','mic','loopback','endpoint','model'].includes(k) && typeof v === 'string')), speechKey: '', chatKey: '' }) as Record<string, string>)
   const [enabled, setEnabled] = useState(state.enabled)
   const [devices, setDevices] = useState<Device[]>([])
