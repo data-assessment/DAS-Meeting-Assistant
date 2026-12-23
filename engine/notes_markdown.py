@@ -1,5 +1,6 @@
 """Readable meeting documents; internal UI state never appears in the export."""
 import datetime as dt
+import os
 import re
 from pathlib import Path
 from engine.notes_i18n import in_review_language, localize, t
@@ -23,9 +24,23 @@ def document_name(review, folder, reserved=()):
     stem = stamp + " – " + title
     name, number = stem + ".md", 1
     reserved = {n.casefold() for n in reserved}
-    while (folder / name).exists() or name.casefold() in reserved:
+    while os.path.lexists(folder / name) or name.casefold() in reserved:
         number += 1; name = f"{stem} ({number}).md"
     return name
+
+def protocol_sections(draft):
+    """Shared order and language for local documents, clipboard and OneNote."""
+    if draft["keyPoints"].strip():
+        yield t("document.headings.keyPoints"), draft["keyPoints"]
+        if draft["summary"].strip():
+            yield t("document.headings.discussion"), draft["summary"]
+    else:
+        yield t("document.headings.summary"), draft["summary"]
+    if draft["decisions"].strip():
+        yield t("document.headings.decisions"), draft["decisions"]
+    if draft["openQuestions"].strip():
+        yield t("document.headings.openQuestions"), draft["openQuestions"]
+
 
 @in_review_language
 def render(review):
@@ -42,9 +57,8 @@ def render(review):
     invitation = invitation_lines(review)
     if invitation:
         lines += ["", "## " + t("document.headings.invitation"), ""] + [plain(line) + "  " for line in invitation]
-    lines += ["", "## " + t("document.headings.summary"), "", draft["summary"].strip()]
-    for heading, key in ((t("document.headings.decisions"), "decisions"), (t("document.headings.openQuestions"), "openQuestions")):
-        if draft[key].strip(): lines += ["", "## " + heading, "", draft[key].strip()]
+    for heading, text in protocol_sections(draft):
+        lines += ["", "## " + heading, "", text.strip()]
     tasks = [task for task in draft["tasks"] if task["included"]]
     lines += ["", "## " + t("document.headings.tasks"), ""]
     if not tasks: lines += [t("document.noTasks")]

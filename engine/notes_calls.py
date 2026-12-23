@@ -202,11 +202,12 @@ async def refresh_people(notes, review):
 
 async def watch_people(notes, review):
     from engine.notes_people import load_people
-    await load_people(notes, review)
+    if not review.skip_calendar_match:
+        await load_people(notes, review)
     deadline = time.monotonic() + 2 * 60 * 60 + 180
     while not notes.closed and not review.discarded and time.monotonic() < deadline:
         await refresh_people(notes, review)
-        if not review.calendar_selected and not review.calendar_access_needed:
+        if not review.skip_calendar_match and not review.calendar_selected and not review.calendar_access_needed:
             await load_people(notes, review)
         # Calendar retries must continue even without the independent Chat.Read grant.
         if review.ended and (dt.datetime.now().astimezone() - instant(review.ended)).total_seconds() > 180: return

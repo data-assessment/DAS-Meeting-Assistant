@@ -55,7 +55,8 @@ def test_present_preserves_user_window_size(monkeypatch):
     assert calls == [True]
 
 
-def test_new_window_starts_compact_and_navigation_preserves_size(monkeypatch):
+@pytest.mark.parametrize("pinned", [True, False])
+def test_new_window_starts_compact_and_navigation_preserves_size(monkeypatch, pinned):
     from types import SimpleNamespace
     class Event:
         def __iadd__(self, handler):
@@ -68,6 +69,7 @@ def test_new_window_starts_compact_and_navigation_preserves_size(monkeypatch):
         return window
     monkeypatch.setattr(app, 'STATE', app.AppState())
     monkeypatch.setattr(app, 'NOTES', SimpleNamespace(managed=False))
+    app.STATE.notes_on_top = pinned
     monkeypatch.setattr(app, '_hide_window', lambda: None)
     monkeypatch.setattr(app, '_ui_url', lambda path: path)
     monkeypatch.setattr(app.webview, 'create_window', create)
@@ -75,12 +77,13 @@ def test_new_window_starts_compact_and_navigation_preserves_size(monkeypatch):
     sizes = []
     monkeypatch.setattr(notes_window, 'resize', lambda window, w, h, **kw: sizes.append((w, h, kw)))
     app._show_notes_window()
-    assert (created[0]['width'], created[0]['height']) == (380, 512)
+    assert (created[0]['width'], created[0]['height']) == (380, 576)
+    assert created[0]['on_top'] is pinned
     window.events.loaded.handler()
-    assert sizes == [(368, 512, {"visible_frame": True})]
+    assert sizes == [(368, 576, {"visible_frame": True})]
     assert created[0]['min_size'] == (380, 300)
     assert created[0]['resizable']
     app._show_notes_window('settings')
     app._show_notes_window('history')
     assert len(created) == 1
-    assert sizes == [(368, 512, {"visible_frame": True})]
+    assert sizes == [(368, 576, {"visible_frame": True})]

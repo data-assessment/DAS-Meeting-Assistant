@@ -1,0 +1,68 @@
+.meeting-notes .plan-actions,.plan-toolbar,.plan-confirm {
+  display:flex; align-items:center; gap:var(--action-gap); min-width:0;
+}
+.plan-toolbar { justify-content:space-between }
+.plan-actions .follow-menu { z-index:2 }
+.meeting-notes .plan-actions .follow-menu > button[aria-expanded=true] { border-color:#95eee2; background:#ffffff29; color:white }
+.meeting-notes .plan-actions .follow-menu > button svg:last-child { width:12px; height:12px }
+.meeting-notes .plan-actions .follow-popup { width:min(190px,calc(100vw - 72px)) }
+.meeting-notes .plan-actions .follow-popup button { padding:7px; min-height:34px }
+.empty-preparation-actions {justify-content:center}
+.planned-row .follow-date svg { width:20px; height:20px }
+@media(max-width:350px) {
+  .plan-actions .follow-menu > button svg:first-child { display:none }
+}
+.meeting-notes .planner-head .detail-navigation { position:static; background:none; padding:0; margin:0; min-height:0 }
+.meeting-notes .planner-head .detail-back { color:inherit; background:none }
+.meeting-notes .planner-head .detail-back:enabled:hover { color:white; background:#ffffff20 }
+.meeting-notes .planner-page .planner-head .plan-toolbar { min-height:0; margin:0; padding:0 }
+.meeting-notes .follow-history .planned-row .follow-date,.planned-row .follow-pill {
+  color:#006c67; background:#e4f6f2;
+}
+.meeting-notes .follow-history .planned-delete {
+  padding:11px; background:white; border:1px solid var(--field-edge); border-radius:9px;
+  font:var(--label-font); color:var(--text); overflow-wrap:anywhere; justify-content:flex-end;
+}
+.planned-delete strong { flex-basis:100%; font:600 13px/1.38 var(--workspace-text-font) }
+.planned-delete strong + span { color:#536c80 }
+.meeting-notes .follow-history .follow-list + .follow-list { margin-top:7px }
+.plan-picker {
+  display:grid; border:0; margin:0; padding:0; min-width:0; gap:var(--section-gap);
+}
+.plan-picker small { display:block }
+.meeting-notes .plan-picker button { text-align:left; white-space:normal; overflow-wrap:anywhere; justify-content:flex-start }
+.meeting-notes .planner-page .planner-head h1,.meeting-notes .plan-picker h1 {
+  font:var(--page-title-font); color:inherit; margin:0;
+}
+.meeting-notes .planner-page > .page-scroll { padding:var(--section-gap); display:flex; flex-direction:column; gap:var(--section-gap) }
+.meeting-notes .planner-page > .page-scroll > * { flex-shrink:0 }
+.meeting-notes .planner-page .plan-choice {
+  display:flex; flex-direction:row; align-items:center; gap:10px; margin:0; padding:10px;
+  background:white; border:1px solid var(--field-edge); border-radius:10px; cursor:pointer;
+}
+.meeting-notes .planner-page .plan-choice:is(:hover,.selected) { border-color:#49a79f; background:#eefbf8 }
+.meeting-notes .planner-page .plan-choice input { flex:none; margin:0; width:16px; height:16px; accent-color:#007e76 }
+.planner-page .plan-choice strong { color:var(--text); font-weight:600 }
+.planner-page small { color:#536c80; font:var(--label-font) }
+.meeting-notes .prepared-detail .brief-head .actions { flex-wrap:nowrap }
+.meeting-notes .prepared-detail .brief-head .ui-button { min-height:var(--control-height); font:var(--control-font) }
+.meeting-notes .prepared-detail .brief-head .ui-button.primary { background:#f6fdff; color:var(--ink) }
+.meeting-notes .prepared-detail .brief-head .ui-button.primary:enabled:hover { background:#c4e6eb; color:var(--ink) }
+.meeting-notes .prepared-detail .preferences { padding:0; margin:0 }
+.meeting-notes .prepared-detail .brief-head .local-tabs button { flex-basis:0 }
+@container (max-width:355px) {
+  .meeting-notes .prepared-detail .brief-head .plan-start svg { display:none }
+}
+.plan-confirm { flex-wrap:wrap }
+.plan-confirm span { flex-basis:100% }
+@media(max-width:350px) {
+  .meeting-notes .plan-actions button { padding-inline:5px; font-size:11px }
+}
+.meeting-notes .calendar-nearby { display:grid; gap:6px; max-height:min(46vh,320px); overflow:auto; margin:4px 0 8px }
+.meeting-notes .calendar-nearby button {
+  display:grid; gap:2px; width:100%; min-width:0; padding:8px 10px; text-align:left; font:var(--label-font); overflow-wrap:anywhere;
+  color:var(--text); background:white; border:1px solid var(--line); border-radius:var(--control-radius);
+}
+.meeting-notes .calendar-nearby button:enabled:hover { background:var(--accent-soft) }
+.meeting-notes .calendar-nearby strong { font-weight:600 }
+.meeting-notes .calendar-nearby small { color:var(--muted) }

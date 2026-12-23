@@ -18,7 +18,7 @@ class AudioBuffer:
         self.peak = 0
         self.closed = False
         self.failed = False
-        self._condition = threading.Condition()
+        self._condition = threading.Condition(threading.RLock())
         self.on_error = on_error
 
     def offer(self, data):
@@ -42,11 +42,11 @@ class AudioBuffer:
             self.on_error(t("speech.errors.bufferFull"))
         return not failed
 
-    def take(self):
+    def take(self, stopped=lambda: False):
         with self._condition:
-            while not self._chunks and not self.closed:
+            while not self._chunks and not self.closed and not stopped():
                 self._condition.wait()
-            if self._chunks:
+            if self._chunks and not stopped():
                 data = self._chunks.popleft()
                 self._size -= len(data)
                 return data
@@ -68,6 +68,87 @@ class AudioBuffer:
     def size(self):
         with self._condition:
             return self._size
+
+class OutageBuffer(AudioBuffer):
+    """Bridge a lost speech connection with bounded audio in RAM; nothing reaches the disk.
+
+    Positions count offered bytes, so a new connection continues on the meeting's
+    timeline. Audio that was sent but not yet recognized can be sent once more.
+    """
+    def __init__(self, capacity, replay, on_error=lambda reason: None):
+        super().__init__(capacity, on_error)
+        self.replay = replay
+        self.position = self.dropped = self.offered = 0
+        self._sent = deque()
+        self._sent_size = 0
+
+    def offer(self, data):
+        with self._condition:
+            if self.closed:
+                return False
+            if not data:
+                return True
+            while self._chunks and self._size + len(data) > self.capacity:
+                lost = len(self._chunks.popleft())
+                self._size -= lost
+                self.dropped += lost
+                self.position += lost
+                self._sent.clear()  # No longer contiguous with what follows.
+                self._sent_size = 0
+            self._chunks.append(bytes(data))
+            self._size += len(data)
+            self.offered += len(data)
+            self.peak = max(self.peak, self._size)
+            self._condition.notify_all()
+        return True
+
+    def take(self, stopped=lambda: False):
+        with self._condition:
+            data = super().take(stopped)
+            if data:
+                self._sent.append((self.position, data))
+                self._sent_size += len(data)
+                self.position += len(data)
+                while self._sent_size > self.replay:
+                    self._sent_size -= len(self._sent.popleft()[1])
+            return data
+
+    def rewind(self, position):
+        """Queue sent audio from `position` again. Returns where the next connection starts."""
+        with self._condition:
+            while self._sent and self._sent[-1][0] + len(self._sent[-1][1]) > position and not self.closed:
+                start, data = self._sent.pop()
+                self._chunks.appendleft(data)
+                self._size += len(data)
+                self._sent_size -= len(data)
+                self.position = start
+            self._sent.clear()
+            self._sent_size = 0
+            return self.position
+
+    def wake(self):
+        with self._condition:
+            self._condition.notify_all()
+
+    def discard(self):
+        with self._condition:
+            super().discard()
+            self._sent.clear()
+            self._sent_size = 0
+
+
+class Feed:
+    """One connection's view of the buffer. Closing it leaves the audio for the next one."""
+    def __init__(self, buffer):
+        self.buffer, self.closed, self.on_error = buffer, False, buffer.on_error
+
+    def take(self):
+        return self.buffer.take(lambda: self.closed)
+
+    def discard(self):
+        self.closed = True
+        self.buffer.wake()
+
 
 class PcmReader:
     """Convert one source continuously to headerless mono 16 kHz / signed PCM16."""

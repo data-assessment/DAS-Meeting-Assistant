@@ -1,6 +1,7 @@
 """Own the desktop HTTP endpoint before opening any WebView."""
 import errno
 import hashlib
+import os
 import secrets
 import socket
 import time
@@ -8,6 +9,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 from urllib.request import ProxyHandler, build_opener
+import paths
 from engine.notes_i18n import t
 
 INSTANCE_HEADER = "X-Voice-Transcriber-Instance"
@@ -77,6 +79,9 @@ class LocalUI:
         self.port = sock.getsockname()[1]
         self.host = host
         self.instance = secrets.token_hex(24)
+        # Never sent in a response: unlike the instance id, it grants access to the API.
+        development = "" if paths.is_frozen() else os.getenv("DAS_DEV_ACCESS", "")
+        self.access = development if len(development) >= 16 else secrets.token_urlsafe(32)
         connect_host = {"0.0.0.0": "127.0.0.1", "::": "::1"}.get(host, host)
         authority = f"[{connect_host}]" if ":" in connect_host else connect_host
         self.url = f"http://{authority}:{self.port}/"

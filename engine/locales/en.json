@@ -50,7 +50,12 @@
       "changeConflict": "Change not applied. The notes may have been changed elsewhere or the input is invalid. Copy your changes and reopen the window.",
       "deleteConflict": "The local protocol file was changed outside the app. Review the file before deleting it.",
       "deleteFailed": "Could not delete the local files. Close any open files and retry.",
-      "finishFirst": "Please finish the recording or processing first."
+      "finishFirst": "Please finish the recording or processing first.",
+      "protocolFolderFailed": "Could not change the protocol folder. Check for missing or edited protocols, matching filenames and write access. The originals are still in place.",
+      "invitationUnavailable": "Invitation unavailable. Check the event in Outlook or fill in the fields yourself.",
+      "preparationChanged": "The preparation changed. Reopen it and try again.",
+      "preparationKept": "Recording started. The preparation is still in Meetings.",
+      "preparationSave": "Could not save your preparations. Check your local storage."
     }
   },
   "calendar": {
@@ -66,7 +71,8 @@
       "editedInOneNote": "These notes are being edited in OneNote.",
       "eventUnavailable": "Meeting no longer available",
       "alreadyAssigned": "Meeting already assigned"
-    }
+    },
+    "nextMeeting": "Next meeting"
   },
   "calls": {
     "notes": {
@@ -112,7 +118,9 @@
       "decisions": "Decisions",
       "openQuestions": "Open questions",
       "tasks": "Tasks",
-      "transcript": "Transcript"
+      "transcript": "Transcript",
+      "keyPoints": "Key points",
+      "discussion": "Discussion"
     },
     "labels": {
       "status": "Status",
@@ -181,8 +189,12 @@
       "processingInterrupted": "Processing was interrupted; raw transcript discarded.",
       "windowShowFailed": "The meeting window could not be shown. Open it from the tray icon.",
       "windowOpenFailed": "The meeting window could not be opened.",
-      "interrupted": "Meeting notes were interrupted. No audio file was created."
-    }
+      "interrupted": "Meeting notes were interrupted. No audio file was created.",
+      "documentPending": "Your changes are saved in the app. The protocol file could not be updated and will be retried automatically.",
+      "otherVersion_one": "1 meeting was saved by a different version of this app. It was left unchanged.",
+      "otherVersion_other": "{{count}} meetings were saved by a different version of this app. They were left unchanged."
+    },
+    "documentKept": "You edited {{name}} outside the app. That file was kept unchanged. The app continues in a new copy."
   },
   "oneNote": {
     "page": {
@@ -243,7 +255,8 @@
       "rememberedForDomain": "Remembered for this customer domain",
       "matchesEmailDomain": "Matches the email domain {{domain}}",
       "lastUsed": "Last used",
-      "chosenForMeeting": "Chosen for this meeting."
+      "chosenForMeeting": "Chosen for this meeting.",
+      "configured": "Suggested by your OneNote settings"
     },
     "local": {
       "changedFileKept": "A locally changed file was kept as well.",
@@ -296,7 +309,7 @@
       "bufferFull": "Audio buffer full; the session is ending.",
       "invalidAudioFormat": "Invalid audio format; the session is ending.",
       "transcriptLimit": "Transcript limit reached; the session is ending.",
-      "reconnectExhausted": "Speech could not reconnect after five retries."
+      "reconnectExhausted": "Speech could not reconnect within ten minutes."
     },
     "notices": {
       "captureLost": "Audio recording interrupted. It resumes as soon as a microphone and a playback device are available again.",
@@ -306,13 +319,16 @@
       "resumed": "Audio recording resumed after a short interruption.",
       "dictionaryNotApplied": "The dictionary could not be passed to speech recognition. Recording continues without the important terms.",
       "reconnecting": "Speech connection lost. Reconnecting; speech during the gap may be missing.",
-      "reconnected": "Speech reconnected. The transcript may have a gap; speaker labels start a new connection group."
+      "reconnected": "Speech reconnected. The transcript may have a gap; speaker labels start a new connection group.",
+      "savedDeviceMissing": "{{device}} is not connected. Recording uses the Windows default device."
     },
     "summary": {
       "lostUntilEnd": "Audio recording was interrupted during the meeting; afterwards no audio device was available. The notes only cover the meeting up to that point.",
       "interrupted": "Audio recording was interrupted {{times}}× during the meeting; about {{seconds}} s without sound. The notes cover the time before and after.",
       "missingAudio": "About {{seconds}} s of audio are missing due to a delay.",
-      "both": "{{first}} {{second}}"
+      "both": "{{first}} {{second}}",
+      "connection": "The speech connection was lost {{times}}× during the meeting; up to {{seconds}} s are missing.",
+      "limit": "Recording ended at the limit of {{minutes}} minutes set in Settings."
     }
   },
   "startup": {
@@ -337,6 +353,17 @@
       "recordingProcessing": "Recording… · {{count}} processing",
       "processing_one": "Processing 1 transcript…",
       "processing_other": "Processing {{count}} transcripts…"
+    },
+    "alerts": {
+      "title": "Recording problem",
+      "connection": "The speech connection was lost. Recording continues and reconnects automatically.",
+      "connected": "The speech connection is back. Recording continues.",
+      "device": "No audio device is available. Recording resumes as soon as one is connected.",
+      "ended": "The recording has ended. Open the app to see why.",
+      "quiet": "No audio for {{minutes}} min. Is the meeting over? Recording continues until you stop it.",
+      "limit": "Recording ends in {{minutes}} minutes at the limit set in Settings.",
+      "signIn": "Microsoft sign-in is needed before meetings can start automatically.",
+      "choose": "A prepared meeting is due. Choose it in the app to start recording."
     }
   }
 }

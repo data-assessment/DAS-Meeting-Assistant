@@ -50,7 +50,12 @@
       "changeConflict": "Änderung nicht übernommen. Notizen eventuell anderweitig geändert oder Eingabe ungültig. Änderungen kopieren und Fenster neu öffnen.",
       "deleteConflict": "Datei außerhalb der App geändert. Prüfen Sie die lokale Protokolldatei.",
       "deleteFailed": "Lokale Dateien konnten nicht gelöscht werden. Schließen Sie geöffnete Dateien und versuchen Sie es erneut.",
-      "finishFirst": "Bitte zuerst Aufnahme oder Verarbeitung beenden."
+      "finishFirst": "Bitte zuerst Aufnahme oder Verarbeitung beenden.",
+      "protocolFolderFailed": "Protokollordner konnte nicht geändert werden. Prüfen Sie fehlende oder bearbeitete Protokolle, gleiche Dateinamen und Schreibrechte. Die Originale sind noch am bisherigen Ort.",
+      "invitationUnavailable": "Einladung nicht verfügbar. Prüfen Sie den Termin in Outlook oder füllen Sie die Felder selbst aus.",
+      "preparationChanged": "Die Vorbereitung hat sich geändert. Bitte erneut öffnen.",
+      "preparationKept": "Die Aufnahme läuft. Die Vorbereitung steht weiterhin unter Meetings.",
+      "preparationSave": "Vorbereitungen konnten nicht gespeichert werden. Prüfen Sie den lokalen Speicher."
     }
   },
   "calendar": {
@@ -66,7 +71,8 @@
       "editedInOneNote": "Diese Notizen werden in OneNote bearbeitet.",
       "eventUnavailable": "Termin nicht mehr verfügbar",
       "alreadyAssigned": "Termin bereits zugeordnet"
-    }
+    },
+    "nextMeeting": "Nächstes Meeting"
   },
   "calls": {
     "notes": {
@@ -112,7 +118,9 @@
       "decisions": "Entscheidungen",
       "openQuestions": "Offene Fragen",
       "tasks": "Aufgaben",
-      "transcript": "Transkript"
+      "transcript": "Transkript",
+      "keyPoints": "Das Wichtigste",
+      "discussion": "Gesprächsverlauf"
     },
     "labels": {
       "status": "Stand",
@@ -181,8 +189,12 @@
       "processingInterrupted": "Verarbeitung unterbrochen; Rohtext verworfen.",
       "windowShowFailed": "Meeting-Fenster konnte nicht eingeblendet werden. Über das Tray-Symbol öffnen.",
       "windowOpenFailed": "Meeting-Fenster konnte nicht geöffnet werden.",
-      "interrupted": "Meeting-Notizen wurden unterbrochen. Keine Audiodatei angelegt."
-    }
+      "interrupted": "Meeting-Notizen wurden unterbrochen. Keine Audiodatei angelegt.",
+      "documentPending": "Ihre Änderungen sind in der App gespeichert. Die Protokolldatei konnte nicht aktualisiert werden, ein neuer Versuch erfolgt automatisch.",
+      "otherVersion_one": "1 Meeting wurde von einer anderen Version dieser App gespeichert. Es bleibt unverändert.",
+      "otherVersion_other": "{{count}} Meetings wurden von einer anderen Version dieser App gespeichert. Sie bleiben unverändert."
+    },
+    "documentKept": "Sie haben {{name}} außerhalb der App bearbeitet. Die Datei bleibt unverändert. Die App führt das Protokoll in einer neuen Kopie weiter."
   },
   "oneNote": {
     "page": {
@@ -243,7 +255,8 @@
       "rememberedForDomain": "Für diese Kundendomäne gemerkt",
       "matchesEmailDomain": "Passend zur E-Mail-Domäne {{domain}}",
       "lastUsed": "Zuletzt verwendet",
-      "chosenForMeeting": "Für dieses Meeting gewählt."
+      "chosenForMeeting": "Für dieses Meeting gewählt.",
+      "configured": "Vorschlag aus den OneNote-Einstellungen"
     },
     "local": {
       "changedFileKept": "Eine lokal veränderte Datei wurde zusätzlich beibehalten.",
@@ -296,7 +309,7 @@
       "bufferFull": "Audiopuffer voll; Sitzung wird beendet.",
       "invalidAudioFormat": "Ungültiges Audioformat; Sitzung wird beendet.",
       "transcriptLimit": "Transkriptlimit erreicht; Sitzung wird beendet.",
-      "reconnectExhausted": "Spracherkennung konnte nach fünf Versuchen nicht wieder verbunden werden."
+      "reconnectExhausted": "Spracherkennung konnte innerhalb von zehn Minuten nicht wieder verbunden werden."
     },
     "notices": {
       "captureLost": "Audioaufnahme unterbrochen. Sie läuft weiter, sobald wieder ein Mikrofon und ein Wiedergabegerät verfügbar sind.",
@@ -306,13 +319,16 @@
       "resumed": "Audioaufnahme nach kurzer Unterbrechung fortgesetzt.",
       "dictionaryNotApplied": "Das Wörterbuch konnte der Spracherkennung nicht übergeben werden. Die Aufnahme läuft ohne die wichtigen Begriffe weiter.",
       "reconnecting": "Spracherkennung unterbrochen. Verbindung wird wiederhergestellt; Sprache während der Lücke kann fehlen.",
-      "reconnected": "Spracherkennung wieder verbunden. Das Transkript kann eine Lücke enthalten; Sprecherkennungen beginnen eine neue Verbindungsgruppe."
+      "reconnected": "Spracherkennung wieder verbunden. Das Transkript kann eine Lücke enthalten; Sprecherkennungen beginnen eine neue Verbindungsgruppe.",
+      "savedDeviceMissing": "{{device}} ist nicht angeschlossen. Die Aufnahme nutzt das Windows-Standardgerät."
     },
     "summary": {
       "lostUntilEnd": "Audioaufnahme während des Meetings unterbrochen; danach war kein Audiogerät verfügbar. Die Notizen reichen nur bis zu dieser Stelle.",
       "interrupted": "Audioaufnahme während des Meetings {{times}}× unterbrochen; ca. {{seconds}} s ohne Ton. Die Notizen umfassen die Zeit davor und danach.",
       "missingAudio": "Wegen einer Verzögerung fehlen ca. {{seconds}} s Audio.",
-      "both": "{{first}} {{second}}"
+      "both": "{{first}} {{second}}",
+      "connection": "Die Sprachverbindung war während des Meetings {{times}}× unterbrochen; bis zu {{seconds}} s fehlen.",
+      "limit": "Die Aufnahme endete am eingestellten Limit von {{minutes}} Minuten."
     }
   },
   "startup": {
@@ -337,6 +353,17 @@
       "recordingProcessing": "Aufnahme läuft … · {{count}} in Verarbeitung",
       "processing_one": "1 Transkript wird verarbeitet …",
       "processing_other": "{{count}} Transkripte werden verarbeitet …"
+    },
+    "alerts": {
+      "title": "Problem mit der Aufnahme",
+      "connection": "Die Sprachverbindung ist unterbrochen. Die Aufnahme läuft weiter und verbindet sich automatisch neu.",
+      "connected": "Die Sprachverbindung besteht wieder. Die Aufnahme läuft weiter.",
+      "device": "Kein Audiogerät verfügbar. Die Aufnahme geht weiter, sobald eines angeschlossen ist.",
+      "ended": "Die Aufnahme wurde beendet. Den Grund sehen Sie in der App.",
+      "quiet": "Seit {{minutes}} Min. kein Ton. Ist das Meeting vorbei? Die Aufnahme läuft, bis Sie sie beenden.",
+      "limit": "Die Aufnahme endet in {{minutes}} Minuten am eingestellten Limit.",
+      "signIn": "Für den automatischen Start ist eine Microsoft-Anmeldung nötig.",
+      "choose": "Ein vorbereitetes Meeting steht an. Wählen Sie es in der App, um die Aufnahme zu starten."
     }
   }
 }

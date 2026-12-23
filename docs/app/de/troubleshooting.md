@@ -4,6 +4,14 @@
 
 Die Desktop-App verwendet eine lokale Oberfläche. Nach der Anmeldung auf der Microsoft-Seite kann der Browser zu localhost zurückkehren. Wechseln Sie zur App und prüfen Sie **Einstellungen → Verbindungen → Microsoft**. Bei einem Fehler genügt dem Support die Meldung. Die vollständige Anmeldeadresse kann einen Anmeldecode enthalten.
 
+## Die Sprachverbindung bricht im Meeting ab
+
+Die Aufnahme läuft weiter. Die App behält bis zu etwa eine Minute Ton im Arbeitsspeicher, verbindet sich selbst neu und setzt nach den zuletzt erkannten Worten fort. Eine Windows-Benachrichtigung meldet Abbruch und Wiederaufnahme. Bleibt eine Lücke, nennt das Protokoll sie. Die Sprechernummern beginnen nach einer Neuverbindung neu. Es wird kein Ton auf der Festplatte gespeichert. Bleibt der Dienst zehn Minuten unerreichbar, endet die Aufnahme und das Protokoll umfasst das Meeting bis dahin.
+
+## Die Aufnahme endet an einem Zeitlimit
+
+Prüfen Sie **Einstellungen → Allgemein → Maximale Minuten**. Die App warnt fünf Minuten vorher. `0` bedeutet kein Limit.
+
 ## Kein automatischer Start
 
 Prüfen Sie den automatischen Start und die Microsoft-Verbindung. Für einen manuellen Start öffnen Sie den Recorder. Das Schließen des Recorder-Fensters beendet kein laufendes Meeting.

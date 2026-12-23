@@ -42,6 +42,8 @@ class TaskDraft(BaseModel):
 
 class Draft(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
+    # Earlier protocols contain only summary. Keep that text intact as Discussion.
+    keyPoints: str = Field(default="", max_length=2000)
     summary: str = Field(max_length=64000)
     decisions: str = Field(max_length=8000)
     openQuestions: str = Field(max_length=8000)

@@ -18,6 +18,7 @@ import requests
 from engine import mdfmt, suggest, notes_onenote_tasks as task_sync
 from engine.graph_auth import get_token_for_scopes
 from engine.notes_i18n import in_review_language, localize, t
+from engine.notes_markdown import protocol_sections
 from engine.notes_schema import Draft
 
 GRAPH = "https://graph.microsoft.com/v1.0"
@@ -187,9 +188,8 @@ def page_html(review, author):
     if invitation:
         parts.append("<h2>" + t("document.headings.invitation") + "</h2>")
         parts.extend("<p>" + esc(line) + "</p>" for line in invitation)
-    parts.extend(["<h2>" + t("document.headings.summary") + "</h2>", mdfmt.to_html(draft["summary"])])
-    for heading, key in ((t("document.headings.decisions"), "decisions"), (t("document.headings.openQuestions"), "openQuestions")):
-        if draft[key]: parts.extend([f"<h2>{heading}</h2>", mdfmt.to_html(draft[key])])
+    for heading, text in protocol_sections(draft):
+        parts.extend([f"<h2>{heading}</h2>", mdfmt.to_html(text)])
     # Task sync finds this heading in every language (task_sync.task_headings).
     parts.append("<h2>" + t("document.headings.tasks") + "</h2>")
     parts.extend(task_sync.paragraph(key, line) for key, line in task_sync.snapshot(draft).items())
@@ -344,6 +344,15 @@ class Publisher:
             attendees=[suggest.Attendee(name=p["name"], email=p.get("email", "")) for p in review.people
                        if p.get("source") in ("calendar", "call", "manual")])
 
+    @staticmethod
+    def configured_book(books):
+        # Names may collide across personal, team and SharePoint notebooks.
+        # This is a picker hint only. Automatic exports require a remembered ID.
+        import config
+        name = config.ONENOTE_NOTEBOOK.strip().casefold()
+        matches = [b["sectionsUrl"] for b in books if b.get("name", "").strip().casefold() == name]
+        return matches[0] if config.ONENOTE_ENABLED and name and len(matches) == 1 else ""
+
     async def targets(self, review, own_domains, interactive=False, sharepoint=False):
         if sharepoint:
             await asyncio.to_thread(get_token_for_scopes, SCOPES + ["Sites.Read.All"], interactive=True)
@@ -369,6 +378,10 @@ class Publisher:
             elif not context.domains:
                 book, reason = prefs.get("lastBook", ""), t("oneNote.reasons.lastUsed")
         if not any(b["sectionsUrl"] == book for b in books): book, reason = "", ""
+        if not book and not current and not learned and len(context.domains) <= 1:
+            book = self.configured_book(books)
+            if book:
+                reason = t("oneNote.reasons.configured")
         domain = context.domains[0] if len(context.domains) == 1 else ""
         return {"account": graph.account, "notebooks": books, "suggestedBook": book, "reason": reason,
                 "domain": domain, "rememberDomain": bool(domain and book and self.remembered(prefs, domain).get("book") == book),
@@ -383,7 +396,16 @@ class Publisher:
         sections = await asyncio.to_thread(graph.sections, book)
         self.sections[(account, book_url)] = sections
         remembered = self.preferences["accounts"].get(account, {}).get("sections", {}).get(book_url, "")
-        return {"sections": sections, "suggestedSection": remembered if any(s["id"] == remembered for s in sections) else (sections[0]["id"] if len(sections) == 1 else "")}
+        suggestion = remembered if any(s["id"] == remembered for s in sections) else ""
+        if not suggestion and book_url == self.configured_book(self.catalogs[account]):
+            import config
+            name = config.ONENOTE_SECTION.strip().casefold()
+            matches = [s["id"] for s in sections if s["name"].strip().casefold() == name]
+            if name and len(matches) == 1:
+                suggestion = matches[0]
+        if not suggestion and len(sections) == 1:
+            suggestion = sections[0]["id"]
+        return {"sections": sections, "suggestedSection": suggestion}
 
     def select(self, review, data, own_domains):
         if review.onenote.get("status") in LOCKED:
@@ -586,7 +608,7 @@ class Publisher:
         if review.onenote.get("status") != "saved" or not review.document_path:
             return
         path = Path(review.document_path)
-        if path.parent.resolve() != self.notes.folder.resolve():
+        if path.parent.resolve() != self.notes.protocols.directory(review.id).resolve() or path.is_symlink():
             return
         try:
             if path.exists():

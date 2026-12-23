@@ -1,5 +1,6 @@
 import asyncio
 import json
+import re
 import threading
 import time
 import uuid
@@ -63,7 +64,7 @@ def test_stop_automatically_saves_derived_notes_without_raw_files(notes, monkeyp
         return json.loads(json.dumps(DRAFT))
     monkeypatch.setattr(mn, "generate_draft", generate)
     review = start(notes)
-    assert review.session.TEST_SECONDS == 7200
+    assert review.session.TEST_SECONDS == app.config.MAX_RECORDING_MINUTES * 60
     assert set(review.session.selection) == {"mic", "loopback"}
     finish(notes, review)
     assert len(calls) == 1
@@ -115,7 +116,9 @@ def test_one_save_exports_edited_notes_and_tasks(notes, tmp_path):
     saved = json.loads(result["text"])
     assert saved["tasks"] == DRAFT["tasks"]
     assert saved["summary"] == DRAFT["summary"]
-    assert "VERTRAULICHES" not in result["text"] and "key" not in result["text"]
+    assert all(value not in result["text"] for value in
+               ("VERTRAULICHES", "test-chat-placeholder", "test-speech-placeholder"))
+    assert not re.search(r'"[^"]*(?:key|token|password|secret)"\s*:', result["text"], re.I)
     assert len(list(notes.state_folder.glob("*.json"))) == 1
     with pytest.raises(ValueError):
         notes.export(review.id, {"draft": DRAFT | {"transcript": "RAW"}, "revision": review.revision})
@@ -221,7 +224,7 @@ def test_api_never_leaks_keys_or_raw_by_default(notes, monkeypatch):
     assert client.post('/api/notes/configure', json={'enabled': True}, headers={'Origin': 'https://evil.example'}).status_code == 403
     invalid = client.post('/api/notes/configure', json={'enabled': True, 'chatKey': ['SECRET']})
     assert 'SECRET' not in invalid.text
-    assert '/api/notes/{review_id}/preview' not in client.get('/openapi.json').json()['paths']
+    assert '/api/notes/{review_id}/preview' not in {getattr(route, 'path', '') for route in app.api.routes}
     assert response.json()['autoStart'] is False
 
 
@@ -234,6 +237,7 @@ def test_settings_payload_does_not_persist_keys(notes):
 
 @pytest.mark.parametrize("finish_reason,content,success", [
     ("stop", json.dumps(DRAFT), True),
+    ("stop", json.dumps(DRAFT | {"keyPoints": ["Der Pilot startet.", "Der Termin bleibt offen."]}), True),
     ("length", json.dumps(DRAFT), False),
     ("stop", json.dumps(DRAFT | {"rawTranscript": "BAD"}), False),
     ("stop", "not json", False),
@@ -254,7 +258,8 @@ def test_chat_request_contract(monkeypatch, finish_reason, content, success):
     monkeypatch.setattr(mn, 'OpenAI', factory)
     provider = {"endpoint": "https://example.openai.azure.com", "key": "test-placeholder", "model": "test-model"}
     if success:
-        assert mn.generate_draft('synthetic only', provider) == DRAFT
+        expected = " ".join(json.loads(content).get("keyPoints") or [])
+        assert mn.generate_draft('synthetic only', provider) == DRAFT | {"keyPoints": expected}
     else:
         with pytest.raises(ValueError):
             mn.generate_draft('synthetic only', provider)
@@ -263,6 +268,44 @@ def test_chat_request_contract(monkeypatch, finish_reason, content, success):
     data = json.loads(requests[0].content)
     assert data['store'] is False and 'tools' not in data
     assert data['response_format'] == {'type': 'json_object'}
+    prompt = data['messages'][0]['content']
+    assert 'keyPoints' in prompt and '2 bis 4' in prompt and 'Diskussion im Detail' in prompt
+
+
+@pytest.mark.parametrize("sentences", [None, [], ["One."], ["Too many."] * 5, ["One.", ""],
+                                       ["One.", 2], ["One.", "x" * 2000], "Not a list."])
+def test_invalid_overview_never_substitutes_an_opening_paragraph(sentences):
+    assert mn._key_points(sentences) == ""
+
+
+def test_key_points_follow_the_whole_meeting_and_survive_edits(notes, monkeypatch):
+    review = start(notes)
+    interim = "Der Pilot ist geplant. Die Freigabe steht aus."
+    final = "Der Pilot ist freigegeben. Der Start ist im Mai."
+    details = "Die Teams haben zwei Termine verglichen.\n\n- Mai\n- Juni"
+    def generate(text, provider, language):
+        if "Vollständiges Gespräch" in text:
+            assert interim in text
+            return DRAFT | {"keyPoints": final, "summary": details}
+        return DRAFT | {"keyPoints": interim, "summary": "Planung läuft."}
+    monkeypatch.setattr(mn, "generate_draft", generate)
+    asyncio.run(notes.live_preview(review))
+    assert review.public()["draft"]["keyPoints"] == interim
+    finish(notes, review)
+    assert review.draft["keyPoints"] == final and review.draft["summary"] == details
+    text = {"summary": details, "decisions": "", "openQuestions": ""}
+    notes.patch(review.id, {"operationId": "older-client", "text": text})
+    assert review.draft["keyPoints"] == final
+    correction = "Freigabe erteilt.\n\nStart im Mai."
+    notes.patch(review.id, {"operationId": "edit-overview", "text": text | {"keyPoints": correction}})
+    restored = mn.Notes(notes.folder).reviews[review.id]
+    assert restored.draft["keyPoints"] == correction and restored.draft["summary"] == details
+    legacy = {key: value for key, value in review.draft.items() if key != "keyPoints"}
+    notes.export(review.id, {"draft": legacy, "revision": review.revision})
+    assert review.draft["keyPoints"] == correction
+    with pytest.raises(ValueError):
+        notes.patch(review.id, {"operationId": "too-long", "text": text | {"keyPoints": "x"*2001}})
+    assert review.draft["keyPoints"] == correction
 
 
 def test_unattended_meetings_do_not_require_saving_or_finalizing(notes):
@@ -567,6 +610,52 @@ def test_compact_layout_preserves_workspace_width_and_hidden_state(notes, monkey
     app._fit_notes_window(320, compact=True)
     app._fit_notes_window(700, compact=False)
     assert sizes[-1] == (820, 750)
+
+
+def test_always_on_top_changes_only_notes_window_and_survives_restart(notes, monkeypatch):
+    from engine import notes_window
+    state = app.AppState()
+    state.notes_window = object()
+    state.active = True
+    monkeypatch.setattr(app, 'STATE', state)
+    calls, snapshots = [], []
+    monkeypatch.setattr(notes_window, 'set_on_top', lambda window, value: calls.append((window, value)))
+    monkeypatch.setattr(app, '_save_settings', lambda *, strict: snapshots.append((app._persistable_settings(), strict)))
+    client = TestClient(app.api)
+    before = app._persistable_settings()
+    assert client.get('/api/notes').json()['alwaysOnTop'] is True
+    path = '/api/notes/always-on-top'
+    for bad in (None, 'true', 1, [], {}):
+        assert client.post(path, json={'alwaysOnTop': bad}).status_code == 422
+    for _ in range(2):
+        assert client.post(path, json={'alwaysOnTop': False}).json() == {'ok': True, 'alwaysOnTop': False}
+    assert calls == [(state.notes_window, False)]
+    assert snapshots == [({**before, 'notes_on_top': False}, True)]
+    assert state.active and state.popup_on_top
+    fresh = app.AppState()
+    monkeypatch.setattr(app, 'STATE', fresh)
+    monkeypatch.setattr(notes, 'load_credentials', lambda: None)
+    app._apply_settings({'notes_on_top': 'false'})
+    assert fresh.notes_on_top
+    app._apply_settings(snapshots[0][0])
+    assert client.get('/api/notes').json()['alwaysOnTop'] is False
+    assert client.post(path, json={'alwaysOnTop': True}).json()['ok']
+    assert fresh.notes_on_top and len(calls) == 1
+
+
+def test_always_on_top_rolls_back_if_saving_fails(notes, monkeypatch):
+    from engine import notes_window
+    state = app.AppState()
+    state.notes_window = object()
+    monkeypatch.setattr(app, 'STATE', state)
+    calls = []
+    monkeypatch.setattr(notes_window, 'set_on_top', lambda window, value: calls.append(value))
+    def failed_save(*, strict):
+        raise OSError('synthetic disk error')
+    monkeypatch.setattr(app, '_save_settings', failed_save)
+    response = TestClient(app.api).post('/api/notes/always-on-top', json={'alwaysOnTop': False})
+    assert response.status_code == 500 and not response.json()['ok']
+    assert state.notes_on_top and calls == [False, True]
 
 
 def test_compact_preference_changes_only_layout(notes, monkeypatch):

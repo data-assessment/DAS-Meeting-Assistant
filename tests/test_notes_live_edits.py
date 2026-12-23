@@ -13,6 +13,25 @@ from engine.notes_credentials import CredentialError
 def change(notes, review, **fields):
     return notes.patch(review.id, {"operationId": str(uuid.uuid4()), **fields})
 
+
+def test_user_task_survives_retry_finalization_and_reload(notes):
+    review = start(notes)
+    asyncio.run(notes.live_preview(review))
+    payload = {"operationId": "create", "addTask": "Review checklist"}
+    notes.patch(review.id, payload)
+    notes.patch(review.id, payload)
+    assert len(review.draft["tasks"]) == 2
+    task = review.draft["tasks"][-1]
+    change(notes, review, tasks={task["id"]: {"due": "2027-01-03"}})
+    for bad in ["  ", None, "A" * 1001, {"owner": "Example"}]:
+        with pytest.raises(ValueError):
+            change(notes, review, addTask=bad)
+    finish(notes, review)
+    restored = mn.Notes(notes.folder).reviews[review.id]
+    saved = next(t for t in restored.draft["tasks"] if t["id"] == task["id"])
+    assert saved["title"] == "Review checklist" and saved["included"] and saved["suggested"]
+    assert saved["due"] == "2027-01-03" and not saved["owner"]
+
 def test_live_edits_survive_delayed_ai_and_finalization(notes, monkeypatch):
     review = start(notes)
     asyncio.run(notes.live_preview(review))

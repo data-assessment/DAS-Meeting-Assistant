@@ -1,0 +1,152 @@
+/* Meeting detail. The header stays above the scrolling protocol. */
+.meeting-notes .notes-content:has(> .briefing) {padding:0}
+.meeting-notes .briefing {
+  --inset:14px; --pad:var(--inset); --teal:var(--accent); --ink:var(--text);
+  container-type:inline-size; gap:var(--content-gap);
+  color:var(--ink);font:var(--body-font);
+}
+.meeting-notes .briefing .brief-head:not(.section-header) {
+  position:relative; z-index:6; margin-bottom:2px;
+  padding:8px var(--inset) 12px; color:#f5fcff; background:var(--page-header);
+}
+.briefing .brief-head .detail-navigation {position:static;background:none;min-height:var(--control-height);margin:0;gap:4px}
+.briefing .brief-head .detail-navigation .actions {gap:5px;flex-shrink:0}
+.meeting-notes .briefing .brief-head .action,
+.meeting-notes .briefing .brief-head .detail-back {
+  color:inherit;background:#ffffff0e;border:1px solid #ffffff30;min-height:var(--control-height);
+  padding:3px 8px;gap:5px;font:var(--control-font);
+}
+.meeting-notes .briefing .brief-head .detail-back {background:none;border-color:transparent;margin-left:-6px;padding-inline:5px}
+.meeting-notes .briefing .brief-head .dots {width:29px;padding:3px}
+.meeting-notes .briefing .brief-head .export-toggle {min-height:30px;gap:var(--action-gap)}
+.meeting-notes .briefing .brief-head .follow-menu:has(.export-toggle) .follow-popup {right:-34px}
+.meeting-notes .briefing .brief-head .follow-menu>button:hover,
+.meeting-notes .briefing .brief-head button.detail-back:enabled:hover,
+.meeting-notes .briefing .brief-head .follow-menu>button[aria-expanded=true] {color:white;background:#ffffff21;box-shadow:none}
+.meeting-notes .briefing .brief-head button:focus-visible {outline-color:#95eee2}
+.meeting-notes .briefing .follow-heading h1 {
+  font:var(--page-title-font);
+  letter-spacing:-.02em;color:inherit;margin:0;
+  display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden;
+}
+.meeting-notes .briefing .follow-heading p {display:flex;align-items:center;gap:2px 8px;flex-wrap:wrap;font-size:12px;line-height:1.45;color:#c3dee3;margin:0}
+.page-title { min-width:0; position:relative }
+.page-title h1[tabindex] { cursor:help }
+.page-title span { display:none }
+.page-title h1:focus-visible { outline:2px solid #95eee2; outline-offset:1px }
+.page-title h1:focus-visible + span {
+  position:absolute; top:100%; left:0; right:0; z-index:2; display:block; background:white;
+  color:#152e43; border-radius:var(--control-radius); padding:8px 10px; box-shadow:0 4px 14px #0003; overflow-wrap:anywhere;
+}
+.briefing .brief-recording > * {display:inline-flex;align-items:center;gap:5px;min-width:0;overflow-wrap:anywhere}
+.briefing .brief-recording > span::before {content:"·";margin-right:3px}
+.briefing .brief-recording > span {max-width:100%}
+.briefing .brief-recording > .brief-customer {flex:1;overflow:hidden;white-space:nowrap;display:block;text-overflow:ellipsis}
+.briefing .brief-recording.overnight time {flex-basis:100%}
+.briefing .brief-recording.overnight .brief-range::before {content:none}
+.briefing .brief-appointment b span {display:inline-block;font-size:.85em}
+.briefing .atlas-icon {width:15px;height:15px;flex:none;stroke-width:1.8}
+.briefing .follow-heading .atlas-icon {width:14px;height:14px}
+.meeting-notes .briefing .brief-head .local-tabs button { flex:1 1 auto; padding-inline:5px }
+.briefing .local-tabs .count {background:#ffffff23;color:inherit;font-weight:600}
+.briefing .local-tabs .selected .count {background:#e4f4f1}
+.meeting-notes .briefing .surface,.meeting-notes .briefing .brief-task {
+  padding:12px;border:1px solid var(--line);border-radius:var(--card-radius);gap:9px;
+  background:white;box-shadow:0 2px 5px #1d38550a;overflow-wrap:anywhere;min-width:0;
+}
+.meeting-notes .briefing .surface p,.meeting-notes .briefing p.quiet {color:var(--muted);font:var(--label-font)}
+.meeting-notes .briefing .section-title {gap:var(--action-gap)}
+.meeting-notes .briefing .brief-calendar {gap:var(--section-gap);padding:14px;box-shadow:none;border-radius:12px}
+.briefing .brief-event,.briefing .brief-person,.briefing .brief-people {display:flex;gap:var(--section-gap);align-items:center}
+.briefing .brief-event {gap:13px}
+/* Reserve the same row for the scheduled time with or without a recording bar. */
+.briefing .brief-calendar .brief-event {min-height:61px}
+.meeting-notes .briefing .brief-head .local-tabs button[aria-selected=true]:disabled {opacity:1}
+.meeting-notes .briefing .brief-calendar .text-action {flex:none;margin-left:auto}
+.briefing .brief-day {display:grid;place-content:center;text-align:center;gap:5px;border-radius:var(--card-radius);background:#e4f4f1;color:var(--teal);font-size:21px;line-height:1;font-weight:640;min-width:49px;min-height:59px}
+.briefing .brief-day small {font-size:10px;text-transform:uppercase;letter-spacing:.1em;font-weight:650}
+.briefing .brief-appointment {display:grid;flex:1;gap:2px;min-width:0}
+.briefing .brief-slot {display:flex;align-items:center;gap:2px 6px;flex-wrap:wrap}
+.briefing .brief-appointment b {font-weight:650;font-size:15px;line-height:1.4;letter-spacing:-.012em}
+.briefing .brief-recorded {font-size:13px;line-height:1.45;color:var(--muted)}
+.briefing .brief-coverage {height:6px;margin-top:6px;background:#eef4f7;border-radius:8px;overflow:hidden}
+.briefing .brief-coverage div {display:flex;height:100%;border-radius:8px;overflow:hidden}
+.briefing .brief-coverage .inside {background:#067c75}
+.briefing .brief-coverage .outside {background:repeating-linear-gradient(120deg,#c1e6e3 0 3px,#84c6bf 3px 5px)}
+.briefing .brief-people {flex-wrap:wrap;justify-content:space-between;border-top:1px solid var(--line);padding-top:12px}
+.briefing .brief-person {gap:var(--content-gap);min-width:0}
+.briefing .brief-person>span {display:grid;place-items:center;flex:none;border-radius:50%;width:29px;height:29px;background:#f1eeff;color:#6453a0;font-size:11px;font-weight:620}
+.briefing .brief-person b,.briefing .brief-invitee b {font-weight:600}
+.briefing .brief-invitee {border-top:1px solid var(--line);padding:8px 0}
+.briefing .protocol-task-dialog {width:min(440px,calc(100vw - 30px));border-radius:12px;box-shadow:0 8px 30px #152e4321;overflow-wrap:anywhere}
+.briefing .protocol-task-dialog[open],.briefing .brief-form {display:grid;gap:var(--section-gap)}
+.briefing .protocol-task-dialog>.section-title {position:sticky;top:-16px;background:white;padding:10px 0;z-index:2}
+.briefing .protocol-task-dialog .task-details {display:grid;gap:var(--content-gap)}
+.briefing .brief-form .actions {justify-content:flex-end}
+.briefing .protocol-summary {display:grid;gap:var(--section-gap);min-width:0}
+.meeting-notes .briefing .protocol-summary .protocol-text {gap:9px}
+.meeting-notes .briefing .protocol-summary .brief-key-points>* {font-weight:600}
+.meeting-notes .briefing .protocol-summary :is(.brief-key-points,.brief-discussion) :is(p,ul) {line-height:1.4}
+.meeting-notes .briefing .brief-jumps {gap:var(--action-gap)}
+.meeting-notes .briefing .protocol-text p,.meeting-notes .briefing .protocol-text ul {color:var(--ink);font:var(--body-font)}
+.briefing .protocol-text ul {display:grid;gap:5px}
+.briefing .protocol-summary :is(.brief-decisions,.brief-questions) ul {padding:0;list-style:none;gap:var(--section-gap)}
+.briefing .protocol-summary :is(.brief-decisions,.brief-questions) :is(li,p) {display:flex;align-items:flex-start;gap:var(--content-gap)}
+.briefing .protocol-summary .protocol-text .atlas-icon {flex:none;margin-top:2px;color:var(--teal)}
+.briefing .protocol-summary .brief-questions .atlas-icon {color:#a75a0a}
+.meeting-notes .briefing .brief-progress {display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--muted);margin:-3px 0 7px;gap:5px}
+.brief-progress>div {display:flex;gap:9px;align-items:center}
+.brief-progress progress {appearance:none;height:5px;width:62px;border:0;border-radius:6px;overflow:hidden}
+.brief-progress progress::-webkit-progress-bar {background:var(--line)}
+.brief-progress progress::-webkit-progress-value {background:#067c75}
+.briefing .follow-task-group {display:grid;gap:9px}
+.briefing .follow-task-group+.follow-task-group {margin-top:12px}
+.meeting-notes .briefing .brief-task {display:grid;grid-template-columns:17px minmax(0,1fr);gap:6px 9px;align-items:start;padding:10px 12px}
+.meeting-notes .briefing .brief-task>input[type=checkbox] {appearance:none;display:grid;place-items:center;margin:2px 0 0;width:17px;height:17px;border-radius:50%;border:1.4px solid #8198ae;background:white;cursor:pointer}
+.meeting-notes .briefing .brief-task>input[type=checkbox]:checked {background:#087c73;border-color:#087c73}
+.meeting-notes .briefing .brief-task>input[type=checkbox]:checked:before {content:"";width:4px;height:8px;transform:translateY(-1px) rotate(45deg);border:solid white;border-width:0 2px 2px 0}
+.meeting-notes .briefing .brief-task>input[type=checkbox]:enabled:hover {border-color:var(--teal);box-shadow:0 0 0 3px #e4f4f1}
+.meeting-notes .briefing .brief-task>input:disabled {cursor:default}
+.meeting-notes .briefing .brief-task .protocol-task-title {font:550 13px/1.44 var(--workspace-text-font);overflow-wrap:anywhere;min-width:0;color:var(--ink)}
+.meeting-notes .briefing .brief-task .protocol-task-title:hover {color:var(--teal);background:none;box-shadow:none;text-decoration:underline;text-underline-offset:2px}
+.meeting-notes .briefing .brief-task.is-done .protocol-task-title {text-decoration:line-through;color:var(--muted)}
+.briefing .brief-fields,.briefing .brief-task>p {grid-column:2}
+.briefing .brief-fields {display:flex;flex-wrap:wrap;align-items:center;gap:var(--action-gap)}
+.meeting-notes .briefing .brief-fields button,.meeting-notes .briefing .brief-owner {
+  display:inline-flex;align-items:center;gap:5px;position:relative;max-width:100%;min-height:var(--compact-height);
+  font:var(--control-font);padding:4px 8px;border-radius:14px;margin:0;
+  color:var(--muted);background:#eef4f7;border:1px solid transparent;overflow-wrap:anywhere;
+}
+.meeting-notes .briefing .brief-owner {flex-direction:row;background:#e4f4f1;color:var(--teal)}
+.briefing .brief-fields svg {width:14px;height:14px}
+.meeting-notes .briefing .brief-fields button:enabled:hover,.meeting-notes .briefing .brief-owner:has(select:enabled):hover,.meeting-notes .briefing .brief-owner:focus-within {border-color:#087c73;box-shadow:none}
+.meeting-notes .briefing .brief-owner select {position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+@container(max-width:365px){
+  .meeting-notes .briefing .brief-head .local-tabs:has(button:nth-child(4)) button {padding:4px 3px;font-size:11.5px}
+  .briefing .local-tabs .count {margin-left:1px;padding:1px 3px}
+  .meeting-notes .briefing .brief-head .detail-back {gap:3px}
+  .briefing .brief-progress progress {width:37px}
+  .meeting-notes .briefing .follow-heading p {font-size:12px;column-gap:5px}
+  .meeting-notes .briefing .brief-calendar {padding:12px 11px}
+  .briefing .brief-event {gap:9px}
+}
+@container(max-width:306px){
+  .briefing .brief-day {min-width:43px;min-height:53px}
+  .briefing .brief-appointment b {font-size:14px}
+  .briefing .brief-recorded {font-size:12px}
+  .briefing .brief-recording time .atlas-icon {display:none}
+  .meeting-notes .briefing .follow-heading p {font-size:11.5px;column-gap:4px}
+  .meeting-notes .briefing .brief-head .local-tabs:has(button:nth-child(4)) button {flex-basis:46%}
+  .briefing .brief-progress progress {display:none}
+}
+@media (max-height:500px) {
+  .meeting-notes .briefing > .page-scroll:has(.protocol-details:not([hidden])) {padding-bottom:5px}
+  .meeting-notes .briefing .protocol-details {gap:var(--action-gap)}
+}
+@media (forced-colors:active) {
+  .briefing .brief-coverage {forced-color-adjust:none;background:GrayText}
+  .briefing .brief-coverage .inside {background:Highlight}
+  .briefing .brief-coverage .outside {background:repeating-linear-gradient(120deg,Canvas 0 3px,CanvasText 3px 5px)}
+  .meeting-notes .follow-popup button:focus-visible {outline:2px solid Highlight}
+  .meeting-notes .briefing .brief-task>input[type=checkbox] {appearance:auto}
+}

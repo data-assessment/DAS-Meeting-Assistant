@@ -97,7 +97,7 @@ class Capture:
                 self.metrics[source] = {"dbfs": 20 * math.log10(max(rms, 1e-5)),
                                         "frames": self.metrics[source]["frames"] + count,
                                         "last_frame": time.monotonic()}
-                if not self.buffers[source].offer(data):
+                if self.buffers is not None and not self.buffers[source].offer(data):
                     return None, pa.paAbort
                 return None, pa.paContinue
             except Exception:

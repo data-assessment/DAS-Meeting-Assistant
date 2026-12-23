@@ -6,7 +6,7 @@ const clone = value => JSON.parse(JSON.stringify(value));
  const server = await serveDist();
  let browser;
  try {
- browser = await chromium.launch({ channel: 'msedge', headless: true });
+ browser = await chromium.launch({ channel: process.env.NOTES_BROWSER || 'msedge', headless: true });
  const page = await browser.newPage({ viewport: { width: 680, height: 750 } });
  const errors = []; page.on('pageerror', error => errors.push(error.message));
  const task = (id, title, owner='') => ({ included:true,suggested:true,id,title,owner,ownerId:'',recipient:'',due:'',uncertainty:'',questions:[] });
@@ -39,30 +39,64 @@ const clone = value => JSON.parse(JSON.stringify(value));
 
  await page.goto(`http://127.0.0.1:${server.address().port}/?view=notes&lang=de`);
  await page.locator('.protocol-page').waitFor();
- await page.locator('.follow-toolbar .dots').click();await page.getByRole('menuitem',{name:'Bearbeiten',exact:true}).click();
- const editor=page.getByRole('textbox',{name:'Zusammenfassung',exact:true});
+ async function editSummary() {
+   await page.getByRole('tab',{name:'Zusammenfassung',exact:true}).click();
+   await page.locator('.detail-navigation .dots').click();
+   await page.getByRole('menuitem',{name:'Meeting bearbeiten',exact:true}).click();
+ }
+ await editSummary();
+ const editor=page.getByRole('textbox',{name:'Gesprächsverlauf',exact:true});
+ const keyPoints=page.getByRole('textbox',{name:'Das Wichtigste',exact:true});
+ assert.equal(await keyPoints.inputValue(),'');
+ assert.equal(await editor.inputValue(),review.draft.summary);
+ await keyPoints.fill('Die Migration ist geplant. Der Termin bleibt offen.');
  delay=300;await editor.fill('Erste Korrektur');await editor.fill('Letzte Korrektur');await page.locator('.follow-edit button.primary').click();
- await page.waitForTimeout(1000);assert.equal(review.draft.summary,'Letzte Korrektur');delay=0;
+ await saved(()=>review.draft.summary,'Letzte Korrektur');
+ assert.equal(review.draft.keyPoints,'Die Migration ist geplant. Der Termin bleibt offen.');
+ delay=0;
  await page.getByRole('tab',{name:/Aufgaben/}).click();
- await page.locator('.protocol-task-title').first().click();const inclusion=page.getByRole('dialog').getByRole('checkbox').first();
- await inclusion.uncheck();await page.waitForTimeout(150);assert.equal(review.draft.tasks[0].included,false);await inclusion.check();await page.getByRole('dialog').getByRole('button',{name:'Fertig',exact:true}).click();
- await page.getByRole('combobox',{name:'Verantwortlich für Aufgabe 1',exact:true}).selectOption('moritz');await page.waitForTimeout(150);assert.equal(review.draft.tasks[0].owner,'Moritz');
  const modal=page.getByRole('dialog');
+ // Wait for the request itself; a fixed pause is too short on a busy PC.
+ async function saved(read,expected){for(let i=0;i<100&&read()!==expected;i++)await page.waitForTimeout(50);assert.equal(read(),expected);}
  async function openTask(index){await page.locator('.protocol-tasks .protocol-task-title').nth(index).click();await modal.waitFor();}
- async function closeTask(){await modal.getByRole('button',{name:'Fertig',exact:true}).click();await modal.waitFor({state:'hidden'});}
- await openTask(1);await modal.getByRole('button',{name:'CSV',exact:true}).click();await page.waitForTimeout(150);assert.equal(review.draft.tasks[1].questions[0].answer,'CSV');await closeTask();
- await openTask(0);await modal.getByRole('button',{name:/Aufgabe 1 bearbeiten:/}).click();
- const title=modal.getByRole('textbox',{name:'Aufgabe 1 bearbeiten',exact:true});await title.fill('Migration gemeinsam prüfen');await title.press('Enter');await page.waitForTimeout(150);assert.equal(review.draft.tasks[0].title,'Migration gemeinsam prüfen');
- await modal.getByRole('combobox',{name:'Verantwortlich für Aufgabe 1',exact:true}).selectOption('__add');await modal.getByLabel('Name der weiteren Person').fill('Klara Beispiel');await modal.getByRole('button',{name:'Person hinzufügen',exact:true}).click();await page.waitForTimeout(150);assert.equal(review.draft.people[0].name,'Klara Beispiel');assert.equal(review.draft.tasks[0].ownerId,review.draft.people[0].id);await closeTask();
+ async function saveTask(){await modal.getByRole('button',{name:'Speichern',exact:true}).click();await modal.waitFor({state:'hidden'});}
+ const inclusion=modal.getByRole('checkbox').first();
+ await openTask(0);
+ await inclusion.uncheck();
+ await modal.getByRole('textbox',{name:'Aufgabe 1 bearbeiten'}).fill('Nicht speichern');
+ await modal.getByRole('button',{name:'Abbrechen',exact:true}).click();
+ await openTask(0);
+ assert(await inclusion.isChecked());
+ assert.equal(await modal.getByRole('textbox',{name:'Aufgabe 1 bearbeiten'}).inputValue(),'Migration prüfen');
+ await inclusion.uncheck();await saveTask();await saved(()=>review.draft.tasks[0].included,false);
+ await openTask(0);await inclusion.check();await saveTask();
+ await page.getByRole('combobox',{name:'Verantwortlich für Aufgabe 1',exact:true}).selectOption('moritz');await saved(()=>review.draft.tasks[0].owner,'Moritz');
+ await openTask(1);await modal.getByRole('button',{name:'CSV',exact:true}).click();
+ assert.equal(review.draft.tasks[1].questions[0].answer,'');
+ await saveTask();await saved(()=>review.draft.tasks[1].questions[0].answer,'CSV');
+ await openTask(0);
+ const title=modal.getByRole('textbox',{name:'Aufgabe 1 bearbeiten',exact:true});
+ await title.fill('Migration gemeinsam prüfen');
+ await modal.locator('input[type=date]').fill('2027-01-03');
+ await modal.getByRole('combobox',{name:'Verantwortlich für Aufgabe 1',exact:true}).selectOption('__add');
+ await modal.getByLabel('Name der weiteren Person').fill('Klara Beispiel');
+ await modal.getByRole('button',{name:'Person hinzufügen',exact:true}).click();
+ assert.equal(review.draft.people.length,0);
+ await saveTask();await saved(()=>review.draft.tasks[0].title,'Migration gemeinsam prüfen');
+ assert.equal(review.draft.tasks[0].due,'2027-01-03');
+ assert.equal(review.draft.people[0].name,'Klara Beispiel');
+ assert.equal(review.draft.tasks[0].ownerId,review.draft.people[0].id);
  // The selected task editor remains focused while finalization updates the protocol.
  review.phase='live';review.ended='';review.editable=false;review.tasksEditable=true;state.active=true;state.currentId=review.id;
- await openTask(3);await modal.getByRole('button',{name:/Aufgabe 1 bearbeiten:/}).click();const liveTitle=modal.getByRole('textbox',{name:'Aufgabe 1 bearbeiten',exact:true});await liveTitle.fill('Während Abschluss korrigiert');
- review.phase='complete';review.ended='2026-09-14T10:30:00';review.editable=true;state.active=false;review.draft.summary='Finaler Stand';review.revision++;
- await page.waitForTimeout(1200);assert.equal(await liveTitle.inputValue(),'Während Abschluss korrigiert');assert(await liveTitle.evaluate(e=>e===document.activeElement));await liveTitle.press('Enter');await closeTask();
+ await openTask(3);const liveTitle=modal.getByRole('textbox',{name:'Aufgabe 4 bearbeiten',exact:true});await liveTitle.fill('Während Abschluss korrigiert');
+ review.phase='complete';review.ended='2026-09-14T10:30:00';review.editable=true;state.active=false;review.draft.summary='Finaler Stand';review.draft.tasks[3].due='nächsten Freitag';review.revision++;
+ await page.waitForTimeout(1200);assert.equal(await liveTitle.inputValue(),'Während Abschluss korrigiert');assert(await liveTitle.evaluate(e=>e===document.activeElement));await saveTask();await saved(()=>review.draft.tasks[3].title,'Während Abschluss korrigiert');
+ assert.equal(review.draft.tasks[3].due,'nächsten Freitag');
  // Failed patches retain the local edit and can be retried without losing other tasks.
- fail=true;await openTask(1);await modal.getByRole('button',{name:'OneNote',exact:true}).click();await closeTask();await page.getByRole('button',{name:'Erneut versuchen',exact:true}).waitFor();fail=false;await page.getByRole('button',{name:'Erneut versuchen',exact:true}).click();await page.waitForTimeout(150);assert.equal(review.draft.tasks[1].questions[0].answer,'OneNote');assert.equal(review.draft.tasks.length,4);
+ fail=true;await openTask(1);await modal.getByRole('button',{name:'OneNote',exact:true}).click();await saveTask();await page.getByRole('button',{name:'Erneut versuchen',exact:true}).waitFor();fail=false;await page.getByRole('button',{name:'Erneut versuchen',exact:true}).click();await saved(()=>review.draft.tasks[1].questions[0].answer,'OneNote');assert.equal(review.draft.tasks.length,4);
  await page.reload();await page.getByRole('tab',{name:/Aufgaben/}).click();assert.equal(await page.getByRole('combobox',{name:'Verantwortlich für Aufgabe 1',exact:true}).inputValue(),review.draft.people[0].id);
- await page.getByRole('tab',{name:'Zusammenfassung',exact:true}).click();await page.locator('.follow-toolbar .dots').click();await page.getByRole('menuitem',{name:'Bearbeiten',exact:true}).click();await editor.fill('Gespeicherte Zusammenfassung');await page.locator('.follow-edit button.primary').click();await page.waitForTimeout(150);assert.equal(review.draft.summary,'Gespeicherte Zusammenfassung');
+ await editSummary();
+ await editor.fill('Gespeicherte Zusammenfassung');await page.locator('.follow-edit button.primary').click();await saved(()=>review.draft.summary,'Gespeicherte Zusammenfassung');
  await page.locator('.export-toggle').click();await page.getByRole('menuitem',{name:'Protokoll kopieren',exact:true}).click();await page.getByText('Kopiert · Notizen und ausgewählte Aufgaben sind in der Zwischenablage.',{exact:true}).waitFor();assert(copied.includes('Gespeicherte Zusammenfassung'));
  copyFail=true;await page.locator('.export-toggle').click();await page.getByRole('menuitem',{name:'Protokoll kopieren',exact:true}).click();await page.getByText('Zwischenablage nicht verfügbar',{exact:true}).waitFor();
  await page.setViewportSize({width:360,height:640});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.equal(fits.length,0);assert.deepEqual(errors,[]);

@@ -1,0 +1,244 @@
+/* Settings and company context keep the header outside the scrolling fields. */
+.meeting-notes .notes-content:has(> .workspace-page.preferences) { padding:0 }
+.meeting-notes .preferences {
+  --ink:var(--text); --teal:var(--accent); --tint:var(--accent-soft);
+  --pad:13px; --box-pad:12px; --row:34px;
+  container-type:inline-size; display:flex; flex-direction:column; gap:var(--section-gap);
+  padding:0 var(--pad) var(--pad); color:var(--ink); text-align:left;
+  font:var(--body-font);
+  overflow-wrap:anywhere; letter-spacing:normal;
+}
+.meeting-notes .preferences * { box-sizing:border-box; min-width:0 }
+.preferences .atlas-icon { width:16px; height:16px; stroke-width:1.75; flex:none }
+.preferences .preferences-head:not(.section-header) {
+  position:relative; z-index:5; display:grid; gap:11px; margin-bottom:3px;
+  background:var(--page-header); color:#f6fdff; padding:12px var(--pad);
+}
+.meeting-notes .preferences .preferences-head h1 {
+  font:var(--page-title-font);
+  color:inherit; margin:0; letter-spacing:-.025em;
+}
+.preferences .preferences-head :is(.settings-heading,.detail-navigation) {
+  position:static; min-height:0; padding:0; margin:0; background:none;
+}
+.meeting-notes .preferences .preferences-head .detail-back { background:none; color:inherit; }
+.meeting-notes .preferences .preferences-head .detail-back:enabled:hover { background:#ffffff20; color:white }
+.preferences .preferences-head button:focus-visible { outline:2px solid #9af4de; outline-offset:2px }
+.meeting-notes .preferences :is(.dense-section,.pref-box,.connection-dense) {
+  background:white; border:1px solid var(--line); padding:var(--box-pad);
+  border-radius:var(--card-radius); margin:0; min-width:0; color:var(--ink);
+}
+.preferences .pref-section-title {
+  display:flex; align-items:center; justify-content:space-between; gap:7px; margin:0 0 5px;
+}
+.meeting-notes .preferences .pref-section-title h2 {
+  display:flex; align-items:center; gap:var(--action-gap); margin:0; font:var(--section-font);
+  color:var(--ink); letter-spacing:-.012em;
+}
+.preferences .pref-section-title svg { color:var(--teal) }
+.meeting-notes .preferences .window-preference {
+  display:flex; flex-direction:row; align-items:center; gap:var(--action-gap); margin:0 3px 0 auto; padding:4px;
+  color:#eef9ff; font:500 12px/1.2 var(--workspace-text-font); border-radius:6px;
+}
+.preferences .window-preference svg { display:none }
+.meeting-notes .preferences .window-preference input[type=checkbox] { flex:none; background:#6d8496 }
+.meeting-notes .preferences .window-preference input[type=checkbox]:checked { background:#059c8e }
+.meeting-notes .preferences .window-preference:has(:enabled):hover { cursor:pointer; background:#ffffff20 }
+.meeting-notes .preferences .window-preference input:focus-visible { outline:2px solid white; outline-offset:2px }
+@container (max-width:375px) {
+  .meeting-notes .preferences .window-preference { font-size:11px; margin-right:0; padding-inline:1px }
+}
+@container (max-width:332px) {
+  .preferences .window-preference span { display:none }
+  .preferences .window-preference svg { display:block }
+}
+.meeting-notes .preferences .dense-row {
+  display:grid; grid-template-columns:minmax(0,1fr) 47%; align-items:center;
+  gap:var(--content-gap); padding:3px 0; min-height:var(--row); margin:0; font:var(--label-font);
+}
+.meeting-notes .preferences .dense-row:has(input[type=checkbox]) { grid-template-columns:minmax(0,1fr) auto }
+.meeting-notes .preferences .dense-row:has(input[type=checkbox]:enabled):hover { color:var(--teal); cursor:pointer }
+.meeting-notes .preferences :is(input:not([type=checkbox]),select,textarea) {
+  display:block; min-width:0; width:100%; margin:0; height:auto; min-height:30px; padding:4px 6px;
+  border:1px solid #cbdbe3; background:white; color:var(--ink); border-radius:var(--control-radius);
+  font:var(--label-font);
+}
+.meeting-notes .preferences :is(select,input,textarea):enabled:hover { border-color:var(--teal) }
+.meeting-notes .preferences :is(select,input,textarea):disabled { opacity:.76; cursor:default }
+.meeting-notes .preferences hr { height:1px; border:0; background:var(--line); margin:5px 0 }
+.meeting-notes .preferences input[type=checkbox] {
+  appearance:none; width:32px; height:19px; padding:3px; border:none; margin:0; border-radius:16px;
+  background:#8196a4; transition:background .15s;
+}
+.meeting-notes .preferences input[type=checkbox]::before {
+  content:""; display:block; width:13px; height:13px; border-radius:50%; background:white;
+  box-shadow:0 1px 2px #1a384428; transition:transform .15s;
+}
+.meeting-notes .preferences input[type=checkbox]:checked { background:#077e76 }
+.meeting-notes .preferences input[type=checkbox]:checked::before { transform:translateX(13px) }
+.meeting-notes .preferences input[type=checkbox]:indeterminate { background:#cbdbe3 }
+.meeting-notes .preferences input[type=checkbox]:indeterminate::before { transform:translateX(6px) }
+.meeting-notes .preferences button.pref-icon {
+  display:inline-flex; align-items:center; gap:4px; background:none; color:var(--teal);
+  margin:0; border:0; border-radius:var(--control-radius); padding:3px 4px; min-height:26px;
+  font:var(--control-font);
+}
+.meeting-notes .preferences button.pref-icon { min-height:29px; padding-inline:6px }
+.meeting-notes .preferences .pref-icon:enabled:hover { background:var(--tint) }
+.preferences .pref-tabs { grid-template-columns:repeat(3,1fr) }
+.preferences .pref-tabs .pending-dot {
+  background:currentColor; width:5px; height:5px; border-radius:50%; position:absolute; top:3px; right:3px;
+}
+.preferences .pref-tabs button[aria-pressed=true]:focus-visible { outline-offset:-2px; outline-color:var(--teal) }
+.meeting-notes .preferences button.text-action.pref-audio-check { margin-left:auto }
+.meeting-notes .preferences button.text-action { align-self:flex-start }
+.meeting-notes .preferences .pref-section-title .text-action { align-self:center }
+.preferences .pref-section-title .account-status { margin-left:auto; font-size:11px }
+.preferences .pref-section-title .notes-spinner { width:12px; height:12px }
+.meeting-notes .preferences .pref-section-title button[aria-disabled=true] { cursor:default; pointer-events:none }
+.preferences .pref-section-title button .account-status { padding-block:0 }
+.service-auth { display:grid; gap:var(--content-gap); min-width:0; overflow-wrap:anywhere }
+.service-auth .pref-section-title { margin:0 }
+.service-auth .service-actions { display:flex; align-items:center; gap:7px; flex-wrap:wrap }
+.service-auth small { font:var(--label-font); color:var(--muted) }
+.service-auth [role=alert] { font-size:13px; color:#914524 }
+.meeting-notes .save-feedback {
+  position:fixed; z-index:6; bottom:10px; left:50%; transform:translateX(-50%); pointer-events:none;
+  display:flex; align-items:center; gap:5px; width:max-content; max-width:90%; padding:6px 10px;
+  color:white; background:#075f5b; border-radius:var(--control-radius); font:var(--control-font);
+}
+.meeting-notes .preferences .pref-connections small {
+  display:block; margin:0; color:var(--muted); font:var(--caption-font);
+}
+.preferences .pref-storage strong { font-weight:550; text-align:right }
+.meeting-notes .preferences .pref-storage .dense-row:not(label) { min-height:29px; font-size:12px }
+.meeting-notes .preferences .pref-storage hr { margin:5px 0 }
+.meeting-notes .preferences label.pref-search { display:flex; align-items:center; position:relative; padding:0; margin:0 }
+.preferences .pref-search svg { position:absolute; top:50%; transform:translateY(-50%); left:10px; color:var(--muted); pointer-events:none }
+.meeting-notes .preferences .pref-search input.advanced-search { padding:5px 8px 5px 33px; min-height:var(--field-height); font:var(--body-font) }
+.meeting-notes .preferences button.advanced-link {
+  display:flex; align-items:center; justify-content:space-between; gap:var(--action-gap); width:100%;
+  background:none; color:var(--ink); margin:0; padding:6px 2px; min-height:32px;
+  border:0; border-radius:var(--control-radius); text-align:left; font:var(--label-font);
+}
+.preferences .advanced-link svg { color:var(--muted); width:14px }
+.meeting-notes .preferences .advanced-link + .advanced-link { border-top:1px solid var(--line) }
+.meeting-notes .preferences .advanced-link:enabled:hover { background:var(--tint); color:var(--teal) }
+.preferences fieldset.advanced-controls { border:0; margin:0; padding:0; width:100% }
+.meeting-notes .preferences .advanced-controls label.long-field { display:grid; grid-template-columns:1fr; gap:4px; padding:5px 0 }
+.preferences .advanced-controls .list-row, .preferences .advanced-controls .list-add { display:flex; align-items:center; gap:5px; margin-block:4px }
+.preferences .advanced-controls .list-actions { display:flex; flex:none }
+.preferences .advanced-controls .list-edit { width:100% }
+.preferences .advanced-controls .list-add input { flex:1 }
+.preferences .advanced-connection .account-status { justify-self:end }
+.preferences .pref-config .dense-row { overflow-wrap:anywhere }
+.preferences .pref-config .dense-row strong { text-align:right }
+.meeting-notes .preferences .settings-readonly { padding:0; margin:0; border:0 }
+.meeting-notes .preferences :is(.pref-connections,.advanced-editor) {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:inherit; width:100%;
+}
+.pref-connections > button { justify-self:start }
+.meeting-notes .preferences .pref-connections [role=alert] { font-size:12px; color:#914524; margin-top:4px }
+.meeting-notes .preferences .advanced-editor { margin:0 }
+.preferences .advanced-index { border:0; border-radius:0 }
+.meeting-notes .preferences .advanced-entry > :is(button,h3) { min-height:var(--control-height); padding:5px 3px; font:var(--control-font) }
+.meeting-notes .preferences .advanced-entry > button:enabled:hover { background:var(--tint); color:var(--teal) }
+.preferences .advanced-controls { padding:3px 1px 5px }
+.meeting-notes .preferences .advanced-controls label { margin:0; gap:var(--content-gap); font:var(--label-font) }
+.meeting-notes .preferences .advanced-controls .advanced-list { margin:0; padding:0 }
+.meeting-notes .preferences .advanced-controls .advanced-list legend { font:var(--section-font); color:var(--ink) }
+.meeting-notes .preferences input.advanced-search { font:inherit; padding:6px 9px; margin:0 }
+.preferences .pref-config { font-size:13px }
+.preferences .pref-config p { margin:5px 0 0 }
+.preferences .pref-config summary { cursor:pointer; color:var(--teal) }
+
+.preferences .pref-box { display:grid; grid-template-columns:minmax(0,1fr); gap:10px }
+.meeting-notes .pref-context .pref-section-title { margin:0; font:inherit }
+.meeting-notes .pref-context .pref-background { gap:6px }
+.meeting-notes .pref-context label.pref-section-title { font:var(--section-font); flex-direction:row }
+.pref-context .pref-box small { font-weight:400; font-size:12px; line-height:1.42; color:var(--muted) }
+.pref-context .pref-section-title small { white-space:nowrap; font-variant-numeric:tabular-nums }
+.meeting-notes .preferences.pref-context textarea { padding:var(--field-padding); font:var(--body-font); min-height:var(--field-height); resize:vertical }
+.meeting-notes .pref-context .pref-background textarea { min-height:80px }
+.pref-context .pref-add { display:flex; align-items:flex-start; gap:6px }
+.meeting-notes .pref-context .pref-add textarea { min-height:var(--field-height); resize:none; field-sizing:content; max-height:112px }
+.meeting-notes .pref-context .pref-tags button {
+  display:inline-flex; align-items:center; justify-content:center; gap:var(--action-gap); padding:5px 9px;
+  margin:0; min-height:33px; color:var(--teal); background:var(--tint); border:0; border-radius:var(--control-radius);
+  flex:none; font:var(--control-font);
+}
+.meeting-notes .pref-context .pref-add button { flex:none }
+.meeting-notes .pref-context .pref-tags {
+  list-style:none; display:flex; flex-wrap:wrap; gap:var(--action-gap); padding:0; margin:0;
+}
+.meeting-notes .pref-context .pref-tags li {
+  display:inline-flex; align-items:center; gap:2px; padding:3px 4px 3px 9px; margin:0;
+  max-width:100%; border-radius:6px; background:var(--tint); color:var(--teal); font-weight:500; font-size:13px;
+}
+.meeting-notes .pref-context .pref-tags button { padding:2px 3px; min-height:22px; background:none }
+.meeting-notes .pref-context :is(.pref-add,.pref-tags) button:enabled:hover { background:#c5e8e4 }
+.pref-context .pref-tags svg { width:13px; height:13px }
+.preferences .pref-info {
+  display:flex; gap:9px; padding:9px 11px; align-items:flex-start;
+  border-radius:8px; background:var(--tint); color:var(--teal); font-size:12px;
+}
+.meeting-notes .onenote-page .destination-meeting { display:grid; gap:2px; padding:0 2px }
+.destination-meeting > div { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; color:var(--muted); font:var(--label-font) }
+.destination-meeting strong { font:var(--section-font) }
+.meeting-notes .onenote-page .destination-contents { display:grid; gap:2px; font:var(--label-font); color:var(--muted) }
+.destination-contents strong { color:var(--teal); font-weight:600 }
+.onenote-page .destination-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr)); gap:var(--content-gap) }
+.meeting-notes .onenote-page .pref-section-title { margin:0; flex-wrap:wrap }
+.meeting-notes .onenote-page .dense-row { border-top:1px solid var(--line); padding-top:7px; margin:0 }
+.meeting-notes .onenote-page .keep-local { margin-left:auto; font:var(--shortcut-font) }
+.meeting-notes .onenote-page .detail-navigation { flex-wrap:wrap }
+.meeting-notes .onenote-page .detail-navigation .primary { margin-left:auto }
+.meeting-notes .onenote-page .detail-navigation .primary svg { display:none }
+.meeting-notes .onenote-page .destination-suggestion { font:var(--caption-font); color:var(--muted); margin:0 }
+.meeting-notes .pref-context :is(.notes-error,.copy-success) { margin:0; font-size:13px }
+@media (min-width:396px) and (min-height:591px) and (max-height:649px) {
+  .meeting-notes .preferences { --box-pad:10px; --pad:12px; gap:9px }
+  .preferences .preferences-head { margin-bottom:0 }
+  .meeting-notes .reference-settings.preferences { --row:31px; --box-pad:9px; gap:8px }
+  .meeting-notes .reference-settings.preferences .dense-section { padding-inline:12px }
+  .meeting-notes .reference-settings.preferences .dense-row { padding-block:2px }
+  .meeting-notes .reference-settings.preferences .pref-section-title { margin-bottom:3px }
+}
+@media (min-width:396px) and (min-height:608px) and (max-height:649px) {
+  .meeting-notes .reference-settings.preferences { gap:10px }
+}
+@media (max-width:395px), (max-height:590px) {
+  .meeting-notes .preferences { --pad:10px; --box-pad:9px; --row:28px; gap:var(--content-gap); font-size:13px }
+  .meeting-notes .preferences .pref-section-title { margin-bottom:3px }
+  .preferences .preferences-head { padding-block:8px; gap:var(--action-gap); margin-bottom:0 }
+  .meeting-notes .preferences .dense-row { padding-block:1px }
+  .meeting-notes .preferences .dense-row :is(input:not([type=checkbox]),select) { min-height:25px; padding:2px 5px }
+  .meeting-notes .preferences .pref-tabs button { font-size:11.5px }
+}
+@media (max-height:525px) {
+  .meeting-notes .preferences { --pad:8px; --box-pad:7px; --row:25px; gap:6px }
+  .preferences .preferences-head { gap:5px; padding-block:6px }
+  .meeting-notes .preferences .pref-section-title { margin-bottom:2px }
+  .meeting-notes .preferences .dense-row { padding-block:1px }
+  .meeting-notes .preferences .dense-row :is(input:not([type=checkbox]),select) { min-height:23px; padding-block:1px }
+  .meeting-notes .preferences hr { margin:3px 0 }
+  .meeting-notes .preferences button.pref-icon { min-height:23px; padding-block:2px }
+  .meeting-notes .pref-context .pref-box { gap:5px }
+  .meeting-notes .pref-context .pref-tags li { font-size:12px; padding:2px 3px 2px 6px }
+  .meeting-notes .pref-context .pref-tags { gap:4px }
+  .meeting-notes .preferences .pref-info { padding:7px 9px }
+  .meeting-notes .pref-context .pref-background textarea { min-height:68px }
+}
+@media (max-width:335px) {
+  .meeting-notes .recorder-navigation > button { padding-inline:3px }
+  .meeting-notes .recorder-navigation .language-toggle { padding-inline:3px; gap:2px }
+}
+@container (max-width:330px) {
+  .meeting-notes .preferences .pref-tabs button { font-size:11px; padding-inline:1px }
+  .meeting-notes .preferences .dense-row { grid-template-columns:minmax(0,1fr) 50%; gap:5px }
+}
+@media (forced-colors:active) {
+  .meeting-notes .preferences .pref-tabs button[aria-pressed=true] { outline:2px solid Highlight; outline-offset:-2px }
+  .meeting-notes .preferences input[type=checkbox] { appearance:auto }
+  .meeting-notes .preferences input[type=checkbox]::before { display:none }
+}

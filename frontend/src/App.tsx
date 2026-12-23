@@ -1,3 +1,4 @@
+import { Button } from './Controls'
 import { useEffect, useMemo, useRef, useState, useReducer, type ReactNode } from 'react'
 import { useMeetingState, useElapsedSeconds, type JobInfo, type MeetingCandidate } from './hooks'
 import { SettingsPanel } from './Settings'
@@ -384,11 +385,11 @@ export default function App() {
               {TARGETS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
           </label>
-          <button className="ghost" onClick={openFind}>Find</button>
-          <button className="ghost" onClick={() => navigator.clipboard?.writeText(display)}>Copy</button>
-          <button className="ghost live-toggle" aria-pressed={liveOn} onClick={toggleLiveTranscript}>
+          <Button compact onClick={openFind}>Find</Button>
+          <Button compact onClick={() => navigator.clipboard?.writeText(display)}>Copy</Button>
+          <Button compact className="live-toggle" aria-pressed={liveOn} onClick={toggleLiveTranscript}>
             {liveOn ? 'Live on' : 'Start live'}
-          </button>
+          </Button>
         </div>
       </div>
       {findOpen && (
@@ -408,9 +409,9 @@ export default function App() {
           <span className="find-count">
             {findNeedle ? `${findPosition}/${highlightedLive.count}` : ''}
           </span>
-          <button className="ghost" onClick={() => moveFind(-1)} disabled={!highlightedLive.count}>Prev</button>
-          <button className="ghost" onClick={() => moveFind(1)} disabled={!highlightedLive.count}>Next</button>
-          <button className="ghost" onClick={() => setFindOpen(false)}>x</button>
+          <Button onClick={() => moveFind(-1)} disabled={!highlightedLive.count}>Prev</Button>
+          <Button onClick={() => moveFind(1)} disabled={!highlightedLive.count}>Next</Button>
+          <Button onClick={() => setFindOpen(false)}>x</Button>
         </div>
       )}
       <div className="live" ref={liveRef} onScroll={onLiveScroll}>{display ? highlightedLive.nodes : <span className="muted">{active ? (liveOn ? 'Listening for speech…' : 'Live transcript is stopped.') : 'No live transcript yet.'}</span>}</div>
@@ -449,7 +450,7 @@ export default function App() {
             <span className="state-pill">Attention</span>
             <h1>Sign in required</h1>
             <p>Microsoft sign-in is needed to detect meetings.</p>
-            <button className="primary" onClick={signIn}>Sign in</button>
+            <Button variant="primary" onClick={signIn}>Sign in</Button>
           </div>
         ) : (
           <>
@@ -494,7 +495,7 @@ export default function App() {
             <span>{stopSuggestion.detail}</span>
           </div>
           <div className="prompt-actions">
-            <button className="ghost" onClick={keepRecording}>Keep recording</button>
+            <Button onClick={keepRecording}>Keep recording</Button>
             <button className="rec-btn stop" onClick={stopRec}>Stop</button>
           </div>
         </section>
@@ -521,7 +522,7 @@ export default function App() {
             )}
           </div>
           <div className="prompt-actions">
-            <button className="ghost" onClick={() => setMeetingCandidate('reject')}>Ad-hoc</button>
+            <Button onClick={() => setMeetingCandidate('reject')}>Ad-hoc</Button>
           </div>
         </section>
       )}
@@ -538,7 +539,7 @@ export default function App() {
       <section className="prompt">
         <div className="prompt-copy"><strong>{notesEnabled ? 'Meeting-Notizen' : 'Meeting-Notizen testen'}</strong>
           <span>{notesError || (notesEnabled ? 'Notizen und Aufgaben werden automatisch gespeichert.' : 'Azure Mix und bearbeitbare Ergebnisse')}</span></div>
-        <button className="ghost" onClick={() => fetch('/api/notes/show', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })}>Öffnen{notesCount ? ` (${notesCount})` : ''}</button>
+        <Button onClick={() => fetch('/api/notes/show', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })}>Öffnen{notesCount ? ` (${notesCount})` : ''}</Button>
       </section>
       <section className="quick-actions">
         <div className="action-group docs-group" aria-label="Documentation actions">

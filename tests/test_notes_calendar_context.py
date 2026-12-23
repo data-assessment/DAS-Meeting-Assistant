@@ -157,3 +157,82 @@ def test_calendar_refresh_available_without_task_and_rejects_cross_origin(notes,
     assert client.post(route, json={}, headers={'Origin': 'https://example.org'}).status_code == 403
     assert not calls
     assert client.post(route, json={}).json()['ok'] and calls
+
+
+def test_early_recording_requires_explicit_choice_outside_start_window(notes, calendar, monkeypatch):
+    import app
+    from fastapi.testclient import TestClient
+    review = start(notes)
+    review.started = '2026-09-15T10:45:00+02:00'
+    review.ended = '2026-09-15T12:00:00+02:00'
+    after = attendance.CalendarCandidate('', 'Later', '2026-09-15T10:00:00Z', '2026-09-15T11:00:00Z', '', [])
+    monkeypatch.setattr(np, 'resolve_people', RESOLVE)
+    monkeypatch.setattr(attendance, 'list_calendar_candidates', lambda *args, **kw: [calendar, after])
+    assert not RESOLVE(dt.datetime.fromisoformat(review.started)).selected
+    client = TestClient(app.api)
+    route = f'/api/notes/{review.id}/calendar-refresh?wholeRecording=true'
+    data = client.post(route, json={}).json()
+    assert data['ok'] and [c['title'] for c in data['candidates']] == [calendar.subject]
+    assert 'people' not in data['candidates'][0]
+    assert not review.calendar_selected and not review.calendar_candidates
+    np.select_calendar(notes, review, data['candidates'][0]['id'])
+    assert np.calendar_context(review)['title'] == calendar.subject
+    assert not review.calendar_choices
+    review.onenote['status'] = 'saved'
+    assert not client.post(route, json={}).json()['ok']
+
+
+def test_recording_lookup_after_calendar_connect_replaces_only_on_choice(notes, calendar, monkeypatch):
+    import app
+    from fastapi.testclient import TestClient
+    from engine import graph_auth
+    review = start(notes)
+    review.started = '2026-09-15T08:30:00Z'
+    review.ended = '2026-09-15T10:00:00Z'
+    review.calendar_selected = 'previous'
+    review.calendar_access_needed = True
+    review.people = [np.person('Previous', 'old@example.org', 'calendar'), np.person('Caller', '', 'call')]
+    monkeypatch.setattr(graph_auth, 'get_token_for_scopes', lambda *args, **kw: 'placeholder')
+    monkeypatch.setattr(np, 'resolve_people', RESOLVE)
+    monkeypatch.setattr(attendance, 'list_calendar_candidates', lambda *args, **kw: [calendar])
+    client = TestClient(app.api)
+    base = f'/api/notes/{review.id}/calendar-'
+    data = client.post(base + 'connect?wholeRecording=true', json={}).json()
+    assert data['ok'] and review.calendar_selected == 'previous'
+    choice = {'id': data['candidates'][0]['id']}
+    assert not client.post(base + 'select', json=choice).json()['ok']
+    assert client.post(base + 'select', json={**choice, 'replace':'previous'}).json()['ok']
+    assert {p['name'] for p in review.people} == {'Caller', 'Robin'}
+    assert not review.calendar_access_needed
+    assert review.started == '2026-09-15T08:30:00Z' and review.ended == '2026-09-15T10:00:00Z'
+
+
+def test_moved_meeting_can_be_linked_from_the_surrounding_week(notes, calendar, monkeypatch):
+    import app
+    from fastapi.testclient import TestClient
+    review = start(notes)
+    review.started = '2026-09-15T14:06:00+02:00'
+    review.ended = '2026-09-15T14:07:00+02:00'
+    events = [attendance.CalendarCandidate('', title, f'2026-09-{day}T09:00:00Z', f'2026-09-{day}T10:00:00Z', 'Host', [])
+              for title, day in (('Far', 10), ('Outside', 25), ('Moved', 16))]
+    windows = []
+
+    def calendar_view(headers, begin, end, **_):
+        windows.append((begin, end))
+        at = dt.datetime.fromisoformat
+        return [e for e in events if begin < at(e.end) and at(e.start) < end]
+    monkeypatch.setattr(np, 'resolve_people', RESOLVE)
+    monkeypatch.setattr(attendance, 'list_calendar_candidates', calendar_view)
+    route = f'/api/notes/{review.id}/calendar-'
+    client = TestClient(app.api)
+    data = client.post(route + 'refresh?wholeRecording=true', json={}).json()
+    assert data['nearby'] and [c['title'] for c in data['candidates']] == ['Moved', 'Far']
+    assert len(windows) == 2 and windows[1][1] - windows[1][0] > dt.timedelta(days=14)
+    assert not review.calendar_selected, 'Never linked without a choice'
+    assert client.post(route + 'select', json={'id': data['candidates'][0]['id']}).json()['ok']
+    assert np.calendar_context(review)['title'] == 'Moved'
+    # A meeting at the recorded time always wins; the wider search is then not needed.
+    windows.clear()
+    events.append(attendance.CalendarCandidate('', 'Now', '2026-09-15T12:00:00Z', '2026-09-15T13:00:00Z', 'Host', []))
+    data = client.post(route + 'refresh?wholeRecording=true', json={}).json()
+    assert not data['nearby'] and [c['title'] for c in data['candidates']] == ['Now'] and len(windows) == 1

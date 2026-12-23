@@ -1,45 +1,133 @@
+import { Button } from './Controls'
 import { useEffect, useRef, useState } from 'react'
-import { NotesTasks, type Draft, type Person, type Task } from './NotesTasks'
-import { t } from './i18n'
+import type { MeetingStamp } from './BriefingEditor'
+import { TaskEditor, type Draft, type Person, type Task } from './NotesTasks'
+import { t, uiLocale } from './i18n'
+import { AtlasIcon } from './AtlasIcon'
 
-export function ProtocolTasks({ draft, people, editable, change, sources, completed=[], onComplete, completionLocked }: {
-  completed?: string[]; onComplete?:(id:string,done:boolean)=>void; completionLocked?:boolean;
-  draft: Draft; people: Person[]; editable: boolean;
-  change: (update: (draft: Draft) => Draft) => void; sources?: (id: string) => void
-}) {
-  const [expanded, setExpanded] = useState(draft.tasks[0]?.id)
-  const [editing, setEditing] = useState<string | null>(null)
+type Props = {
+  meeting: MeetingStamp
+  draft: Draft; people: Person[]; editable: boolean
+  change: (update: (draft: Draft) => Draft) => void
+  completed: string[]; onComplete: (id:string,done:boolean)=>void; completionLocked:boolean
+  addTask: (title:string) => void; addingDisabled: boolean
+  refreshPeople?: () => void; connectPeople?: () => void; peopleNote: string
+}
+
+type Editor = {kind:'add'|'people'} | {kind:'edit'|'due'; id:string; newOwner?:boolean}
+
+function dueLabel(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value))
+    ? new Date(value+'T12:00:00').toLocaleDateString(uiLocale(),{day:'numeric', month:'short',year:'numeric'})
+    : value || t('protocol.due')
+}
+
+export function ProtocolTasks({meeting,draft,people,editable,change,completed,onComplete,completionLocked,
+  addTask,addingDisabled,refreshPeople,connectPeople,peopleNote}: Props) {
+  const [editor,setEditor] = useState<Editor | null>(null)
+  const [value,setValue] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
-  const persons = [...new Map([...people, ...draft.people].map(p => [p.id, p])).values()]
-  const patch = (id: string, value: Partial<Task>) => change(d => ({ ...d, tasks: d.tasks.map(task => task.id === id ? { ...task, ...value } : task) }))
-  useEffect(() => { if (editing) dialog.current?.showModal(); else dialog.current?.close() }, [editing])
-  const owner = (task: Task, index: number) => <label>{t('tasks.owner.label')}<select aria-label={t('tasks.owner.ariaLabel', { number: index + 1 })} disabled={!editable} value={task.ownerId || task.owner || ''} onChange={e => {
-    if (e.target.value === '__edit') { setEditing(task.id); return }
-    const person = persons.find(p => p.id === e.target.value)
-    patch(task.id, { ownerId: person?.id || '', owner: person?.name || '' })
-  }}>
-    <option value="">{t('protocol.ownerOpen')}</option>
-    {persons.map(person => <option key={person.id} value={person.id}>{person.name}{persons.filter(other => other.name === person.name).length > 1 && person.email ? ' · ' + person.email : ''}</option>)}
-    {task.owner && !persons.some(p => p.id === task.ownerId) && <option value={task.owner}>{task.owner}</option>}
-    <option value="__edit">{t('tasks.owner.addAnother')}</option>
-  </select></label>
+  const active = editor && 'id' in editor ? draft.tasks.find(task=>task.id===editor.id) : undefined
+  useEffect(()=>{
+    if(editor && editor.kind!=='edit') dialog.current?.showModal()
+    else dialog.current?.close()
+  },[editor])
+  const persons = [...new Map([...people,...draft.people].map(p=>[p.id,p])).values()]
+  function patch(id:string, fields:Partial<Task>) {
+    change(d=>({...d, tasks:d.tasks.map(row=>row.id===id?{...row,...fields}:row)}))
+  }
+  function assign(id:string, key:string) {
+    if(key==='__edit') return setEditor({kind:'edit',id,newOwner:true})
+    if(key==='__refresh') return setEditor({kind:'people'})
+    const person = persons.find(p=>p.id===key)
+    patch(id,{ownerId:person?.id || '',owner:person?.name || ''})
+  }
+  const included = draft.tasks.filter(task=>task.included!==false)
+  const doneCount = included.filter(task=>completed.includes(task.id)).length
+  const full = draft.tasks.length>=40
+  const close = () => setEditor(null)
+  const doneButton = <Button variant="primary" onClick={close}>{t('protocol.done')}</Button>
   return <>
+    <div className="brief-progress">
+      <div role="status">
+        <progress value={doneCount} max={included.length||1} aria-label={t('protocol.tasks')}/>
+        {t('briefing.progress',{done:doneCount,count:included.length})}
+      </div>
+      {editable && <Button variant="text" disabled={addingDisabled || full} title={full?t('briefing.limit'):undefined}
+        onClick={()=>{setValue('');setEditor({kind:'add'})}}><AtlasIcon name="add"/>{t('briefing.add')}</Button>}
+    </div>
+    {full && <p className="quiet">{t('briefing.limit')}</p>}
     {[false,true].map(done=>{
-      const group=draft.tasks.map((task,index)=>({task,index})).filter(({task})=>completed.includes(task.id)===done)
+      const group = draft.tasks.map((task,index)=>({task,index})).filter(({task})=>completed.includes(task.id)===done)
       if(!group.length)return null
-      return <section className="follow-task-group" key={String(done)}><h3>{t(done?'follow.done':'follow.open')}</h3>{group.map(({task,index}) => <div className={'review-task' + (task.included === false ? ' task-excluded' : '')} key={task.id}>
-      <div className="check"><input type="checkbox" aria-label={t(done?'follow.reopen':'follow.complete')+' · '+task.title} checked={done} disabled={completionLocked||!onComplete} onChange={e=>onComplete?.(task.id,e.target.checked)}/><button className="protocol-task-title" aria-label={t('tasks.task.edit', { number: index + 1 }) + ': ' + task.title} onClick={() => setEditing(task.id)}>{task.title}</button></div>
-      {expanded === task.id ? <><div className="form-grid">{owner(task, index)}<label>{t('protocol.due')}<input aria-label={t('tasks.task.due') + ': ' + task.title} placeholder={t('protocol.noDue')} disabled={!editable} maxLength={100} value={task.due} onChange={e => patch(task.id, { due: e.target.value })} /></label></div>{sources && <button className="text-action" onClick={() => sources(task.id)}>{t('protocol.source')}</button>}</>
-        : !task.owner ? owner(task, index) : <button className="protocol-task-metadata" onClick={() => setExpanded(task.id)}><p>{`${task.owner} · ${task.due || t('protocol.dueOpen')}`}</p></button>}
-      {task.suggested === false && <p>{t('tasks.task.noLongerSuggested')}</p>}
-    </div>)}</section>})}
-    <dialog ref={dialog} className="protocol-task-dialog" onCancel={() => setEditing(null)} onClose={() => setEditing(null)}>
-      <h2>{t('protocol.tasks')}</h2>
-      {editing && <NotesTasks draft={{ ...draft, tasks: draft.tasks.filter(task => task.id === editing) }} people={people} peopleNote="" editable={editable} expanded change={update => change(current => {
-        const updated = update({ ...current, tasks: current.tasks.filter(task => task.id === editing) })
-        return { ...current, people: updated.people, tasks: current.tasks.map(task => updated.tasks.find(value => value.id === task.id) || task) }
-      })} sources={sources && (id => { setEditing(null); sources(id) })} />}
-      <button className="action" onClick={() => setEditing(null)}>{t('protocol.done')}</button>
+      return <section className="follow-task-group" key={String(done)}>
+        {done && <h3>{t('follow.done')}</h3>}
+        {group.map(({task,index})=>{
+          const ownerLabel = t('tasks.owner.ariaLabel',{number:index+1})
+          const known = persons.find(p=>p.id===task.ownerId)
+          return <div key={task.id} className={'brief-task'+(done?' is-done':'')+(task.included===false?' task-excluded':'')}>
+            <input type="checkbox" aria-label={t(done?'follow.reopen':'follow.complete')+' · '+task.title}
+              checked={done} disabled={completionLocked} onChange={e=>onComplete(task.id,e.target.checked)}/>
+            <button className="protocol-task-title" aria-label={t('tasks.task.edit',{number:index+1})+': '+task.title}
+              onClick={()=>setEditor({kind:'edit',id:task.id})}>{task.title || t('tasks.inline.describeTask')}</button>
+            <div className="brief-fields">
+              <label className="brief-owner" title={ownerLabel}>
+                <AtlasIcon name="assign"/><span>{task.owner || t('briefing.assign')}</span>
+                <select aria-label={ownerLabel} disabled={!editable} value={known?.id || (task.owner?'__retained':'')}
+                  onChange={e=>assign(task.id,e.target.value)}>
+                  <option value="">{t('protocol.ownerOpen')}</option>
+                  {task.owner && !known && <option value="__retained" disabled>{task.owner}</option>}
+                  <option value="__edit">{t('tasks.owner.addAnother')}</option>
+                  {refreshPeople && <option value="__refresh">{t('briefing.refresh')}…</option>}
+                  {persons.map(person=><option key={person.id} value={person.id}>{person.name}
+                    {persons.some(other=>other.id!==person.id&&other.name===person.name)?' · '+person.email:''}</option>)}
+                </select>
+              </label>
+              <button disabled={!editable} aria-label={t('tasks.task.due')+' · '+task.title}
+                onClick={()=>{setValue(task.due);setEditor({kind:'due',id:task.id})}}>
+                <AtlasIcon name="calendar"/>{dueLabel(task.due)}
+              </button>
+            </div>
+            {task.included===false && <p>{t('briefing.exclude')}</p>}
+            {task.suggested===false && <p>{t('tasks.task.noLongerSuggested')}</p>}
+          </div>
+        })}
+      </section>
+    })}
+    {editor?.kind==='edit' && active && <TaskEditor key={active.id} task={active} people={persons}
+      number={draft.tasks.indexOf(active)+1} meeting={meeting} newOwner={editor.newOwner}
+      locked={addingDisabled} editable={editable} close={close} change={change}/>}
+    <dialog ref={dialog} className="protocol-task-dialog" onClose={close} onCancel={close}>
+      {editor?.kind==='people' && <>
+        <div className="section-title"><h2>{t('briefing.refresh')}</h2>{doneButton}</div>
+        <p>{t('briefing.suggestions')}</p>
+        <Button disabled={addingDisabled} onClick={()=>{close();refreshPeople?.()}}>{t('briefing.refresh')}</Button>
+        {peopleNote && <p>{peopleNote}</p>}
+        {connectPeople && <><p>{t('meeting.tasks.peopleAccessHint')}</p>
+          <Button disabled={addingDisabled} onClick={()=>{close();connectPeople()}}>{t('meeting.tasks.connectPeople')}</Button></>}
+      </>}
+      {(editor?.kind==='add'||editor?.kind==='due') && <form className="brief-form" onSubmit={e=>{
+        e.preventDefault()
+        if(!editable || addingDisabled)return
+        if(editor.kind==='add'){
+          if(full || !value.trim())return
+          addTask(value.trim())
+        }else if(active)patch(active.id,{due:value.trim()})
+        close()
+      }}>
+        <h2>{t(editor.kind==='add'?'briefing.add':'protocol.due')}</h2>
+        {editor.kind==='add'
+          ? <textarea aria-label={t('briefing.taskTitle')} required rows={3} maxLength={1000} value={value} onChange={e=>setValue(e.target.value)}/>
+          : <>
+            <p>{active?.title}</p>
+            <label>{t('briefing.date')}<input type="date" value={/^\d{4}-\d{2}-\d{2}$/.test(value)?value:''} onChange={e=>setValue(e.target.value)}/></label>
+            <input aria-label={t('protocol.due')} maxLength={100} value={value} placeholder={t('protocol.noDue')} onChange={e=>setValue(e.target.value)}/>
+          </>}
+        <div className="actions">
+          <Button type="button" onClick={close}>{t('common.cancel')}</Button>
+          <Button variant="primary" type="submit" disabled={!editable||addingDisabled||(editor.kind==='add'&&(!value.trim()||full))}>{t('rename.save')}</Button>
+        </div>
+      </form>}
     </dialog>
   </>
 }

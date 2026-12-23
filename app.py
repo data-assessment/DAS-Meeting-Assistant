@@ -28,7 +28,7 @@ from contextlib import asynccontextmanager
 import pystray
 import uvicorn
 import webview
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import Body, FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageDraw
@@ -37,7 +37,10 @@ import config
 import paths
 from engine import choice_memory, graph_auth, settings_store, suggest
 from engine.meeting import write_transcript
-from engine.meeting_notes import Notes
+from engine.meeting_notes import KNOWN_SCHEMAS, Notes
+from engine.protocol_move import open_folder
+from engine.recording_alerts import RecordingAlerts
+from engine.local_access import LocalAccess
 from engine.local_ui import LocalUI, StartupError, INSTANCE_HEADER, validate_assets
 from engine import notes_i18n
 from engine.notes_i18n import t
@@ -49,7 +52,7 @@ PRESENCE_ACTIVE_TRIGGER = "presence active"
 TEAMS_TRANSCRIPT_SOURCE = "Teams transcript"
 APP_DISPLAY_NAME = paths.current_profile().display_name
 # Logical pixels: the default visible frame includes the title bar.
-NOTES_DEFAULT_VISIBLE_SIZE = (368, 512)
+NOTES_DEFAULT_VISIBLE_SIZE = (368, 576)
 NOTES_COMPACT_WIDTH = 380
 
 _SINGLE_INSTANCE_MUTEX = "Local\\VoiceTranscriber." + paths.current_profile().data_namespace + ".SingleInstance"
@@ -93,6 +96,7 @@ class AppState:
         self.transcript_window = None         # separate live transcript window
         self.docs_window = None               # separate documentation window
         self.notes_window = None
+        self.notes_on_top = True
         self.notes_visible = False
         self.notes_view = "meeting"
         self.notes_view_request = 0
@@ -105,6 +109,9 @@ class AppState:
         self.notes_size = None
         self.notes_content_height = NOTES_DEFAULT_VISIBLE_SIZE[1] - 48
         self.notes_starting = False
+        self.choose_preparation = False
+        self.preparations_checked = 0.0
+        self.choose_manual = False            # chooser opened by the user, not by presence
         self.recorder = None                  # engine.audio.MeetingRecorder while active
         self.background_transcription = None  # rolling batch STT session while active
         self.meeting_detected = False
@@ -150,10 +157,22 @@ def _ui_language(data: dict) -> str:
     return "de" if existing else notes_i18n.system_language()
 
 
+def _another_instance() -> bool:
+    """Whether this app is already open; its files must then stay where they are."""
+    if os.name != "nt":
+        return False
+    kernel32 = ctypes.windll.kernel32
+    kernel32.OpenMutexW.restype = wintypes.HANDLE
+    handle = kernel32.OpenMutexW(0x00100000, False, _SINGLE_INSTANCE_MUTEX)  # SYNCHRONIZE
+    if handle:
+        kernel32.CloseHandle(wintypes.HANDLE(handle))
+    return bool(handle)
+
+
 STATE = AppState()
 # Before Notes loads the history, so its messages are already in the app language.
 notes_i18n.set_language(_ui_language(settings_store.load()))
-NOTES = Notes(os.path.join(paths.data_dir(), "Meeting-Notizen"))
+NOTES = Notes(open_folder(paths.data_dir(), KNOWN_SCHEMAS, _another_instance))
 _NOTES_WINDOW_LOCK = threading.RLock()
 
 
@@ -202,7 +221,7 @@ def state_payload() -> dict:
         "type": "state",
         "notesEnabled": NOTES.enabled,
         "notesError": notes_i18n.localize(NOTES.error),
-        "notesCount": len(NOTES.reviews),
+        "notesCount": len(NOTES.visible),
         "active": STATE.active,
         "title": STATE.title,
         "startedAt": STATE.started_at.isoformat() if STATE.started_at else None,
@@ -432,6 +451,7 @@ def _persistable_settings() -> dict:
         "meeting_notes_options": {k: v for k, v in NOTES.options.items() if not k.endswith("Key")},
         "ui_language": notes_i18n.app_language(),
         "notes_mini": STATE.notes_mini,
+        "notes_on_top": STATE.notes_on_top,
         "live_on": STATE.live_on,
         "auto_start": STATE.auto_start,
         "win_w": STATE.win_w,
@@ -456,6 +476,8 @@ def _apply_settings(data: dict) -> None:
             NOTES.enabled = data["meeting_notes_enabled"]  # never fall back to file recording
     if type(data.get("notes_mini")) is bool:
         STATE.notes_mini = data["notes_mini"]
+    if type(data.get("notes_on_top")) is bool:
+        STATE.notes_on_top = data["notes_on_top"]
     NOTES.set_ui_language(_ui_language(data))
     NOTES.load_credentials()
     if isinstance(data.get("live_on"), bool):
@@ -918,8 +940,8 @@ async def _set_health(state: str, detail: str = "") -> None:
     if state == "auth":
         # Grab attention: a background browser is easy to miss, so surface it.
         _show_window()
-        if not NOTES.enabled:
-            _tray_notify("Sign-in required", f"Open {APP_DISPLAY_NAME} and click Sign in.")
+        if not NOTES.enabled or STATE.auto_start:
+            _tray_notify(APP_DISPLAY_NAME, t("tray.alerts.signIn"))
     await broadcast()
 
 
@@ -940,6 +962,8 @@ async def _begin_meeting(
     manual: bool = False,
     trigger: str = PRESENCE_ACTIVE_TRIGGER,
     keep_meeting_mapping: bool = False,
+    plan=None,
+    unscheduled: bool = False,
 ) -> None:
     """Start a recording (auto from presence, or manual from the UI). The title is a
     placeholder during recording; the real Teams meeting subject (if any) replaces it
@@ -965,11 +989,35 @@ async def _begin_meeting(
             return
         if NOTES.setup_busy:
             return
+        # Neither presence nor the Start button says which call is active. Ask before
+        # opening the microphone whenever a preparation could apply. Only an explicit answer continues without one.
+        planner = NOTES.planner.load()
+        if plan is None and not unscheduled:
+            if planner.needs_choice():
+                by_user = manual or keep_meeting_mapping
+                if by_user or not STATE.choose_preparation:
+                    STATE.choose_preparation = True
+                    STATE.choose_manual = by_user
+                    if not by_user:
+                        _tray_notify(APP_DISPLAY_NAME, t("tray.alerts.choose"))
+                        STATE.meeting_detected = True
+                        STATE.detected_at = datetime.datetime.now()
+                    STATE.notes_mini = True
+                    _show_notes_window(activate=True)
+                    await broadcast()
+                return
+            plan = planner.next
         STATE.notes_starting = True
         try:
             from engine.speech.capture import devices
+            await asyncio.to_thread(NOTES.audio_preview.stop)
             selection = await asyncio.to_thread(devices)
-            review = await asyncio.to_thread(NOTES.start, title, datetime.datetime.now().isoformat(), selection)
+            kwargs = {"plan": plan} if plan else {}
+            if unscheduled and planner.due():
+                # The user chose a different call. Background Outlook matching
+                # must not silently relink the invitation they just declined.
+                kwargs["unscheduled"] = True
+            review = await asyncio.to_thread(NOTES.start, title, datetime.datetime.now().isoformat(), selection, **kwargs)
             from engine.notes_calls import schedule_people
             schedule_people(NOTES, review)
         except Exception:
@@ -982,6 +1030,7 @@ async def _begin_meeting(
             STATE.notes_starting = False
     if not keep_meeting_mapping:
         _reset_meeting_mapping()
+    STATE.choose_preparation = STATE.choose_manual = False
     STATE.active = True
     STATE.started_at = datetime.datetime.now()
     STATE.title = title
@@ -1086,17 +1135,64 @@ async def _finish_notes(review) -> None:
     await broadcast()
 
 
+_ALERTS = RecordingAlerts(lambda title, message: _tray_notify(title, message))
+
+
 async def _notes_watchdog() -> None:
     while True:
-        NOTES.tick(_own_domains())
-        if NOTES.current and NOTES.current.session.finished.is_set() and STATE.active:
-            STATE.autostart_suppressed = True
-            await _end_meeting("Audio-Stream beendet")
+        try:
+            await _watch_notes()
+        except Exception as exc:
+            # One failed check must never end supervision of a running meeting.
+            print("notes watchdog:", type(exc).__name__)
         await asyncio.sleep(1)
+
+
+_PREPARATION_REFRESH_SECONDS = 10 * 60
+
+
+async def _refresh_preparations(within=None) -> bool:
+    """Compare saved Outlook preparations with the calendar; never asks for a sign-in."""
+    from engine import notes_planner
+    planner = NOTES.planner.load()
+    checked, session = planner.outlook_plans(within), planner.session
+    STATE.preparations_checked = time.monotonic()
+    if not checked:
+        return False
+    events = await asyncio.to_thread(notes_planner.current_events, checked)
+    if planner is not NOTES.planner.load() or planner.session != session or NOTES.setup_busy:
+        return False
+    return planner.follow(events, [p for p in checked if planner.items.get(p.event.id) is p])
+
+
+async def _preparation_loop() -> None:
+    while True:
+        await asyncio.sleep(30)
+        if (time.monotonic() - STATE.preparations_checked < _PREPARATION_REFRESH_SECONDS or STATE.active
+                or not NOTES.enabled or (NOTES.managed and not NOTES.ready)):
+            continue
+        try:
+            if await _refresh_preparations(datetime.timedelta(days=1)):
+                await broadcast()
+        except Exception as exc:
+            print("preparations not refreshed:", type(exc).__name__)
+
+
+async def _watch_notes() -> None:
+    NOTES.tick(_own_domains())
+    current = NOTES.current
+    if current and current.session.finished.is_set() and STATE.active:
+        _ALERTS.ended(current.session)
+        STATE.autostart_suppressed = True
+        await _end_meeting("Audio-Stream beendet")
+    elif current is None or STATE.active:
+        _ALERTS.check(current.session if current else None)
 
 
 async def _set_meeting_detected(detected: bool) -> None:
     """Show an on-demand prompt while presence is active but recording is not."""
+    if not detected and not STATE.choose_manual:
+        STATE.choose_preparation = False
     if STATE.meeting_detected == detected:
         return
     STATE.meeting_detected = detected
@@ -1143,6 +1239,8 @@ async def poll_loop() -> None:
                     # after a call ended, or never dropped between back-to-back calls).
                     minutes = config.MAX_RECORDING_MINUTES
                     reason = f"max duration {minutes} min reached"
+                    # The limit is the user's choice; do not start over right away.
+                    STATE.autostart_suppressed = True
                     await _end_meeting(
                         reason
                     )
@@ -1656,15 +1754,17 @@ async def lifespan(_: FastAPI):
     # A restart after a crash arrives here with a meeting still to write out.
     rescue_task = asyncio.create_task(_finalize_rescued())
     notes_task = asyncio.create_task(_notes_watchdog())
+    preparation_task = asyncio.create_task(_preparation_loop())
     yield
     notes_task.cancel()
+    preparation_task.cancel()
     NOTES.shutdown()
     task.cancel()
     warm_task.cancel()
     rescue_task.cancel()
 
 
-api = FastAPI(lifespan=lifespan)
+api = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
 @api.middleware("http")
 async def _local_instance_header(request, call_next):
@@ -1801,7 +1901,7 @@ async def set_translate_to(lang: str) -> dict:
 
 
 @api.post("/api/start")
-async def manual_start() -> dict:
+async def manual_start(payload: dict | None = Body(None)) -> dict:
     """Manually start recording, overriding presence detection. The recording is
     then user-controlled: presence will NOT end it — only a manual Stop (or the
     max-duration backstop) does. For when presence detection misses a meeting."""
@@ -1809,14 +1909,18 @@ async def manual_start() -> dict:
         return {"ok": False, "error": "already recording"}
     # Processing the previous meeting no longer blocks a new recording — they run in
     # parallel (the finalize task owns its own captured recorder/settings).
+    unscheduled = isinstance(payload, dict) and payload.get("unscheduled") is True
     if STATE.meeting_detected:
         await _begin_meeting(
             manual=False,
             trigger="on-demand start",
             keep_meeting_mapping=True,
+            unscheduled=unscheduled,
         )
     else:
-        await _begin_meeting(manual=True, trigger="manual start")
+        await _begin_meeting(manual=True, trigger="manual start", unscheduled=unscheduled)
+    if STATE.choose_preparation and not STATE.active:
+        return {"ok": True, "choose": True}
     return {"ok": STATE.active, "error": notes_i18n.localize(NOTES.error) if not STATE.active else ""}
 
 
@@ -2806,6 +2910,8 @@ else:
 # --------------------------------------------------------------------------- #
 def _ui_url(query: str = "") -> str:
     base = STATE.local_ui.url if STATE.local_ui else f"http://{config.HOST}:{config.PORT}/"
+    if STATE.local_ui:
+        query += ("&" if query else "?") + "access=" + STATE.local_ui.access
     return base + query
 
 
@@ -2929,6 +3035,25 @@ def _destroy_window(window) -> None:
         pass
 
 
+def _set_notes_on_top(on_top: bool) -> None:
+    from engine.notes_window import set_on_top
+    with _NOTES_WINDOW_LOCK:
+        previous = STATE.notes_on_top
+        if previous == on_top:
+            return
+        window = STATE.notes_window
+        if window is not None:
+            set_on_top(window, on_top)
+        STATE.notes_on_top = on_top
+        try:
+            _save_settings(strict=True)
+        except Exception:
+            STATE.notes_on_top = previous
+            if window is not None:
+                set_on_top(window, previous)
+            raise
+
+
 def _present_notes_window(activate: bool) -> None:
     window = STATE.notes_window
     if not window or not STATE.notes_visible:
@@ -2961,7 +3086,7 @@ def _show_notes_window(view: str = "meeting", activate: bool = True) -> None:
             window = webview.create_window(APP_DISPLAY_NAME,
                 url=_ui_url("?view=notes&lang=" + notes_i18n.app_language()),
                 width=NOTES_COMPACT_WIDTH, height=NOTES_DEFAULT_VISIBLE_SIZE[1], min_size=(380, 300), resizable=True,
-                hidden=True, on_top=True, focus=False, text_select=True)
+                hidden=True, on_top=STATE.notes_on_top, focus=False, text_select=True)
             STATE.notes_window = window
             def loaded():
                 # WinForms can auto-scale the initial bounds again during load.
@@ -2992,9 +3117,10 @@ def _show_notes_window(view: str = "meeting", activate: bool = True) -> None:
 
 
 def _hide_notes_window() -> None:
+    STATE.notes_visible = False
+    NOTES.audio_preview.stop()
     if STATE.notes_window:
         STATE.notes_window.hide()
-    STATE.notes_visible = False
 
 
 def _fit_notes_window(content_height: int, expanded: bool | None = None, compact: bool | None = None) -> None:
@@ -3371,8 +3497,8 @@ def _serve_once(*, background: bool = True) -> None:
     endpoint = STATE.local_ui
     if endpoint is None:
         raise StartupError(t("startup.errors.connectionNotPrepared"))
-    cfg = uvicorn.Config(api, host=endpoint.host, port=endpoint.port, log_level="warning",
-                         lifespan="auto" if background else "off")
+    cfg = uvicorn.Config(LocalAccess(api, endpoint), host=endpoint.host, port=endpoint.port, log_level="warning",
+                         lifespan="auto" if background else "off", access_log=False)
     server = uvicorn.Server(cfg)
     server.install_signal_handlers = lambda: None  # not on main thread
     STATE.server = server

@@ -473,10 +473,17 @@ class MixedSession(Session):
     @property
     def notice(self):
         """Live device-change note while the meeting continues."""
-        return getattr(self.capture, "notice", "")
+        if self.outage_since:
+            return self.connection_notice
+        return getattr(self.capture, "notice", "") or self.connection_notice
 
     def capture_warning(self):
-        return self.capture.summary() if isinstance(self.capture, MixedCapture) else ""
+        result = ""
+        for note in (self.capture.summary() if isinstance(self.capture, MixedCapture) else "", self.connection_note(),
+                     t("speech.summary.limit", minutes=round(self.TEST_SECONDS / 60)) if self.limit_reached else ""):
+            if note:
+                result = t("speech.summary.both", first=result, second=note) if result else note
+        return result
 
     def _run(self, region, key, language, selection):
         physical_factory = self._capture_factory
