@@ -37,7 +37,8 @@ import config
 import paths
 from engine import choice_memory, graph_auth, settings_store, suggest
 from engine.meeting import write_transcript
-from engine.meeting_notes import Notes
+from engine.meeting_notes import KNOWN_SCHEMAS, Notes
+from engine.protocol_move import open_folder
 from engine.recording_alerts import RecordingAlerts
 from engine.local_access import LocalAccess
 from engine.local_ui import LocalUI, StartupError, INSTANCE_HEADER, validate_assets
@@ -156,10 +157,22 @@ def _ui_language(data: dict) -> str:
     return "de" if existing else notes_i18n.system_language()
 
 
+def _another_instance() -> bool:
+    """Whether this app is already open; its files must then stay where they are."""
+    if os.name != "nt":
+        return False
+    kernel32 = ctypes.windll.kernel32
+    kernel32.OpenMutexW.restype = wintypes.HANDLE
+    handle = kernel32.OpenMutexW(0x00100000, False, _SINGLE_INSTANCE_MUTEX)  # SYNCHRONIZE
+    if handle:
+        kernel32.CloseHandle(wintypes.HANDLE(handle))
+    return bool(handle)
+
+
 STATE = AppState()
 # Before Notes loads the history, so its messages are already in the app language.
 notes_i18n.set_language(_ui_language(settings_store.load()))
-NOTES = Notes(os.path.join(paths.data_dir(), "Meeting-Notizen"))
+NOTES = Notes(open_folder(paths.data_dir(), KNOWN_SCHEMAS, _another_instance))
 _NOTES_WINDOW_LOCK = threading.RLock()
 
 

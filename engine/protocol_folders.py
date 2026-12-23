@@ -8,6 +8,8 @@ from pathlib import Path
 
 from engine.safe_files import replace_file
 
+NAME, EARLIER = "protocols", "Meeting-Notizen"
+
 
 def digest(path):
     if path.is_symlink() or not path.is_file():
@@ -26,13 +28,18 @@ class ProtocolFolders:
         if self.index.exists():
             try:
                 stored = json.loads(self.index.read_text(encoding="utf-8"))
-                locations = {str(uuid.UUID(k)): Path(v) for k, v in stored["locations"].items()}
-                current = Path(stored["current"])
+                locations = {str(uuid.UUID(k)): self.moved(Path(v)) for k, v in stored["locations"].items()}
+                current = self.moved(Path(stored["current"]))
                 if any(not p.is_absolute() for p in (current, *locations.values())):
                     raise ValueError("Invalid protocol folder")
                 self.current, self.locations = current, locations
             except (OSError, ValueError, TypeError, KeyError, AttributeError):
                 self.damaged = True
+
+    def moved(self, path):
+        """Saved locations may still name the folder of earlier releases."""
+        earlier = self.base.parent / EARLIER
+        return self.base / path.relative_to(earlier) if self.base.name == NAME and path.is_relative_to(earlier) else path
 
     def directory(self, identity):
         return self.locations.get(identity, self.base)
