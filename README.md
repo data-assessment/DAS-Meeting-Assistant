@@ -207,6 +207,9 @@ the document destination. Every meeting creates a new OneNote page. Task correct
 can be synchronized to that page. Markdown is not an additional normal destination
 for a successfully published OneNote meeting.
 
+Meetings, preparations and settings of one Microsoft account are not shown to another
+account of the same Windows user. The local interface only accepts the app's own windows.
+
 The separately selectable legacy recording flow can persist audio and transcripts.
 Outlook invitation participants are not an attendance record. Optional delegated
 `Chat.Read` access is requested explicitly; chat bodies are not evaluated or sent to
