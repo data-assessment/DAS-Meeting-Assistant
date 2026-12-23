@@ -259,6 +259,8 @@ class Review:
     document_pending: str = ""
     document_error: str = ""
     document_notice: str = ""
+    # Names of this meeting's unfinished document copies; only these are ever cleaned up.
+    document_temps: list = field(default_factory=list)
     document_retry: float = 0
     archived_documents: dict = field(default_factory=dict)
     saved_at: str = ""
@@ -725,13 +727,17 @@ class Notes:
             except OSError:
                 pass  # Unregistered protocols belong to the original folder.
         write_document = review.draft is not None and review.onenote.get("mode") != "onenote"
+        self._remove_unfinished(review)
         planned = self._plan_document(review) if write_document else None
         if planned:
             markdown, document, review.document_pending = planned
+            unfinished = markdown.with_suffix(f".{uuid.uuid4().hex}.tmp")
+            review.document_temps.append(unfinished.name)
         elif not review.document_name:
             review.document_name = document_name(review, self.protocols.directory(review.id), self._reserved(review))
         payload = {"documentHash": review.document_hash, "documentPending": review.document_pending,
                    "documentPath": str(markdown) if planned else review.document_path, "documentNotice": review.document_notice,
+                   "documentTemps": review.document_temps,
                    "schemaVersion": SCHEMA_VERSION, "account": review.account, "template": review.template, "language": review.language, "onenote": review.onenote,"calendarSelected": review.calendar_selected,
                    "completedTaskIds": sorted(review.completed_tasks),
                    "editedFields": sorted(review.edited_fields), "editedTaskIds": sorted(review.edited_tasks),
@@ -760,9 +766,10 @@ class Notes:
         review.saved_path, review.saved_at, review.store_error = str(target), saved_at, ""
         if planned:
             try:
-                replace_file(markdown, document, markdown.with_suffix(f".{uuid.uuid4().hex}.tmp"))
+                replace_file(markdown, document, unfinished)
                 review.document_path, review.document_hash = str(markdown), review.document_pending
                 review.document_pending = review.document_error = ""
+                review.document_temps.remove(unfinished.name)
             except OSError:
                 self._document_failed(review)
         return {"path": str(target), "text": content, "revision": review.revision, "savedAt": saved_at}
@@ -796,15 +803,19 @@ class Notes:
             self._document_failed(review)
             return None
 
-    def _remove_interrupted_documents(self):
-        """Half-written protocol copies carry our unique suffix and are never the only copy."""
-        for folder in {self.folder, self.protocols.current}:
-            for path in folder.glob("*.tmp"):
-                if re.search(r"\.[0-9a-f]{32}\.tmp$", path.name):
-                    try:
-                        path.unlink()
-                    except OSError:
-                        pass
+    def _remove_unfinished(self, review):
+        """Remove document copies this meeting recorded before writing them, and nothing else."""
+        folder, remaining = self.protocols.directory(review.id), []
+        for name in review.document_temps:
+            path = folder / name
+            try:
+                if folder.is_symlink() or folder.is_junction() or not folder.is_dir():
+                    remaining.append(name)
+                elif path.is_file() and not path.is_symlink():
+                    path.unlink()
+            except OSError:
+                remaining.append(name)  # Locked or unreachable; the next save tries again.
+        review.document_temps = remaining
 
     @staticmethod
     def _recent_per_account(files):
@@ -825,7 +836,6 @@ class Notes:
     def load_history(self):
         if not self.folder.exists():
             return
-        self._remove_interrupted_documents()
         try:
             files = sorted([*self.folder.glob("Meeting-Notizen-*.json"), *self.state_folder.glob("Meeting-Notizen-*.json")], key=lambda p: p.stat().st_mtime)
             files = self._recent_per_account(files)
@@ -902,6 +912,8 @@ class Notes:
             review.edited_tasks = task_ids.intersection(data.get("editedTaskIds", task_ids if review.edited else []))
         review.document_name = str(data.get("documentName", ""))
         review.document_notice = data.get("documentNotice", "")
+        review.document_temps = [name for name in data.get("documentTemps", []) if isinstance(name, str)
+                                 and re.fullmatch(r"[^/\\:]+\.[0-9a-f]{32}\.tmp", name)]
         folder = self.protocols.directory(meeting_id)
         document = folder / document_name(review, folder) if review.document_name else None
         if document and not document.is_symlink() and document.is_file():
