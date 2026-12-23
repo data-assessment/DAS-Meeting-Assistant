@@ -6,7 +6,7 @@ const serveDist = require('./serve-dist.cjs');
   const server = await serveDist();
   let browser;
   try {
-    browser = await chromium.launch({ channel: 'msedge', headless: true });
+    browser = await chromium.launch({ channel: process.env.NOTES_BROWSER || 'msedge', headless: true });
     const page = await browser.newPage({ viewport: { width: 680, height: 800 } });
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     const state = { health:'ok', storagePath:'C:/Test/Meeting-Notizen', enabled:true, active:false,
@@ -50,10 +50,19 @@ const serveDist = require('./serve-dist.cjs');
     assert.equal(await page.evaluate(() => document.documentElement.lang), 'en');
     await page.getByRole('button', {name:'App language: English', exact:true}).waitFor();
 
-    // The gear opens settings and is hidden there; the meeting language keeps its own setting.
+    // A top-level Settings visit should use a single header row.
+    const checkSettingsHeader = async () => {
+      const home = page.locator('.reference-settings');
+      await home.waitFor();
+      assert.equal(await home.locator('.detail-back').count(), 0);
+      const heading = await home.getByRole('heading', {level:1}).boundingBox();
+      const save = await home.locator('.settings-heading .primary').boundingBox();
+      assert.ok(Math.abs((heading.y + heading.height / 2) - (save.y + save.height / 2)) < 1);
+    };
     await page.getByRole('button', {name:'Settings', exact:true}).click();
     await page.getByRole('heading', {name:'Settings', exact:true}).waitFor();
     assert.equal(await page.getByRole('button', {name:'Settings', exact:true}).getAttribute('aria-current'), 'page');
+    await checkSettingsHeader();
     assert.equal(await page.getByLabel('Recognition language', {exact:true}).inputValue(), 'de-DE');
 
     // A failed save is shown and the language stays as it was.
@@ -102,13 +111,16 @@ const serveDist = require('./serve-dist.cjs');
       storeError:'', revision:1, phase:'complete', editable:true, autoRetry:false, people:[], peopleNote:'',
       draft:{ summary:'Scope agreed.', decisions:'- Start the pilot.', openQuestions:'- Budget owner?', people:[], tasks:[] } }];
     await page.goto(`http://127.0.0.1:${server.address().port}/?view=notes&lang=de`);
-    const editor = page.getByRole('textbox', {name:'Zusammenfassung',exact:true});
-    await page.locator('.follow-toolbar .dots').click();
-    await page.getByRole('menuitem',{name:'Bearbeiten',exact:true}).click();
+    const editor = page.getByRole('textbox', {name:'Das Wichtigste',exact:true});
+    await page.getByRole('tab',{name:'Zusammenfassung',exact:true}).click();
+    await page.locator('.detail-navigation .dots').click();
+    await page.getByRole('menuitem',{name:'Meeting bearbeiten',exact:true}).click();
     await editor.waitFor();
-    assert.equal(await editor.inputValue(), 'Scope agreed.');
-    assert.equal(await page.getByLabel('Beschlüsse',{exact:true}).inputValue(), '- Start the pilot.');
-    assert.equal(await page.getByLabel('Offene Fragen',{exact:true}).inputValue(), '- Budget owner?');
+    assert.equal(await editor.inputValue(), '');
+    assert.equal(await page.getByRole('textbox',{name:'Gesprächsverlauf',exact:true}).inputValue(), 'Scope agreed.');
+    assert.equal(await page.getByLabel('Beschlüsse',{exact:true}).inputValue(), 'Start the pilot.');
+    assert.equal(await page.getByRole('textbox',{name:'Fragen',exact:true}).inputValue(), 'Budget owner?');
+    assert.deepEqual(await page.locator('.editor-jumps button').allTextContents(),['Das Wichtigste','Beschlüsse','Fragen']);
 
     await page.locator('.follow-edit').getByRole('button',{name:'Abbrechen',exact:true}).click();
     // A choice switches the whole window at once, while the save is still running.
@@ -150,29 +162,50 @@ const serveDist = require('./serve-dist.cjs');
     await page.getByRole('button', {name:'App-Sprache: Deutsch', exact:true}).waitFor();
     assert.equal(await focused(), 'App-Sprache: Deutsch');
 
-    // Settings opened with the gear return to where they came from, including a meeting picked in the history.
+    // The Settings tab is always top-level, even with a specific protocol visible.
     state.reviews = [{ ...state.reviews[0], id:'m0', title:'Wochenrunde', language:'de' }, state.reviews[0]];
     await page.getByRole('button', {name:'Meetings', exact:true}).click();
     await page.getByRole('heading', {name:'Meetings', exact:true}).waitFor();
     await page.getByRole('button', {name:'Einstellungen', exact:true}).click();
-    await page.getByRole('button', {name:'Zurück', exact:true}).click();
+    await checkSettingsHeader();
+    await page.getByRole('button', {name:'Meetings', exact:true}).click();
     await page.getByRole('heading', {name:'Meetings', exact:true}).waitFor();
     await page.locator('.history-row').filter({hasText:'Kickoff'}).locator('.follow-open').click();
     await page.locator('.protocol-context-title').filter({hasText:'Kickoff'}).waitFor();
     await page.getByRole('button', {name:'Einstellungen', exact:true}).click();
+    await checkSettingsHeader();
     // The common languages are always listed; Community adds "Other …" for e.g. Swiss German.
     const meetingLanguage = page.getByLabel('Erkennungssprache', {exact:true});
-    assert.deepEqual(await meetingLanguage.locator('option').allTextContents(), ['Auto', 'Deutsch', 'English', 'Français', 'Andere …']);
+    assert.deepEqual(await meetingLanguage.locator('option').allTextContents(), ['Auto', 'Deutsch', 'English', 'Français', 'Español', 'Italiano', 'Andere …']);
     await meetingLanguage.selectOption('en-US');
     assert.equal(await page.getByLabel('Sprachcode, z. B. de-CH').count(), 0);
     await meetingLanguage.selectOption('other');
     await page.getByLabel('Sprachcode, z. B. de-CH').fill('de-CH');
     assert.equal(await meetingLanguage.inputValue(), 'other');
     assert.equal(await page.getByLabel('Sprachcode, z. B. de-CH').inputValue(), 'de-CH');
-    await page.getByRole('button', {name:'Zurück', exact:true}).click();
-    await page.locator('.protocol-context-title').filter({hasText:'Kickoff'}).waitFor();
+    await page.locator('[data-settings-detail="connections"]').click();
+    assert.equal(await page.locator('.reference-settings .detail-back').count(),0);
+    await page.getByRole('button',{name:'Allgemein',exact:true}).click();
+    assert.equal(await page.getByLabel('Sprachcode, z. B. de-CH').inputValue(), 'de-CH');
+    await checkSettingsHeader();
+    await page.getByRole('button',{name:'Meetings',exact:true}).click();
+    await page.locator('.history-row').filter({hasText:'Kickoff'}).locator('.follow-open').click();
+    await page.getByRole('button',{name:'Hilfe',exact:true}).click();
+    await page.getByRole('button',{name:'Einstellungen',exact:true}).click();
+    await checkSettingsHeader();
+    const usage = page.getByRole('button',{name:'Nutzung',exact:true});
+    const connections = page.getByRole('button',{name:'Zu den Verbindungen',exact:true});
+    await usage.click();
+    await connections.click();
+    await page.getByRole('button',{name:'Zurück zur Nutzung',exact:true}).click();
+    await connections.click();
+    await page.getByRole('button',{name:'Einstellungen',exact:true}).click();
+    await checkSettingsHeader();
+    await page.locator('[data-settings-detail="connections"]').click();
+    await page.getByRole('button',{name:'Allgemein',exact:true}).click();
+    await checkSettingsHeader();
     assert.deepEqual(errors, []);
-    console.log('Language UI passed: flag dropdown, Escape, switch to English with saved choice, settings gear, separate meeting language, failed save inside the bar, stale poll, initial language, meeting-language notes headings, immediate switch, keyboard menu, settings return, free Community meeting language.');
+    console.log('Language UI passed: flag dropdown, Escape, switch to English with saved choice, Settings header, separate meeting language, failed save inside the bar, stale poll, initial language, meeting-language notes headings, immediate switch, keyboard menu, settings return, free Community meeting language.');
   } finally {
     holdState = false; // release a held state request, so a failed assertion cannot hang the close
     if (browser) await browser.close();

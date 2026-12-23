@@ -1,3 +1,5 @@
+import { Button } from './Controls'
+import { HeaderSearch, SectionHeader, WorkspacePage } from './WorkspacePage'
 import { appLanguage, subscribeAppLanguage, t as tr } from './i18n'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
@@ -93,12 +95,9 @@ export function DocsDialog({ onClose, initialTopic = '' }: { onClose?: () => voi
     return () => controller.abort()
   }, [active, language, attempt])
 
-  return (
-    <div className="settings workspace-panel docs-dialog reference-help">
-      <div className="page-heading"><h1>{tr('workspace.help')}</h1></div>
-      <input className="docs-search" type="search" aria-label={tr('toolUI.searchHelp')} placeholder={tr('toolUI.searchHelp')} value={query} onChange={e=>setQuery(e.target.value)} />
-      <div className="settings-body docs-body">
-        {err && <div role="alert" className="dialog-error">{err} <button onClick={()=>setAttempt(n=>n+1)}>{tr('common.retry')}</button></div>}
+  const search = <HeaderSearch className="docs-search" label={tr('toolUI.searchHelp')} value={query} onChange={setQuery} />
+  const body = <div className={onClose ? 'settings-body docs-body' : 'docs-body'}>
+        {err && <div role="alert" className="dialog-error">{err} <Button compact onClick={()=>setAttempt(n=>n+1)}>{tr('common.retry')}</Button></div>}
         <aside className="docs-nav" aria-label={tr('toolUI.documentationTopics')}>
           {matches.map((entry) => (
             <button key={entry.id} title={entry.summary} className={entry === active ? 'active' : ''} aria-current={entry === active ? 'page' : undefined}
@@ -117,10 +116,18 @@ export function DocsDialog({ onClose, initialTopic = '' }: { onClose?: () => voi
           ) : text ? <MarkdownView text={text} /> : !err && <p role="status">{tr('toolUI.noHelpResults')}</p>}
         </section>
       </div>
-      {onClose && <div className="settings-foot">
+  if (!onClose) return <WorkspacePage className="reference-help" header={
+    <SectionHeader className="help-head"><h1>{tr('workspace.help')}</h1>{search}</SectionHeader>
+  }>{body}</WorkspacePage>
+  return (
+    <div className="settings workspace-panel docs-dialog">
+      <h1>{tr('workspace.help')}</h1>
+      {search}
+      {body}
+      <div className="settings-foot">
         <span className="settings-status">{tr('toolUI.bundledAppDocumentation')} </span>
-        <span className="settings-buttons"><button className="ghost" onClick={onClose}>{tr('toolUI.close')} </button></span>
-      </div>}
+        <span className="settings-buttons"><Button onClick={onClose}>{tr('toolUI.close')} </Button></span>
+      </div>
     </div>
   )
 }

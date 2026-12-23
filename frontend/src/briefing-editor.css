@@ -1,0 +1,141 @@
+/* Meeting editors share one scroll area. Keep the actions visible in the small window. */
+.meeting-notes .brief-editor {
+  --ink:var(--text); --teal:var(--accent); --soft:var(--accent-soft); --edge:var(--field-edge);
+  --quiet:#657a8b; --fill:#f5f8fa; --pad:14px;
+  color:var(--ink); font:var(--body-font);
+  letter-spacing:normal; text-align:left; overflow-wrap:anywhere; font-variant-numeric:tabular-nums;
+  container-type:inline-size;
+}
+.meeting-notes dialog.brief-editor {
+  width:min(456px,100vw); max-width:100vw; max-height:100dvh; padding:0; margin:auto;
+  border:1px solid var(--line); border-radius:14px; background:#f3f6f8; overflow:clip;
+  box-shadow:0 6px 24px #1d385517,0 1px 3px #1d385517;
+}
+.meeting-notes dialog.brief-editor::backdrop {background:#142c425c}
+.meeting-notes .brief-editor * {min-width:0; box-sizing:border-box}
+.meeting-notes .brief-editor form {
+  display:flex; flex-direction:column; gap:0; max-height:calc(100dvh - 2px); padding:0; margin:0;
+}
+.meeting-notes .brief-editor :is(h2,label,fieldset) {
+  padding:0; margin:0; font:inherit; border:0; letter-spacing:normal; color:inherit;
+}
+.meeting-notes .brief-editor svg {display:inline-block; flex:none; width:16px; height:16px; stroke-width:1.8}
+.meeting-notes .brief-editor :is(button,input,textarea,select) {
+  margin:0; width:auto; max-width:100%; min-height:0; height:auto; font:inherit; color:inherit;
+  letter-spacing:normal; box-shadow:none; transition:background .12s,border-color .12s,color .12s;
+}
+.meeting-notes .brief-editor button {
+  display:inline-flex; align-items:center; justify-content:center; gap:var(--action-gap); min-height:32px;
+  padding:5px 9px; border:1px solid transparent; border-radius:var(--control-radius); color:var(--teal); background:transparent;
+  font:var(--control-font); white-space:normal; text-align:center;
+}
+.meeting-notes .brief-editor button:is(:enabled:hover,[aria-pressed=true]) {
+  color:var(--teal); background:var(--soft); border-color:transparent; box-shadow:none;
+}
+.meeting-notes .brief-editor button:focus-visible {outline:2px solid currentColor; outline-offset:1px}
+.meeting-notes .brief-editor .editor-band {
+  background:var(--page-header); color:#f5fcff; padding:var(--section-gap) var(--pad) 14px;
+  display:grid; gap:var(--section-gap); flex:none; max-height:45dvh; overflow-y:auto;
+}
+.meeting-notes .brief-editor .editor-toolbar {display:flex; align-items:center; gap:var(--content-gap); justify-content:space-between}
+.meeting-notes .brief-editor .editor-toolbar h2 {
+  display:flex; align-items:center; gap:var(--action-gap); font:var(--section-font); letter-spacing:-.01em;
+}
+.meeting-notes .brief-editor .editor-toolbar h2 svg {color:#c3dee3}
+.meeting-notes .brief-editor .editor-tools {display:flex; gap:4px; flex:none}
+.meeting-notes .brief-editor .editor-jumps {display:flex; gap:5px}
+.meeting-notes .brief-editor .editor-jumps button {
+  flex:1 1 auto; min-height:27px; padding:3px 6px; border-color:#ffffff36; color:inherit;
+  background:#ffffff0d; font:var(--shortcut-font);
+}
+.meeting-notes .brief-editor .editor-jumps button:enabled:hover {background:#ffffff24; color:white}
+.meeting-notes .brief-editor [data-editor-section] {scroll-margin-top:10px}
+.meeting-notes .brief-editor .editor-links {display:flex; flex-wrap:wrap; gap:var(--action-gap); margin-top:-2px}
+.meeting-notes .brief-editor .editor-field[data-editor-section=keyPoints] textarea {font-size:13px; font-weight:600; line-height:1.4}
+.meeting-notes .brief-editor .editor-subject {
+  font:var(--page-title-font); letter-spacing:-.02em;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+}
+.meeting-notes .brief-editor .editor-meta {display:flex; align-items:center; gap:var(--action-gap); color:#c3dee3; font-size:12px; margin-top:5px; white-space:nowrap; font-weight:400}
+.meeting-notes .brief-editor .editor-meta:not(.compact) {flex-wrap:wrap}
+.meeting-notes .brief-editor .editor-meta .editor-reference {overflow:hidden; text-overflow:ellipsis}
+.meeting-notes .brief-editor .editor-meta svg {width:14px; height:14px}
+.meeting-notes .brief-editor .editor-scroll {padding:var(--pad); overflow-y:auto; overscroll-behavior:contain}
+.meeting-notes .brief-editor .editor-fields {
+  display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:12px; background:white;
+}
+.meeting-notes :is(dialog,.inline-editor).brief-editor .editor-fields {padding:var(--pad); border:1px solid var(--line); border-radius:var(--card-radius)}
+.meeting-notes .notes-content:has(.inline-editor),
+.meeting-notes .briefing:has(.inline-editor) {height:100%; min-height:0}
+.meeting-notes .briefing:has(.inline-editor) {display:flex;flex-direction:column;gap:0;padding-bottom:0}
+.meeting-notes .briefing .page-scroll:has(.inline-editor) {padding-bottom:0}
+.meeting-notes .briefing .inline-editor {display:flex;flex:1;min-height:0;margin-inline:calc(-1 * var(--inset))}
+.meeting-notes .inline-editor form {width:100%;max-height:100%;min-height:0}
+.meeting-notes .brief-editor .editor-field {display:grid; align-content:start; gap:5px}
+.meeting-notes .brief-editor .editor-label {display:flex; align-items:center; gap:var(--action-gap); font:var(--control-font); font-weight:600}
+.meeting-notes .brief-editor .editor-label svg {color:var(--teal)}
+.meeting-notes .brief-editor .editor-field :is(input:not([type=checkbox]),textarea,select) {
+  display:block; width:100%; min-height:var(--field-height); padding:var(--field-padding); border-radius:var(--control-radius);
+  border:1px solid var(--edge); background:white; font:var(--body-font);
+}
+.meeting-notes .brief-editor .editor-field textarea {
+  field-sizing:content; resize:none; min-width:100%;
+  white-space:pre-wrap; overflow-wrap:anywhere;
+}
+.meeting-notes .brief-editor .editor-field :is(input,textarea)::placeholder {color:var(--quiet); opacity:1}
+.meeting-notes .brief-editor .editor-field :is(input:not([type=checkbox]),textarea,select):hover {border-color:#509992}
+.meeting-notes .brief-editor .editor-field :is(input:not([type=checkbox]),textarea,select):focus {
+  outline:0; border-color:var(--teal); box-shadow:0 0 0 2px var(--soft); background:white;
+}
+.meeting-notes .brief-editor .editor-label button {padding-inline:4px}
+.meeting-notes .brief-editor .editor-row {display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:start; gap:5px}
+.meeting-notes .brief-editor .editor-row>span {
+  display:grid; place-items:center; min-width:21px; height:21px; padding:1px 4px; margin-top:5px;
+  border-radius:6px; color:var(--teal); background:var(--soft); font-size:11px; font-weight:600;
+}
+.meeting-notes .brief-editor .editor-row.openQuestions>span {background:#f0eeff; color:#6553a3}
+.meeting-notes .brief-editor .editor-row>span svg {width:14px; height:14px}
+.meeting-notes .brief-editor .editor-field .editor-row textarea {
+  font-size:13px; min-height:31px; padding:5px 6px; background:var(--fill); border:1px solid transparent; border-radius:6px;
+}
+.meeting-notes .brief-editor :is(.editor-row,.editor-tags) button {padding:3px; width:29px; min-height:29px}
+.meeting-notes .brief-editor .editor-row button {color:var(--quiet)}
+.meeting-notes .brief-editor .editor-row button:enabled:hover {color:#a33131; background:#fdf0ef}
+.meeting-notes .brief-editor .editor-tags {display:flex; align-items:center; flex-wrap:wrap; gap:var(--action-gap)}
+.meeting-notes .brief-editor .editor-tags>span {
+  display:inline-flex; align-items:center; gap:3px; background:var(--soft); color:var(--teal); padding:2px 3px 2px 8px;
+  max-width:100%; font-size:12px; font-weight:500; border-radius:6px;
+}
+.meeting-notes .brief-editor .editor-tags>span button {width:22px; min-width:22px; min-height:22px; padding:2px; border-radius:5px}
+.meeting-notes .brief-editor .editor-tags>span button:enabled:hover {background:#006f6924}
+.meeting-notes .brief-editor .editor-tags>span button svg {width:13px; height:13px}
+.meeting-notes .brief-editor .editor-tags>div {
+  display:flex; align-items:center; flex:1; min-width:96px; border:1px dashed var(--edge); border-radius:var(--control-radius); background:white;
+}
+.meeting-notes .brief-editor .editor-tags input[type=text] {
+  flex:1; min-width:0; padding:4px 5px 4px 8px; border:0; background:transparent; font-size:12px;
+}
+.meeting-notes .brief-editor .editor-pair {display:grid; grid-template-columns:1fr 1fr; gap:11px}
+.meeting-notes .brief-editor .editor-label .editor-date-mode {padding:0; min-height:16px; border:0}
+.meeting-notes .brief-editor .editor-divider {height:1px; background:var(--line)}
+.meeting-notes .brief-editor .editor-include {
+  display:flex; flex-direction:row; align-items:center; justify-content:space-between; gap:9px; background:var(--fill); border-radius:8px;
+  padding:10px 11px; font-size:13px; font-weight:500; cursor:pointer;
+}
+.meeting-notes .brief-editor .editor-include input[type=checkbox] {width:17px; height:17px; accent-color:#067c75; flex:none}
+.meeting-notes .brief-editor .new-person {display:grid; gap:var(--content-gap); padding:9px; margin:0; background:var(--fill)}
+.meeting-notes .brief-editor [role=alert] {font-size:12px; color:#a33131}
+.meeting-notes .brief-editor .editor-band [role=alert] {color:#fff3cb}
+@container (max-width:370px) {
+  .meeting-notes .brief-editor .editor-field textarea.editor-title {font:var(--section-font)}
+  .meeting-notes .brief-editor .editor-field textarea.editor-task {font:var(--section-font)}
+  .meeting-notes .brief-editor :is(.editor-scroll,.editor-band,.editor-scroll .editor-fields) {padding:11px}
+  .meeting-notes .brief-editor :is(.editor-tools button,.editor-toolbar h2) svg {display:none}
+  .meeting-notes .brief-editor .editor-fields {gap:9px}
+  .meeting-notes .brief-editor .editor-pair {gap:var(--content-gap)}
+  .meeting-notes .brief-editor .editor-field:has(>.editor-row)>.editor-label {justify-content:space-between}
+}
+@container (max-width:335px) {
+  .meeting-notes .brief-editor .editor-pair {grid-template-columns:1fr}
+  .meeting-notes .brief-editor .editor-toolbar {flex-wrap:wrap}
+}

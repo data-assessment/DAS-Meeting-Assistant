@@ -1,9 +1,13 @@
+import { Button } from './Controls'
+import { WorkspacePage } from './WorkspacePage'
 import { AtlasIcon } from './AtlasIcon'
+import { PreferencesHeader } from './PreferencesHeader'
+import { DetailBack } from './DetailBack'
 import { useEffect, useId, useState } from 'react'
 import { t } from './i18n'
 import { RetryTranscriptionDialog } from './RetryTranscriptionDialog'
 
-interface Field {
+export interface Field {
   key: string
   label: string
   type: 'text' | 'textarea' | 'number' | 'bool' | 'select' | 'combo' | 'list' | 'secret'
@@ -14,9 +18,16 @@ interface Field {
   visibleWhenEquals?: { key: string; value: string }
   visibleWhenAllEquals?: { key: string; value: string }[]
 }
-interface Group { group: string; fields: Field[] }
+export interface Group { group: string; fields: Field[] }
 type Val = string | boolean | string[]
 type Values = Record<string, Val>
+export type AdvancedEdits = Values
+export interface SettingsData {
+  schema: Group[]
+  values: Values
+  secretsSet?: Record<string, boolean>
+  envInfo?: EnvInfo
+}
 interface EnvInfo {
   userEnvPath?: string
   userEnvExists?: boolean
@@ -59,22 +70,22 @@ function ListEditor({ field, items, onChange }: {
             {isModelList && i === 0 && <em className="list-default"> · {t('advancedPanel.default')}</em>}
           </span>
           <span className="list-actions">
-            <button className="mini" disabled={i === 0} onClick={() => move(i, -1)} title={t('advancedText.moveup')}>↑</button>
-            <button className="mini" disabled={i === items.length - 1} onClick={() => move(i, 1)} title={t('advancedText.movedown')}>↓</button>
-            <button className="mini" onClick={() => remove(i)} title={t('advancedText.remove')}>✕</button>
+            <Button compact className="mini" disabled={i === 0} onClick={() => move(i, -1)} title={t('advancedText.moveup')}>↑</Button>
+            <Button compact className="mini" disabled={i === items.length - 1} onClick={() => move(i, 1)} title={t('advancedText.movedown')}>↓</Button>
+            <Button compact className="mini" onClick={() => remove(i)} title={t('advancedText.remove')}>✕</Button>
           </span>
         </div>
       ))}
       <div className="list-add">
         <input type="text" aria-label={placeholder} value={draft} placeholder={placeholder} onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} />
-        <button className="mini" onClick={add} disabled={!draft.trim()}>{t('advancedText.add')}</button>
+        <Button compact className="mini" onClick={add} disabled={!draft.trim()}>{t('advancedText.add')}</Button>
       </div>
     </div>
   )
 }
 
-function FieldInput({ field, value, secretSet, onChange }: {
+export function FieldInput({ field, value, secretSet, onChange }: {
   field: Field; value: Val; secretSet: boolean; onChange: (v: Val) => void
 }) {
   switch (field.type) {
@@ -83,7 +94,9 @@ function FieldInput({ field, value, secretSet, onChange }: {
     case 'select':
       return (
         <select value={String(value ?? '')} onChange={(e) => onChange(e.target.value)}>
-          {(field.options ?? []).map((o) => <option key={o} value={o}>{o || (field.key === 'STT_LANGUAGE' ? 'Auto' : '(default)')}</option>)}
+          {(field.options ?? []).map((o) => <option key={o} value={o}>{['STT_LANGUAGE', 'SUMMARY_LANGUAGE'].includes(field.key)
+            ? ({de:'Deutsch', en:'English', fr:'Français', es:'Español', it:'Italiano'} as Record<string,string>)[o] || o || t('settings.languages.auto')
+            : o || '(default)'}</option>)}
         </select>
       )
     case 'combo':
@@ -176,10 +189,10 @@ function GraphConnect() {
           : st.configured ? t('advancedText.signinrefreshneeded') : t('advancedText.saveGraphClientIDfirst')}
       </span>
       <span className="settings-buttons">
-        <button className="ghost" onClick={refresh} disabled={busyNow}>{busy === 'refresh' ? t('advancedText.refreshing') : t('advancedText.refresh')}</button>
-        <button className="primary" onClick={signIn} disabled={!st.configured || busyNow}>{busy === 'signin' ? t('advancedText.opening') : t('advancedText.signinagain')}</button>
+        <Button onClick={refresh} disabled={busyNow}>{busy === 'refresh' ? t('advancedText.refreshing') : t('advancedText.refresh')}</Button>
+        <Button variant="primary" onClick={signIn} disabled={!st.configured || busyNow}>{busy === 'signin' ? t('advancedText.opening') : t('advancedText.signinagain')}</Button>
         {st.sharePointSitesConfigured && !st.sharePointConnected && (
-          <button className="ghost" onClick={grantSharePoint} disabled={!st.configured || busyNow}>{t('advancedText.grantSharePointsites')}</button>
+          <Button onClick={grantSharePoint} disabled={!st.configured || busyNow}>{t('advancedText.grantSharePointsites')}</Button>
         )}
       </span>
       {msg && <div className="status-message">{msg}</div>}
@@ -187,11 +200,11 @@ function GraphConnect() {
   )
 }
 
-function fieldLabel(field: Field) {
+export function fieldLabel(field: Field) {
   const key = `settingsFields.${field.key}`, label = t(key)
   return label === key ? field.label : label
 }
-function groupLabel(group: string) {
+export function groupLabel(group: string) {
   const key = `settingsGroups.${group.replace(/[^a-zA-Z0-9]/g, '')}`, label = t(key)
   return label === key ? group : label
 }
@@ -200,7 +213,7 @@ function matchesGroup(group: Group, query: string) {
   return text.includes(query.trim().toLocaleLowerCase())
 }
 
-function isVisible(field: Field, values: Values): boolean {
+export function isVisible(field: Field, values: Values): boolean {
   const allEqual = field.visibleWhenAllEquals
   if (allEqual?.some((condition) => String(values[condition.key] ?? '') !== condition.value)) return false
   const equal = field.visibleWhenEquals
@@ -213,13 +226,15 @@ function isVisible(field: Field, values: Values): boolean {
 }
 
 
-
 const sectionNames: Record<string, string> = {
   'Meeting and transcription': 'meeting', 'Meeting detection': 'meeting', 'Audio capture': 'meeting',
   'Transcription — batch': 'meeting', 'Live transcript — realtime': 'meeting', Summary: 'meeting',
   OneNote: 'exports',
   'Local storage and recording': 'storage', 'Output & server': 'storage',
 }
+const advancedIcons = {meeting: 'audio', exports: 'cable', storage: 'drive', services: 'sliders'} as const
+const advancedSections = Object.keys(advancedIcons) as (keyof typeof advancedIcons)[]
+const silenceKey = 'AUDIO_SILENCE_PROMPT_SECONDS'
 
 function hasConnection(group: string) {
   return ['Microsoft sign-in (Graph)'].includes(group)
@@ -232,23 +247,24 @@ function AdvancedGroups({ schema, values, secretsSet, query, update }: {
   const prefix = useId()
   const words = query.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean)
   const matches = (text: string) => words.every(word => text.toLocaleLowerCase().includes(word))
-  const sections = ['meeting', 'exports', 'storage', 'services'].map(id => {
+  const sections = advancedSections.map(id => {
     const title = t(`advancedBrowser.${id}`)
     const groups = schema.filter(g => (sectionNames[g.group] || 'services') === id && g.group !== 'Managed service')
       .map(group => {
         const heading = groupLabel(group.group)
         const context = title + ' ' + heading
-        const fields = group.fields.filter(field => isVisible(field, values)
+        // The overview already shows the timer unless we're filtering the schema.
+        const fields = group.fields.filter(field => (words.length || field.key !== silenceKey)
+          && isVisible(field, values)
           && matches(context + ' ' + fieldLabel(field) + ' ' + field.key))
         return { name: group.group, heading, fields, connection: hasConnection(group.group) && matches(context) }
       }).filter(group => group.fields.length || group.connection)
     return {id, title, groups}
   }).filter(section => section.groups.length)
-  const retryTitle = t('retryPage.title')
-  const showRetry = matches(retryTitle)
+  const showRetry = matches(t('retryPage.title'))
   return <>
-    {sections.map(section => <section key={section.id} className="advanced-section">
-      <h2>{section.title}</h2>
+    {sections.map(section => <section key={section.id} className="dense-section advanced-section">
+      <div className="pref-section-title"><h2><AtlasIcon name={advancedIcons[section.id]} />{section.title}</h2></div>
       <div className="advanced-index">{section.groups.map(group => {
         const open = !!words.length || expanded === group.name
         const groupId = prefix + group.name.replace(/[^a-zA-Z0-9]/g, '')
@@ -267,7 +283,7 @@ function AdvancedGroups({ schema, values, secretsSet, query, update }: {
               </label>
             })}
             {open && group.connection && <div className="advanced-connection">
-              {<GraphConnect/>}
+              <GraphConnect/>
             </div>}
           </div>
         </div>
@@ -277,7 +293,9 @@ function AdvancedGroups({ schema, values, secretsSet, query, update }: {
   </>
 }
 
-export function SettingsPanel({ onClose, compact = false }: { onClose: () => void; compact?:boolean }) {
+export function SettingsPanel({ onClose, compact = false, active, backLabel, storage }: {
+  onClose: () => void; compact?: boolean; active?: boolean; backLabel?: string; storage?: string
+}) {
   const [schema, setSchema] = useState<Group[]>([])
   const [values, setValues] = useState<Values>({})
   const [secretsSet, setSecretsSet] = useState<Record<string, boolean>>({})
@@ -299,22 +317,25 @@ export function SettingsPanel({ onClose, compact = false }: { onClose: () => voi
     }).then(d => {
       if (controller.signal.aborted) return
       if (!Array.isArray(d.schema)) throw Error()
-      setInitial(d.values || {})
+      const current = {...d.values}
+      // The service returns seconds as a float, including whole values such as "120.0".
+      if (compact && typeof current[silenceKey] === 'string') current[silenceKey] = current[silenceKey].replace(/\.0+$/, '')
+      setInitial(current)
       setSchema(d.schema || [])
-      setValues(d.values || {})
+      setValues(current)
       setSecretsSet(d.secretsSet || {})
       setEnvInfo(d.envInfo || {})
       setLoaded(true)
     }).catch(() => { if (!controller.signal.aborted) setStatus(t('advancedText.failedtoloadsettings')) })
     return () => controller.abort()
-  }, [loadAttempt])
+  }, [loadAttempt, compact])
 
-  const set = (k: string, v: Val) => setValues((s) => ({ ...s, [k]: v }))
-
-  const changes = Object.fromEntries(Object.entries(values).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(initial[key])))
+  const current = values
+  const set = (k: string, v: Val) => setValues(s => ({ ...s, [k]: v }))
+  const changes = Object.fromEntries(Object.entries(current).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(initial[key])))
   const dirty = Object.keys(changes).length > 0
   const save = () => {
-    if (saving || !loaded) return
+    if (saving || !loaded || active) return
     setSaving(true)
     setStatus(t('advancedText.saving'))
     fetch('/api/settings', {
@@ -325,7 +346,7 @@ export function SettingsPanel({ onClose, compact = false }: { onClose: () => voi
       .then((d) => {
         if (!d.ok) { setStatus(d.error || t('advancedText.savefailed')); return }
         if (d.restartNeeded) {
-          const clean = {...values}
+          const clean = {...current}
           const savedSecrets = {...secretsSet}
           for (const field of schema.flatMap(g => g.fields)) {
             if (field.type === 'secret' && clean[field.key]) {
@@ -344,30 +365,49 @@ export function SettingsPanel({ onClose, compact = false }: { onClose: () => voi
       .finally(() => setSaving(false))
   }
 
-  if (compact && retryOpen) return <RetryTranscriptionDialog embedded onClose={()=>setRetryOpen(false)} />
+  if (compact && retryOpen && !active) return <>
+    <DetailBack label={t('detail.advancedTitle')} onBack={() => setRetryOpen(false)} />
+    <RetryTranscriptionDialog embedded onClose={()=>setRetryOpen(false)} />
+  </>
   const showRetry = query.trim().toLocaleLowerCase().split(/\s+/).every(word => t('retryPage.title').toLocaleLowerCase().includes(word))
-  if (compact) return <div className="workspace-detail advanced-page">
-    <div className="page-heading compact-page-heading">
-      <h1>{t('detail.advancedTitle')}</h1>
-      <button className="action primary" disabled={!loaded || saving || !dirty} onClick={save}>{t('rename.save')}</button>
-    </div>
-    {loaded && envInfo.managedBuild && <p className="managed-caption"><AtlasIcon name="shield"/>{t('advancedBrowser.managed')}</p>}
-    {loaded && <details className="fine"><summary>{t('detail.configInfo')}</summary>
+  const silence = schema.flatMap(g => g.fields).find(f => f.key === silenceKey)
+  if (compact) return <WorkspacePage className="preferences advanced-page" header={
+    <PreferencesHeader title={t('detail.advancedTitle')} back={onClose} backLabel={backLabel}
+      save={save} busy={saving} disabled={!loaded || active || !dirty} />}>
+    {active && <p className="notice">{t('settings.changeAfterMeeting')}</p>}
+    {status && <div className="advanced-status" role="status">{status}
+      {!loaded && <Button onClick={()=>setLoadAttempt(n=>n+1)}>{t('common.retry')}</Button>}
+    </div>}
+    {!loaded && !status && <div className="dialog-loading" role="status"><span className="spinner" aria-hidden="true"/>{t('advancedText.loading')}</div>}
+    {loaded && <input type="search" className="advanced-search" aria-label={t('detail.searchSetting')} placeholder={t('detail.advancedSearch')}
+      value={query} onChange={e=>setQuery(e.target.value)}/>}
+    {loaded && !query.trim() && <>
+      <fieldset className="dense-section pref-storage" disabled={active || saving}>
+        <div className="pref-section-title"><h2><AtlasIcon name="drive" />{t('denseSettings.storage')}</h2></div>
+        {storage && <div className="dense-row"><span>{t('denseSettings.notesFolder')}</span>
+          <strong title={storage}>{t('denseSettings.onDevice')}</strong></div>}
+        <div className="dense-row"><span>{t('denseSettings.localServer')}</span>
+          <strong>{t('denseSettings.port', {port: window.location.port || (window.location.protocol === 'https:' ? '443' : '80')})}</strong></div>
+        {silence && isVisible(silence, current) && <>
+          <hr />
+          <label className="dense-row" title={fieldLabel(silence)}>{t('denseSettings.silence')}
+            <FieldInput field={silence} value={current[silence.key]} secretSet={false} onChange={v => set(silence.key, v)} />
+          </label>
+        </>}
+      </fieldset>
+      {envInfo.managedBuild && <div className="pref-info"><AtlasIcon name="info" />{t('advancedBrowser.managed')}</div>}
+    </>}
+    {loaded && <fieldset className="advanced-editor" disabled={active || saving}>
+      <AdvancedGroups schema={schema} values={current} secretsSet={secretsSet} query={query} update={set}/>
+      {showRetry && <Button variant="text" onClick={()=>setRetryOpen(true)}><AtlasIcon name="file-audio" />{t('retryPage.title')}</Button>}
+    </fieldset>}
+    {loaded && <details className="dense-section pref-config"><summary>{t('detail.configInfo')}</summary>
       {envInfo.version && <p>DAS Meeting Assistant {envInfo.version}</p>}
+      {storage && <p>{t('denseSettings.notesFolder')} · {storage}</p>}
       {envInfo.userEnvPath && <p className="config-path">{envInfo.userEnvPath}</p>}
       {envInfo.bundledEnvExists && <p>{t('detail.bundledDefaults')}</p>}
     </details>}
-    <input type="search" className="advanced-search" aria-label={t('detail.searchSetting')} placeholder={t('detail.advancedSearch')}
-      value={query} onChange={e=>setQuery(e.target.value)}/>
-    {status && <div className="advanced-status" role="status">{status}
-      {!loaded && <button className="action" onClick={()=>setLoadAttempt(n=>n+1)}>{t('common.retry')}</button>}
-    </div>}
-    {!loaded && !status && <div className="dialog-loading" role="status"><span className="spinner" aria-hidden="true"/>{t('advancedText.loading')}</div>}
-    {loaded && <fieldset className="advanced-editor" disabled={saving}>
-      <AdvancedGroups schema={schema} values={values} secretsSet={secretsSet} query={query} update={set}/>
-      {showRetry && <button className="text-action" onClick={()=>setRetryOpen(true)}>{t('retryPage.title')}</button>}
-    </fieldset>}
-  </div>
+  </WorkspacePage>
   return (
     <div className="settings preferences-panel">
       <header className="settings-head"><div><p className="settings-eyebrow">DAS Meeting Assistant</p><h1>{t('settingsDesign.title')}</h1><p className="settings-description">{t('settingsDesign.description')}</p></div></header>
@@ -407,8 +447,8 @@ export function SettingsPanel({ onClose, compact = false }: { onClose: () => voi
       <div className="settings-foot">
         <span className="settings-status" role="status">{status}</span>
         <span className="settings-buttons">
-          <button className="ghost" onClick={onClose}>{t('common.cancel')}</button>
-          <button className="primary" onClick={save} disabled={!loaded}>{t('common.save')}</button>
+          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button variant="primary" onClick={save} disabled={!loaded}>{t('common.save')}</Button>
         </span>
       </div>
     </div>

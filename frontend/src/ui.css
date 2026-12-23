@@ -1,0 +1,223 @@
+/* Keep view-specific layout in one layer. Shared controls and their states
+   have a predictable priority even inside older, deeply nested selectors. */
+@import './meeting-notes.css' layer(views);
+@import './index.css' layer(views);
+@import './settings-design.css' layer(views);
+@import './workspace-design.css' layer(views);
+@import './briefing.css' layer(views);
+@import './briefing-editor.css' layer(views);
+@import './briefing-settings.css' layer(views);
+@import './workspace-page.css' layer(views);
+@import './settings-workflow.css' layer(views);
+
+:root {
+  --workspace-text-font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --page-title-font: 650 16px/1.3 var(--workspace-text-font);
+  --section-font: 600 14px/1.4 var(--workspace-text-font);
+  --body-font: 400 13px/1.45 var(--workspace-text-font);
+  --label-font: 400 12px/1.45 var(--workspace-text-font);
+  --control-font: 500 12px/1.35 var(--workspace-text-font);
+  --shortcut-font: 500 11px/1.35 var(--workspace-text-font);
+  --caption-font: 400 11px/1.45 var(--workspace-text-font);
+
+  --rec: #d23b38;
+  --warn: #b67821;
+  --ready: #35795b;
+  --busy: #4d6f9f;
+  --bg: #f3f6f8;
+  --panel: #fff;
+  --panel-2: #f5f8fa;
+  --text: #152e43;
+  --muted: #516b7e;
+  --line: #dce5eb;
+  --field-edge: #cbdbe3;
+  --accent: #006f69;
+  --accent-soft: #e4f4f1;
+  --page-header: linear-gradient(112deg, #143049, #114d55);
+  --shadow: 0 8px 28px #20343e0c;
+
+  --control-radius: 7px;
+  --card-radius: 10px;
+  --control-height: 30px;
+  --compact-height: 26px;
+  --field-height: 32px;
+  --field-padding: 5px 8px;
+  --action-gap: 6px;
+  --content-gap: 8px;
+  --section-gap: 10px;
+  --card-padding: 12px;
+}
+
+body { font: var(--body-font); }
+.pref-add .ui-button { min-height: var(--field-height); }
+
+/* Buttons may appear inside forms, cards, standalone tools and native dialogs. */
+.ui-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--action-gap); }
+dialog .ui-actions { justify-content: flex-end; }
+.ui-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--action-gap);
+  min-height: var(--control-height);
+  min-width: 0;
+  max-width: 100%;
+  padding: 5px 9px;
+  font: var(--control-font);
+  letter-spacing: normal;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--field-edge);
+  border-radius: var(--control-radius);
+  box-shadow: none;
+  cursor: pointer;
+}
+.ui-button svg { width: 15px; height: 15px; flex: none; }
+.ui-button.compact { min-height: var(--compact-height); padding: 3px 6px; gap: 4px; }
+.ui-button.protocol-shortcut { font: var(--shortcut-font); padding-inline: 7px; gap: 5px; }
+.ui-button.protocol-shortcut svg { width: 14px; height: 14px; }
+.ui-button.text-action {
+  min-height: var(--compact-height);
+  padding: 3px 4px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent);
+  text-align: left;
+}
+.ui-button.primary {
+  font-weight: 600;
+  color: white;
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.ui-button.danger { color: #983a32; background: #fff5f3; border-color: #e6c6bf; }
+.ui-button:is(.selected, [aria-pressed=true], [aria-expanded=true]) {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: #7aaea8;
+}
+.ui-button:enabled:where(:not([aria-disabled=true])):hover {
+  color: #075e59;
+  background: var(--accent-soft);
+  border-color: #7aaea8;
+}
+.ui-button.text-action:enabled:hover { border-color: transparent; }
+.ui-button.primary:enabled:hover { color: white; background: #005c57; border-color: #005c57; }
+.ui-button.danger:enabled:hover { color: #86271e; background: #ffe6e1; border-color: #d5958b; }
+.ui-button:enabled:active { box-shadow: inset 0 0 0 1px currentColor; }
+.ui-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ui-button:disabled { opacity: .58; cursor: default; }
+.ui-button[hidden] { display: none; }
+
+.ui-button.mini { min-width: var(--compact-height); }
+.ui-button[aria-disabled=true] { cursor: default; }
+@container (max-width: 375px) {
+  .settings-heading:has(.window-preference) .ui-button.primary svg,
+  .editor-toolbar .ui-button svg { display: none; }
+}
+@media (max-height: 525px) {
+  .preferences .ui-button.text-action { min-height: 23px; padding-block: 2px; }
+}
+
+/* All three page toolbars and the editor use the same dark surface. */
+:is(.section-header, .preferences-head, .editor-toolbar) .ui-button {
+  color: #f6fdff;
+  background: #ffffff0e;
+  border-color: #ffffff30;
+  padding-inline: 8px;
+}
+:is(.section-header, .preferences-head, .editor-toolbar) .ui-button:enabled:where(:not([aria-disabled=true])):hover {
+  color: #f6fdff;
+  background: #ffffff29;
+  border-color: #ffffff66;
+}
+.editor-toolbar .text-action { background: transparent; border-color: transparent; }
+:is(.preferences-head, .editor-toolbar) .ui-button.primary { background: #f6fdff; color: #143049; }
+:is(.preferences-head, .editor-toolbar) .ui-button.primary:enabled:hover { background: #c4e6eb; color: #143049; }
+:is(.section-header, .preferences-head, .editor-toolbar) .ui-button:focus-visible {
+  outline-color: #95eee2;
+}
+
+:is(.editor-toolbar, .preferences-head) .ui-button.primary:disabled { opacity: .8; color: #355466; }
+
+.page-heading { display: grid; gap: 4px; margin: 0; padding: 0; }
+.compact-page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--action-gap);
+}
+.page-heading h1 { margin: 0; font: var(--page-title-font); letter-spacing: -.02em; }
+section.surface {
+  display: flex;
+  flex-direction: column;
+  gap: var(--content-gap);
+  min-width: 0;
+  margin: 0;
+  padding: var(--box-pad, var(--card-padding));
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  background: var(--panel);
+  overflow-wrap: anywhere;
+}
+.surface[hidden] { display: none; }
+section.surface h2 { font: var(--section-font); margin: 0; color: var(--text); }
+section.surface.brief-overview { padding-top: var(--section-gap); gap: 7px; }
+.empty-state { align-items: center; text-align: center; }
+.empty-state p { margin: 0; color: var(--muted); font: var(--body-font); }
+.empty-state .symbol {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--card-radius);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* Full form fields. Dense settings and autosizing editors manage their own geometry. */
+:where(.workspace-detail, .workspace-panel, .preferences-panel, .brief-form, .onenote-page, .notes-destination-dialog)
+  :is(input:where(:not([type=checkbox],[type=radio],[type=file],[type=range])), textarea, select):where(:not(.brief-editor *)) {
+  min-width: 0;
+  min-height: var(--field-height);
+  height: auto;
+  margin: 0;
+  padding: var(--field-padding);
+  font: var(--body-font);
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--field-edge);
+  border-radius: var(--control-radius);
+}
+:where(.workspace-detail, .brief-form, .onenote-page, .notes-destination-dialog)
+  :is(input:not([type=checkbox],[type=radio],[type=file],[type=range]), textarea, select):where(:not(.brief-editor *)) { width: 100%; }
+.search-select:has(.search-select-toggle) input[type=text] { padding-right: 30px; }
+.workspace-detail .bottom-actions .ui-button { scroll-margin-block: var(--section-gap); }
+.search-select button.search-select-toggle {
+  width: 28px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
+  border: 0;
+  border-radius: var(--control-radius);
+  background: transparent;
+}
+.search-select button.search-select-toggle:enabled:hover { background: var(--accent-soft); }
+.search-select-options button { font: var(--control-font); }
+:is(input:not([type=checkbox],[type=radio]), select, textarea):enabled:hover { border-color: #509992; }
+:where(input, select, textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; box-shadow: none; }
+:is(.section-header, .preferences-head) :is(input, select):focus-visible { outline-color: #95eee2; }
+:is(.section-header, .preferences-head) input[type=search]:focus-visible { outline-offset: -2px; outline-color: var(--accent); }
+
+@media (pointer: coarse) {
+  .ui-button, .ui-button.compact, .ui-button.text-action { min-height: 36px; }
+  .compact-action-row .ui-button { min-height: 44px; }
+}
+@media (forced-colors: active) {
+  .ui-button { border-color: ButtonText; }
+  .ui-button:disabled { opacity: 1; color: GrayText; border-color: GrayText; }
+}

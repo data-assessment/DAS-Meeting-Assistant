@@ -1,3 +1,4 @@
+import { Button } from './Controls'
 import { useEffect, useReducer, type ReactNode } from 'react'
 import { LanguageSwitch } from './LanguageSwitch'
 import { subscribeAppLanguage, t } from './i18n'
@@ -8,7 +9,7 @@ export function WorkspaceChrome({ children, onBack }: { children: ReactNode; onB
   useEffect(() => subscribeAppLanguage(render), [])
   return <div className="workspace-chrome">
     <header className="product-header">
-      {onBack && <button className="chrome-back" onClick={onBack}>{t('workspace.back')}</button>}
+      {onBack && <Button className="chrome-back" onClick={onBack}>{t('workspace.back')}</Button>}
       <LanguageSwitch />
     </header>
     <div className="workspace-tool">{children}</div>

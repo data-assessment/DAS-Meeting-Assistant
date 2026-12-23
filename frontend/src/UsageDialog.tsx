@@ -1,4 +1,4 @@
-import { EmptyStateIcon } from './EmptyStateIcon'
+import { Button, EmptyState, PageHeading } from './Controls'
 import { t as tr, uiLocale } from './i18n'
 import { useEffect, useRef, useState } from 'react'
 
@@ -151,8 +151,7 @@ export function UsageDialog({
   })
   return (
     <div className="usage-dialog reference-usage">
-      <div className="page-heading">
-        <h1>{tr('toolUI.usage')}</h1>
+      <PageHeading title={tr('toolUI.usage')}>
         {(data || unavailable) && (
           <p>
             {/^\d{4}-\d{2}$/.test(period)
@@ -163,20 +162,17 @@ export function UsageDialog({
               : period}
           </p>
         )}
-      </div>
+      </PageHeading>
       {unavailable ? (
-        <section className="surface empty-state" role="status">
-          <EmptyStateIcon />
-          <h2>{tr('toolUI.usageUnavailableTitle')}</h2>
-          <p>{tr(directEntra ? 'toolUI.usageEntraHint' : 'toolUI.usageNotSupported')}</p>
-          {onConnections && <button className="action primary" onClick={onConnections}>{tr('toolUI.usageConnections')}</button>}
-        </section>
+        <EmptyState title={tr('toolUI.usageUnavailableTitle')} description={tr(directEntra ? 'toolUI.usageEntraHint' : 'toolUI.usageNotSupported')} role="status">
+          {onConnections && <Button variant="primary" onClick={onConnections}>{tr('toolUI.usageConnections')}</Button>}
+        </EmptyState>
       ) : loading && !data ? (
         <p role="status">{tr('toolUI.loadingUsage')}</p>
       ) : error ? (
         <p role="alert">{error}</p>
       ) : noEvents ? (
-        <section className="surface empty-state"><EmptyStateIcon /><h2>{tr('emptyViews.usage')}</h2><p>{tr('emptyViews.usageHint')}</p></section>
+        <EmptyState title={tr('emptyViews.usage')} description={tr('emptyViews.usageHint')} />
       ) : data ? (
         <>
           <UsageCard
@@ -205,14 +201,14 @@ export function UsageDialog({
       {(!unavailable || !embedded) && <div className="bottom-actions">
         {!unavailable && !noEvents && <span className="fine">{tr('toolUI.calendarUTC')}</span>}
         {!unavailable && (
-          <button className="action" onClick={load} disabled={loading}>
+          <Button onClick={load} disabled={loading}>
             {tr('toolUI.refresh')}
-          </button>
+          </Button>
         )}
         {!embedded && (
-          <button className="action" onClick={onClose}>
+          <Button onClick={onClose}>
             {tr('toolUI.close')}
-          </button>
+          </Button>
         )}
       </div>}
     </div>

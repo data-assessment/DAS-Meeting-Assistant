@@ -1,3 +1,4 @@
+import { Button } from './Controls'
 import { DetailBack } from './DetailBack'
 import { t } from './i18n'
 
@@ -18,17 +19,20 @@ type Props = {
   playbackEnabled: boolean
   capture?: CaptureStatus | null
   back: () => void
-  settings: () => void
+  backLabel?: string
+  settings?: () => void
   error: string
 }
 
-export function RecordingAudio({ capture, back, settings, error, playbackEnabled }: Props) {
+export function RecordingAudio({ capture, back, backLabel, settings, error, playbackEnabled }: Props) {
   const automatic = capture?.recognitionLanguage === 'auto'
   const detected = capture?.detectedLanguage
   const languageNames: Record<string, string> = {
     'de-DE': t('settings.languages.german'),
     'en-US': t('settings.languages.english'),
     'fr-FR': t('settings.languages.french'),
+    'es-ES': 'Español',
+    'it-IT': 'Italiano',
   }
   const language = automatic ? detected : capture?.recognitionLanguage
   const offset = capture?.lastSpeechSeconds
@@ -36,10 +40,10 @@ export function RecordingAudio({ capture, back, settings, error, playbackEnabled
   const warning = error || capture?.error || capture?.warning
 
   return <section className="audio-page compact-audio">
-    <DetailBack label={t('transcriptView.backRecorder')} onBack={back} />
+    <DetailBack label={backLabel || t(settings ? 'transcriptView.backRecorder' : 'denseSettings.backSettings')} onBack={back} />
     <div className="audio-heading">
       <h1>{t('detail.audioTitle')}</h1>
-      <button className="action" onClick={settings}>{t('navigation.settings')}</button>
+      {settings && <Button compact onClick={settings}>{t('navigation.settings')}</Button>}
     </div>
     <p className="audio-caption">{t('detail.liveLevels')}</p>
     <div className="audio-inputs">

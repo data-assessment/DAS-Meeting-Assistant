@@ -1,5 +1,5 @@
+import { Button, Card, EmptyState, PageHeading } from './Controls'
 import { AtlasIcon } from './AtlasIcon'
-import { EmptyStateIcon } from './EmptyStateIcon'
 import { useEffect, useRef, useState } from 'react'
 import { t, uiLocale } from './i18n'
 import { detailRequest } from './MeetingPreparation'
@@ -11,7 +11,7 @@ interface Recording {
   durationSeconds?: number
 }
 
-export function RetryTranscriptionDialog({ onClose, embedded = false }: { onClose: () => void; embedded?: boolean }) {
+export function RetryTranscriptionDialog({ onClose, embedded = false, inSettings = false }: { onClose: () => void; embedded?: boolean; inSettings?: boolean }) {
   const [recordings, setRecordings] = useState<Recording[] | null>(null)
   const [selectedId, setSelectedId] = useState('')
   const [language, setLanguage] = useState('')
@@ -51,20 +51,20 @@ export function RetryTranscriptionDialog({ onClose, embedded = false }: { onClos
     } catch (e) { setError((e as Error).message); setBusy(false) }
   }
   const content = <div className="workspace-detail retry-page">
-    <div className="page-heading"><h1>{t('retryPage.title')}</h1></div>
-    <button className="text-action" disabled={busy || loading} onClick={() => setAttempt(n => n + 1)}>{t('toolUI.refresh')}</button>
-    {error && <p role="alert">{error} {!recordings && <button onClick={()=>setAttempt(a=>a+1)}>{t('common.retry')}</button>}</p>}
+    {!inSettings && <PageHeading title={t('retryPage.title')} />}
+    <Button variant="text" disabled={busy || loading} onClick={() => setAttempt(n => n + 1)}>{t('toolUI.refresh')}</Button>
+    {error && <p role="alert">{error} {!recordings && <Button onClick={()=>setAttempt(a=>a+1)}>{t('common.retry')}</Button>}</p>}
     {!recordings && !error && <p role="status">{t('common.pleaseWait')}</p>}
-    {recordings?.length === 0 && <section className="surface empty-state"><EmptyStateIcon /><h2>{t('retryPage.empty')}</h2><p>{t('retryPage.emptyHint')}</p><button className="action primary" onClick={onClose}>{t('retryPage.back')}</button></section>}
-    {selected && <section className="surface"><label>{t('retryPage.recording')}<select disabled={busy} value={selectedId} onChange={e=>setSelectedId(e.target.value)}>
+    {recordings?.length === 0 && <EmptyState title={t('retryPage.empty')} description={t('retryPage.emptyHint')}>{!inSettings && <Button variant="primary" onClick={onClose}>{t('retryPage.back')}</Button>}</EmptyState>}
+    {selected && <Card><label>{t('retryPage.recording')}<select disabled={busy} value={selectedId} onChange={e=>setSelectedId(e.target.value)}>
       {recordings?.map(r=><option key={r.id} value={r.id}>{[r.title,r.startedAt && new Date(r.startedAt).toLocaleDateString(uiLocale(),{day:'2-digit',month:'2-digit',year:'numeric'}),duration(r)].filter(Boolean).join(' · ')}</option>)}
     </select></label><div className="document-preview"><AtlasIcon name="file-audio" /><div><h2>{selected.id}</h2><p>{[t('retryPage.file'),duration(selected)].filter(Boolean).join(' · ')}</p></div></div>
     <div className="form-grid"><label>{t('retryPage.language')}<select disabled={busy} value={language} onChange={e=>setLanguage(e.target.value)}>
       <option value="de">Deutsch</option><option value="en">English</option><option value="">{t('retryPage.auto')}</option>{configuredLanguage && !['de','en'].includes(configuredLanguage) && <option>{configuredLanguage}</option>}
     </select></label><label>{t('retryPage.processing')}<select aria-readonly="true" value="default" onChange={()=>{}}><option value="default">{t('retryPage.model')}</option></select></label></div>
     <label className="check"><input type="checkbox" disabled={busy} checked={summary} onChange={e=>setSummary(e.target.checked)}/>{t('retryPage.summary')}</label>
-    <div className="notice"><AtlasIcon name="cloud-upload" /><span>{t('retryPage.hint')}</span></div></section>}
-    {recordings?.length !== 0 && <div className="bottom-actions"><button className="action" disabled={busy} onClick={onClose}>{t('common.cancel')}</button>{selected && <button className="action primary" disabled={busy} onClick={()=>void submit()}>{t(busy?'common.pleaseWait':'retryPage.submit')}</button>}</div>}
+    <div className="notice"><AtlasIcon name="cloud-upload" /><span>{t('retryPage.hint')}</span></div></Card>}
+    {recordings?.length !== 0 && <div className="bottom-actions"><Button disabled={busy} onClick={onClose}>{t('common.cancel')}</Button>{selected && <Button variant="primary" disabled={busy} onClick={()=>void submit()}>{t(busy?'common.pleaseWait':'retryPage.submit')}</Button>}</div>}
   </div>
   return embedded ? content : <div className="meeting-notes retry-window"><main className="notes-content">{content}</main></div>
 }

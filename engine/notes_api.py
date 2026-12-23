@@ -695,9 +695,9 @@ def install(app):
         if review is None: return {"ok": False, "error": t("api.errors.meetingUnavailable")}
         if wholeRecording:
             try:
-                result = await recording_choices(review)
-                return {"ok": True, "accessNeeded": result.access_needed, "note": localize(result.note),
-                        "candidates": [{k: localize(c.get(k, "")) for k in ("id", "title", "start", "end", "response")}
+                result, nearby = await recording_choices(review)
+                return {"ok": True, "nearby": nearby, "accessNeeded": result.access_needed, "note": localize(result.note),
+                        "candidates": [{k: localize(c.get(k, "")) for k in ("id", "title", "start", "end", "organizer", "response")}
                                        for c in result.candidates]}
             except Exception:
                 return {"ok": False, "error": t("calendar.notes.unavailable")}

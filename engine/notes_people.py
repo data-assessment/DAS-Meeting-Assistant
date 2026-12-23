@@ -126,7 +126,12 @@ def invitation_lines(review):
     return lines
 
 
-def resolve_people(started, recording_end=None):
+# A moved meeting can still have its old date in Outlook: offer the surrounding week on request.
+NEARBY = dt.timedelta(days=7)
+NEARBY_LIMIT = 40
+
+
+def resolve_people(started, recording_end=None, *, around=None):
     from engine.attendance import list_calendar_candidates
     people = {}
     def add(name, email, source):
@@ -165,7 +170,9 @@ def resolve_people(started, recording_end=None):
             current = [c for c in candidates if c.start and c.end and moment(c.start) <= anchor <= moment(c.end)]
             choices = current or [c for c in candidates if c.start and c.end and
                                   moment(c.start) - grace <= anchor <= moment(c.end) + grace]
-        if len(choices) > 20:
+        if around:
+            choices = sorted(choices, key=lambda c: abs(moment(c.start) - around))[:NEARBY_LIMIT]
+        elif len(choices) > 20:
             return PeopleResult(list(people.values()), t("calendar.notes.tooManyEvents"))
         values = []
         for c in choices:
@@ -220,11 +227,15 @@ async def recording_choices(review):
     ended = dt.datetime.fromisoformat(review.ended).astimezone() if review.ended else dt.datetime.now().astimezone()
     if ended <= started:
         raise ValueError(t("calendar.notes.unavailable"))
-    result = await asyncio.to_thread(resolve_people, started, ended)
+    result, nearby = await asyncio.to_thread(resolve_people, started, ended), False
+    if not result.candidates and not result.access_needed:
+        others = await asyncio.to_thread(resolve_people, started - NEARBY, ended + NEARBY, around=started)
+        if others.candidates:
+            result, nearby = others, True
     if locked():
         raise ValueError(t("calendar.errors.editedInOneNote"))
     review.calendar_choices = result.candidates
-    return result
+    return result, nearby
 
 def select_calendar(notes, review, identity, *, replace=None):
     if review.onenote.get("status") in ("preparing", "sending", "uncertain", "saved"):

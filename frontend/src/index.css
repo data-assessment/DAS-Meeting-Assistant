@@ -1,19 +1,3 @@
-:root {
-  --bg: #f4f1ea;
-  --panel: #fffaf2;
-  --panel-2: #ede6dc;
-  --text: #231f1a;
-  --muted: #746b61;
-  --line: rgba(43, 36, 28, 0.13);
-  --accent: #256f78;
-  --accent-soft: #dbecef;
-  --rec: #d23b38;
-  --warn: #b67821;
-  --ready: #35795b;
-  --busy: #4d6f9f;
-  --shadow: 0 18px 50px rgba(42, 34, 25, 0.12);
-}
-
 * {
   box-sizing: border-box;
 }
@@ -27,7 +11,7 @@ body,
 }
 
 body {
-  font-family: 'Aptos', 'Segoe UI Variable', 'Segoe UI', sans-serif;
+  font-family: var(--workspace-text-font);
   background: var(--bg);
   color: var(--text);
   user-select: none;
@@ -208,22 +192,6 @@ body {
   color: var(--warn);
   font-size: 12px;
   font-weight: 700;
-}
-
-.primary {
-  background: var(--accent);
-  border: none;
-  border-radius: 8px;
-  color: #fff;
-  font: inherit;
-  font-weight: 600;
-  font-size: 13px;
-  padding: 8px 22px;
-  cursor: pointer;
-}
-
-.primary:hover {
-  filter: brightness(1.08);
 }
 
 .prompt {
@@ -510,13 +478,6 @@ select {
   color: var(--muted);
 }
 
-.primary:disabled,
-.ghost:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  pointer-events: none;
-}
-
 .live {
   flex: 1 1 auto;
   min-height: 48px;
@@ -547,19 +508,7 @@ select {
   border-radius: 5px;
 }
 
-.ghost {
-  background: #fffaf2;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  color: var(--text);
-  font: inherit;
-  font-size: 12px;
-  padding: 4px 10px;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-
-.ghost.live-toggle {
+.ui-button.live-toggle {
   min-width: 78px;
 }
 
@@ -599,10 +548,6 @@ select {
 .action-button.stop {
   background: var(--rec);
   box-shadow: 0 14px 28px rgba(210, 59, 56, 0.25);
-}
-
-.ghost:hover {
-  background: var(--accent-soft);
 }
 
 /* ---- settings panel ---- */
@@ -1115,7 +1060,7 @@ select {
   cursor: text;
 }
 
-.dialog-error .ghost {
+.dialog-error .ui-button {
   flex: none;
 }
 
@@ -1174,3 +1119,6 @@ select {
   margin: 0;
   line-height: 1.4;
 }
+
+/* copyable error block (JSM create errors can be long JSON) */
+.integration-settings { position: fixed; inset: 0; z-index: 100; display: flex; padding: 16px; background: var(--bg); }

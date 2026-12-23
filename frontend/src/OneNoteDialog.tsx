@@ -1,3 +1,4 @@
+import { Button } from './Controls'
 import { useEffect, useState } from 'react'
 import { SearchableSelect } from './SearchableSelect'
 
@@ -229,8 +230,8 @@ export function OneNoteDialog({ onClose }: { onClose: () => void }) {
         <div className="settings-foot">
           <span className="settings-status">Done</span>
           <span className="settings-buttons">
-            <button className="ghost" onClick={() => window.open(savedUrl, '_blank')}>Open page</button>
-            <button className="primary" onClick={onClose}>Close</button>
+            <Button onClick={() => window.open(savedUrl, '_blank')}>Open page</Button>
+            <Button variant="primary" onClick={onClose}>Close</Button>
           </span>
         </div>
       </div>
@@ -334,15 +335,15 @@ export function OneNoteDialog({ onClose }: { onClose: () => void }) {
       <div className="settings-foot">
         <span className="settings-status">{loadingLabel}</span>
         <span className="settings-buttons">
-          <button className="ghost" onClick={() => load(transcriptId, true)} disabled={busy || Boolean(loading)}>
+          <Button onClick={() => load(transcriptId, true)} disabled={busy || Boolean(loading)}>
             {loading === 'targets' && <span className="spinner button-spinner" aria-hidden="true" />}
             <span>{loading === 'targets' ? 'Refreshing...' : 'Refresh'}</span>
-          </button>
-          <button className="ghost" onClick={onClose} disabled={busy}>Cancel</button>
-          <button className="primary" onClick={chooseCustom} disabled={busy || Boolean(loading) || !canChooseCustom}>
+          </Button>
+          <Button onClick={onClose} disabled={busy}>Cancel</Button>
+          <Button variant="primary" onClick={chooseCustom} disabled={busy || Boolean(loading) || !canChooseCustom}>
             {busy && <span className="spinner button-spinner" aria-hidden="true" />}
             <span>{busy ? 'Saving...' : 'Save here'}</span>
-          </button>
+          </Button>
         </span>
       </div>
     </div>
