@@ -676,6 +676,8 @@ class Notes:
         files = []
         if review.document_path:
             document = Path(review.document_path)
+            if not document.parent.is_dir():
+                raise OSError("Protocol folder unavailable")
             if (document.parent.resolve() != self.protocols.directory(review.id).resolve()
                     or document.name != review.document_name or document.suffix != ".md" or document.is_symlink()):
                 raise ValueError(t("api.errors.deleteConflict"))
@@ -790,12 +792,18 @@ class Notes:
             if self.protocols.damaged:
                 raise OSError("Invalid protocol folder index")
             folder = self.protocols.directory(review.id)
+            if folder != self.folder and not folder.is_dir():
+                raise OSError("Protocol folder unavailable")
             for _ in range(5):
                 review.document_name = document_name(review, folder, self._reserved(review))
                 markdown = folder / review.document_name
-                if not markdown.is_symlink() and (not markdown.exists() or digest(markdown) in
-                                                  {review.document_hash, review.document_pending, pending}):
-                    return markdown, document, pending
+                if not markdown.is_symlink():
+                    if not markdown.exists():
+                        return markdown, document, pending
+                    found = digest(markdown)
+                    if found in {review.document_hash, review.document_pending, pending}:
+                        review.document_hash = found
+                        return markdown, document, pending
                 review.document_notice = t("notes.documentKept", name=review.document_name)
                 review.document_name = review.document_hash = review.document_pending = ""
             raise OSError("No free protocol name")
@@ -916,12 +924,22 @@ class Notes:
                                  and re.fullmatch(r"[^/\\:]+\.[0-9a-f]{32}\.tmp", name)]
         folder = self.protocols.directory(meeting_id)
         document = folder / document_name(review, folder) if review.document_name else None
-        if document and not document.is_symlink() and document.is_file():
-            review.document_path = str(document)
-            found = digest(document)
-            known = {str(data.get(key) or "") for key in ("documentHash", "documentPending")} - {""}
-            if found in known or (not known and document.read_text(encoding="utf-8") == render_markdown(review)):
-                review.document_hash = found
+        review.document_hash, review.document_pending = (str(data.get(key) or "") for key in ("documentHash", "documentPending"))
+        if document:
+            try:
+                if not document.is_symlink() and document.is_file():
+                    review.document_path = str(document)
+                    found = digest(document)
+                    known = {review.document_hash, review.document_pending} - {""}
+                    if found in known or (not known and document.read_text(encoding="utf-8") == render_markdown(review)):
+                        review.document_hash = found
+                elif not folder.is_dir():
+                    raise OSError("Protocol folder unavailable")
+            except (OSError, UnicodeError):
+                # The state is complete without its document. Remember what should be there and check again later.
+                review.document_path = str(document)
+                if not review.document_hash and not review.document_pending:
+                    review.document_pending = hashlib.sha256(render_markdown(review).encode("utf-8")).hexdigest()
         review.saved_path, review.saved_at = str(path), str(data.get("savedAt", ""))
         existing = self.reviews.get(review.id)
         if existing and existing.revision > review.revision: return existing
@@ -972,8 +990,10 @@ class Notes:
         old_hash = review.document_hash
         review.title = title[:500]
         review.document_name = ""
-        if self.persist(review) and old and old.exists() and old.parent.resolve() == self.protocols.directory(review.id).resolve() and old != Path(review.document_path):
+        if self.persist(review) and old and old != Path(review.document_path):
             try:
+                if not old.exists() or old.parent.resolve() != self.protocols.directory(review.id).resolve():
+                    return
                 archive = self.state_folder / "superseded"
                 archive.mkdir(exist_ok=True)
                 target = archive / old.name

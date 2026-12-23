@@ -107,3 +107,78 @@ def test_links_are_not_followed_during_cleanup(make, tmp_path):
     change(review, documentTemps=[name])
     assert review.id in make().reviews
     assert (other / name).read_text(encoding="utf-8") == "mine"
+
+
+# Unavailable documents
+
+def test_locked_document_does_not_hide_its_meeting(make):
+    notes = make()
+    review = finished(notes)
+    path = Path(review.document_path)
+    with locked(path):
+        again = make()
+        restored = again.reviews[review.id]
+        assert not again.error and restored.public()["documentNotice"]
+        assert restored.public()["draft"]["summary"] == "Synthetic summary"
+        assert not edit(again, restored, "Edited while locked.")["storeError"]
+        retry(again, restored)
+        assert restored.document_error
+    retry(again, restored)
+    assert not restored.public()["documentNotice"] and Path(restored.document_path) == path
+    assert "Edited while locked." in markdown(restored)
+    assert [p.name for p in again.folder.glob("*.md")] == [path.name]
+
+
+def test_changes_made_during_a_lock_are_kept(make):
+    notes = make()
+    review = finished(notes)
+    path = Path(review.document_path)
+    with locked(path):
+        again = make()
+        restored = again.reviews[review.id]
+    path.write_text("my own version", encoding="utf-8")
+    retry(again, restored)
+    assert path.read_text(encoding="utf-8") == "my own version"
+    assert Path(restored.document_path) != path and path.name in restored.public()["documentNotice"]
+
+
+def test_disconnected_folder_returns_without_a_duplicate(make, tmp_path):
+    notes = make()
+    review = finished(notes)
+    team, away = tmp_path / "Team", tmp_path / "Away"
+    team.mkdir()
+    notes.protocols.change(team, True)
+    review = make().reviews[review.id]
+    team.rename(away)
+    again = make()
+    restored = again.reviews[review.id]
+    assert restored.document_error and restored.document_path == review.document_path
+    edit(again, restored, "Edited offline.")
+    with pytest.raises(OSError):
+        again.delete_local(review.id)
+    restored = (again := make()).reviews[review.id]
+    away.rename(team)
+    retry(again, restored)
+    assert not restored.public()["documentNotice"] and "Edited offline." in markdown(restored)
+    assert len(list(team.iterdir())) == 1 and not team.with_name("Away").exists()
+
+
+@pytest.mark.parametrize("error", [PermissionError, OSError])
+def test_unreadable_document_is_retried(make, monkeypatch, error):
+    notes = make()
+    review = finished(notes)
+    with monkeypatch.context() as patch:
+        patch.setattr(mn, "digest", lambda path: (_ for _ in ()).throw(error("unavailable")))
+        again = make()
+        restored = again.reviews[review.id]
+        assert restored.document_error and not again.error
+    retry(again, restored)
+    assert not restored.document_error and len(list(again.folder.glob("*.md"))) == 1
+
+
+def test_missing_document_is_written_again(make):
+    notes = make()
+    review = finished(notes)
+    Path(review.document_path).unlink()
+    restored = make().reviews[review.id]
+    assert "Synthetic summary" in markdown(restored) and not restored.public()["documentNotice"]
