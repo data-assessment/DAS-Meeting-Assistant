@@ -182,3 +182,62 @@ def test_missing_document_is_written_again(make):
     Path(review.document_path).unlink()
     restored = make().reviews[review.id]
     assert "Synthetic summary" in markdown(restored) and not restored.public()["documentNotice"]
+
+
+# Damaged meetings
+
+DAMAGE = [{"phase": []}, {"startedAt": None}, {"revision": "x"}, {"tasks": 5}, {"meetingId": None},
+          {"documentNotice": {"a": 1}}, {"archivedDocuments": []}, {"onenote": {"taskSync": 1}}]
+
+
+@pytest.mark.parametrize("limit", [4, 3, 2])
+@pytest.mark.parametrize("damage", DAMAGE, ids=lambda d: json.dumps(d))
+def test_one_damaged_meeting_never_affects_the_others(make, monkeypatch, damage, limit):
+    """Three meetings, one of them damaged: below, at and above the history limit."""
+    monkeypatch.setattr(mn, "HISTORY_LIMIT", limit)
+    notes = make()
+    first, second, broken = (finished(notes, title=str(n)) for n in range(3))
+    path = change(broken, **damage)
+    before = path.read_bytes()
+    again = make()
+    assert list(again.reviews) == [first.id, second.id]
+    assert again.error and path.read_bytes() == before
+    from integrity_support import client
+    assert [r["id"] for r in client().get("/api/notes").json()["reviews"]] == [second.id, first.id]
+
+
+@pytest.mark.parametrize("content", [b"", b"{", b"[]", b"null", b"\xff\xfe", b"[" * 100000, b'{"schemaVersion": []}',
+                                     b" " * 200000],
+                         ids=["empty", "cut", "list", "null", "encoding", "nested", "schema", "oversized"])
+def test_unreadable_files_do_not_stop_the_start(make, monkeypatch, content):
+    monkeypatch.setattr(mn, "HISTORY_LIMIT", 1)
+    notes = make()
+    good = finished(notes)
+    monkeypatch.setattr(mn, "MAX_STATE_BYTES", 150000)
+    for _ in range(3):
+        (notes.state_folder / f"Meeting-Notizen-{uuid.uuid4()}.json").write_bytes(content)
+    again = make()
+    assert list(again.reviews) == [good.id] and again.error
+    assert len(list(notes.state_folder.glob("Meeting-Notizen-*.json"))) == 4
+
+
+def test_history_keeps_its_order_and_limit_over_restarts(make, monkeypatch):
+    monkeypatch.setattr(mn, "HISTORY_LIMIT", 100)
+    notes = make()
+    ids = [finished(notes, title=str(n)).id for n in range(3)]
+    source = json.loads(stored(notes, notes.reviews[ids[0]]))
+    names = []
+    for number in range(105):
+        identity = str(uuid.uuid4())
+        names.append(identity)
+        path = notes.state_folder / f"Meeting-Notizen-{identity}.json"
+        path.write_text(json.dumps(source | {"meetingId": identity, "hasDraft": False, "documentName": "",
+                                             "title": f"Older {number}"}), encoding="utf-8")
+        os.utime(path, (1000 + number, 1000 + number))
+    for _ in range(2):
+        assert list(make().reviews) == names[8:] + ids
+    # Windows can give several files the same date; the order still never changes.
+    for path in notes.state_folder.glob("Meeting-Notizen-*.json"):
+        os.utime(path, (5000, 5000))
+    order = list(make().reviews)
+    assert len(order) == 100 and all(list(make().reviews) == order for _ in range(2))

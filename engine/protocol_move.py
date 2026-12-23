@@ -15,7 +15,7 @@ def _unknown(folder, schemas):
         try:
             if json.loads(path.read_text(encoding="utf-8")).get("schemaVersion") not in schemas:
                 return True
-        except (OSError, ValueError, AttributeError):
+        except (OSError, ValueError, AttributeError, RecursionError):
             continue  # Damaged files simply move along.
     return False
 

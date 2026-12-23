@@ -7,6 +7,7 @@ import datetime as dt
 import json
 import hashlib
 import logging
+import os
 import re
 import time
 import uuid
@@ -814,26 +815,52 @@ class Notes:
         review.document_temps = remaining
 
     def load_history(self):
+        """Load the latest meetings. Damaged files neither count nor stop the start."""
         if not self.folder.exists():
             return
+        files, loaded = [], {}
         try:
-            files = sorted([*self.folder.glob("Meeting-Notizen-*.json"), *self.state_folder.glob("Meeting-Notizen-*.json")], key=lambda p: p.stat().st_mtime)
-            files = files[-HISTORY_LIMIT:]
+            paths = [*self.folder.glob("Meeting-Notizen-*.json"), *self.state_folder.glob("Meeting-Notizen-*.json")]
         except OSError:
             self.error = t("notes.errors.historyLoadFailed")
             return
-        for path in files:
+        for path in paths:
             try:
-                self._restore(path)
+                files.append((path.stat().st_mtime_ns, path))
+            except OSError:
+                self.error = t("notes.errors.noteLoadFailed")
+        for saved, path in sorted(files, reverse=True):
+            if len(loaded) >= HISTORY_LIMIT:
+                break
+            try:
+                data = self._read(path)
+                review = self._restore(path, data)
+                known = loaded.get(review.id)
+                if known and known[0].revision >= review.revision:
+                    continue
+                loaded[review.id] = (review, path, data, saved)
             except UnknownVersion:
                 self.unknown += 1
-            except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
+            except Exception:
                 # One damaged meeting file must never keep the app from starting.
                 self.error = t("notes.errors.noteLoadFailed")
+        for review, path, data, saved in reversed(loaded.values()):
+            try:
+                self.reviews[review.id] = review
+                self._settle(review, path, data)
+            except Exception:
+                self.reviews.pop(review.id, None)
+                self.error = t("notes.errors.noteLoadFailed")
+                continue
+            try:
+                os.utime(review.saved_path, ns=(saved, saved))  # Loading must not change the order of the list.
+            except OSError:
+                pass
         if self.unknown and not self.error:
             self.error = t("notes.errors.otherVersion", count=self.unknown)
 
-    def _restore(self, path):
+    @staticmethod
+    def _read(path):
         if path.stat().st_size > MAX_STATE_BYTES:
             raise ValueError("Size limit")
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -842,6 +869,14 @@ class Notes:
         if data.get("schemaVersion") not in KNOWN_SCHEMAS:
             raise UnknownVersion
         data = notes_i18n.restore(data, data.get("messages"))
+        for key, kind in {"title": str, "startedAt": str, "phase": str, "documentNotice": str,
+                          "archivedDocuments": dict}.items():
+            if not isinstance(data.get(key, kind()), kind):
+                raise ValueError("Invalid notes file")
+        return data
+
+    def _restore(self, path, data):
+        """Build a meeting from its saved state, without touching any file."""
         meeting_id = str(uuid.UUID(data["meetingId"]))
         if path.name != "Meeting-Notizen-" + meeting_id + ".json":
             raise ValueError("Invalid notes file")
@@ -893,7 +928,13 @@ class Notes:
         review.document_notice = data.get("documentNotice", "")
         review.document_temps = [name for name in data.get("documentTemps", []) if isinstance(name, str)
                                  and re.fullmatch(r"[^/\\:]+\.[0-9a-f]{32}\.tmp", name)]
-        folder = self.protocols.directory(meeting_id)
+        review.saved_path, review.saved_at = str(path), str(data.get("savedAt", ""))
+        json.dumps(review.public())  # A damaged value must not surface later and hide the whole list.
+        return review
+
+    def _settle(self, review, path, data):
+        """Find the document of a loaded meeting, then save both in the current format."""
+        folder = self.protocols.directory(review.id)
         document = folder / document_name(review, folder) if review.document_name else None
         review.document_hash, review.document_pending = (str(data.get(key) or "") for key in ("documentHash", "documentPending"))
         if document:
@@ -911,10 +952,6 @@ class Notes:
                 review.document_path = str(document)
                 if not review.document_hash and not review.document_pending:
                     review.document_pending = hashlib.sha256(render_markdown(review).encode("utf-8")).hexdigest()
-        review.saved_path, review.saved_at = str(path), str(data.get("savedAt", ""))
-        existing = self.reviews.get(review.id)
-        if existing and existing.revision > review.revision: return existing
-        self.reviews[review.id] = review
         # Keep the published legacy task text before persist reconciles
         # short names against newly restored calendar participants.
         self.onenote.prepare_task_edit(review)
@@ -927,7 +964,6 @@ class Notes:
             if not backup.exists(): path.replace(backup)
         if review.onenote.get("status") == "saved" and not review.store_error:
             self.onenote.cleanup_document(review)
-        return review
 
     def export(self, review_id, data):
         review = self.reviews.get(review_id)
