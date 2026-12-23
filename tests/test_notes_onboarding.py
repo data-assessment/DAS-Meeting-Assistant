@@ -141,18 +141,16 @@ def test_service_recheck_preserves_completed_setup(setup, monkeypatch, service_o
     check.assert_called_once()
 
 
-def test_recorder_exposes_only_prepared_title_and_time(setup):
+def test_recorder_shows_only_the_title_of_the_next_preparation(setup, tmp_path, monkeypatch):
+    from engine import graph_auth
+    monkeypatch.setattr(graph_auth, "current_session_dir", lambda: tmp_path / "session")
     notes, state, client = setup
-    def preview():
-        return client.get('/api/notes').json()['preparedMeeting']
-    assert preview() is None
-    notes.next_context['project'] = 'Project'
-    assert preview() == {'title': 'Project', 'start': None}
-    event = {'id': 'e', 'title': 'Planning', 'start': '2026-12-10T09:30:00',
-             'people': [{'name': 'Private participant'}]}
-    notes.preparation_candidates = [event]
-    assert client.post('/api/notes/preparation/calendar', json={'id': 'e'}).json()['ok']
-    assert preview() == {'title': 'Planning', 'start': event['start']}
-    assert client.get('/api/notes/preparation/next').json()['calendarId'] == 'e'
-    assert client.post('/api/notes/preparation/calendar', json={'id': ''}).json()['ok']
-    assert preview() == {'title': 'Project', 'start': None}
+    notes.ready or setattr(notes, "setup_complete", True)
+    notes.onboarding_complete = True
+    assert client.get('/api/notes').json()['preparedMeeting'] is None
+    revision = client.get('/api/notes/plans/next').json()['revision']
+    assert client.post('/api/notes/plans/next/save', json={'revision': revision, 'preparation': {
+        'project': 'Project', 'background': 'Private background'}}).json()['ok']
+    text = client.get('/api/notes').text
+    assert client.get('/api/notes').json()['preparedMeeting'] == {'title': 'Project', 'start': None}
+    assert 'Private background' not in text

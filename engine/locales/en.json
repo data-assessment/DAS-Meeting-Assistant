@@ -51,7 +51,11 @@
       "deleteConflict": "The local protocol file was changed outside the app. Review the file before deleting it.",
       "deleteFailed": "Could not delete the local files. Close any open files and retry.",
       "finishFirst": "Please finish the recording or processing first.",
-      "protocolFolderFailed": "Could not change the protocol folder. Check for missing or edited protocols, matching filenames and write access. The originals are still in place."
+      "protocolFolderFailed": "Could not change the protocol folder. Check for missing or edited protocols, matching filenames and write access. The originals are still in place.",
+      "invitationUnavailable": "Invitation unavailable. Check the event in Outlook or fill in the fields yourself.",
+      "preparationChanged": "The preparation changed. Reopen it and try again.",
+      "preparationKept": "Recording started. The preparation is still in Meetings.",
+      "preparationSave": "Could not save your preparations. Check your local storage."
     }
   },
   "calendar": {
@@ -67,7 +71,8 @@
       "editedInOneNote": "These notes are being edited in OneNote.",
       "eventUnavailable": "Meeting no longer available",
       "alreadyAssigned": "Meeting already assigned"
-    }
+    },
+    "nextMeeting": "Next meeting"
   },
   "calls": {
     "notes": {
@@ -357,7 +362,8 @@
       "ended": "The recording has ended. Open the app to see why.",
       "quiet": "No audio for {{minutes}} min. Is the meeting over? Recording continues until you stop it.",
       "limit": "Recording ends in {{minutes}} minutes at the limit set in Settings.",
-      "signIn": "Microsoft sign-in is needed before meetings can start automatically."
+      "signIn": "Microsoft sign-in is needed before meetings can start automatically.",
+      "choose": "A prepared meeting is due. Choose it in the app to start recording."
     }
   }
 }

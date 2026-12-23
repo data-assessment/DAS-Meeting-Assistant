@@ -2,6 +2,7 @@
 import asyncio
 import json
 import os
+import uuid
 from fastapi import Request
 from fastapi.responses import JSONResponse
 from engine import notes_i18n
@@ -13,13 +14,15 @@ def install(app):
 
     @api.middleware("http")
     async def notes_boundary(request, call_next):
-        if not request.url.path.startswith(("/api/notes", "/api/settings")):
-            return await call_next(request)
+        # Second line of defence behind LocalAccess, for every state-changing route.
         if request.method == "POST":
             origin = request.headers.get("origin")
             expected = f"{request.url.scheme}://{request.url.netloc}"
             if origin and origin != expected:
                 return JSONResponse({"ok": False, "error": t("api.errors.foreignOrigin")}, status_code=403)
+        if not request.url.path.startswith(("/api/notes", "/api/settings")):
+            return await call_next(request)
+        if request.method == "POST":
             if not request.headers.get("content-type", "").startswith("application/json"):
                 return JSONResponse({"ok": False, "error": t("api.errors.jsonRequired")}, status_code=415)
         response = await call_next(request)
@@ -37,12 +40,16 @@ def install(app):
         notes = app.NOTES
         notes.sweep()
         current = notes.current
-        event = notes.next_calendar or {}
-        title = event.get("title") or notes.next_context.get("project")
-        prepared = {"title": title, "start": event.get("start")} if title else None
+        planner = notes.planner.load()
+        waiting = planner.next if planner.next and not planner.next.passed else None
+        prepared = {"title": waiting.preparation.project, "start": None} if waiting and waiting.preparation.project else None
         return {"ok": True, "enabled": notes.enabled, "options": notes.public_options(),
                 "active": app.STATE.active, "autoStart": app.STATE.auto_start,
-                "compact": app.STATE.notes_mini, "alwaysOnTop": app.STATE.notes_on_top, "preparedMeeting": prepared,
+                "compact": app.STATE.notes_mini, "alwaysOnTop": app.STATE.notes_on_top,
+                "preparedMeeting": prepared, "plans": planner.previews(),
+                "choosePreparation": getattr(app.STATE, "choose_preparation", False),
+                "choiceCanCancel": getattr(app.STATE, "choose_manual", False),
+                "plannerError": planner.error, "plannerDamaged": planner.damaged, "starting": app.STATE.notes_starting,
                 "directEntra": app.config.AI_MODE == "entra",
                 "usageEnabled": bool(app.config.AI_MODE == "gateway" and app.config.USAGE_SERVICE_ENDPOINT), "error": localize(notes.error),
                 "health": app.STATE.health, "autoStartSuppressed": app.STATE.autostart_suppressed,
@@ -62,52 +69,225 @@ def install(app):
         except Exception:
             return {"ok": False, "error": t("api.errors.audioDevicesLoadFailed")}
 
-    @api.get("/api/notes/preparation/calendar")
-    async def preparation_calendar():
-        import datetime as dt
-        from engine.notes_people import resolve_people
-        result = await asyncio.to_thread(resolve_people, dt.datetime.now(dt.timezone.utc))
-        if result.access_needed:
-            return {"ok": False, "error": t("api.errors.calendarAccess")}
-        app.NOTES.preparation_candidates = result.candidates
-        return {"ok": True, "candidates": [{**{k: c.get(k, "") for k in ("id", "title", "start", "end", "organizer")}, "people": c.get("people") or []} for c in result.candidates]}
+    @api.post("/api/notes/audio-test/{action}")
+    async def audio_test(action: str, request: Request):
+        data = await body(request)
+        token = data.get("token") if isinstance(data, dict) else None
+        if not isinstance(token, str) or not 16 <= len(token) <= 64:
+            return JSONResponse({"ok": False, "error": t("api.errors.invalidSettings")}, status_code=422)
+        notes, state = app.NOTES, app.STATE
+        preview = notes.audio_preview
 
-    @api.post("/api/notes/preparation/calendar")
-    async def preparation_calendar_select(request: Request):
-        identity = (await body(request)).get("id")
-        if identity == "":
-            app.NOTES.next_calendar = None
-            return {"ok": True}
-        selected = next((c for c in app.NOTES.preparation_candidates if c["id"] == identity), None)
-        if selected is None:
-            return JSONResponse({"ok": False, "error": t("api.errors.appointmentAssignFailed")}, status_code=409)
-        app.NOTES.next_calendar = selected.copy()
-        return {"ok": True, "title": selected["title"]}
+        def allowed():
+            return (state.notes_visible and not state.active and not state.notes_starting
+                    and not notes.closed and not notes.current and not state.quitting)
+
+        try:
+            if action == "stop":
+                await asyncio.to_thread(preview.stop, token)
+                return {"ok": True}
+            if not allowed():
+                await asyncio.to_thread(preview.stop, token)
+                return {"ok": True, "levels": None}
+            if action == "start" and all(isinstance(data.get(k), str) for k in ("mic", "loopback")) and data.get("captureLoopback") in ("true", "false"):
+                await asyncio.to_thread(preview.start, token, data, allowed)
+                return {"ok": True, "started": True}
+            if action == "levels":
+                return {"ok": True, "levels": await asyncio.to_thread(preview.levels, token)}
+        except Exception:
+            return {"ok": False, "error": t("settings.errors.reselectDevices")}
+        return JSONResponse({"ok": False, "error": t("api.errors.invalidSettings")}, status_code=422)
+
+    def blocked():
+        notes = app.NOTES
+        return (app.STATE.notes_starting or notes.setup_busy or notes.closed
+                or (notes.managed and not notes.ready))
+
+    def invalid_plan():
+        return JSONResponse({"ok": False, "error": t("api.errors.preparationChanged")}, status_code=409)
+
+    def plan_error():
+        return JSONResponse({"ok": False, "error": t("api.errors.preparationSave")}, status_code=500)
+
+    async def invitation_preview(event, still_current, *, recorded=False):
+        from engine.outlook_preparation import suggestions
+        planner = app.NOTES.planner.load()
+        session = planner.session
+        try:
+            options = {"recorded": True} if recorded else {}
+            fields = await asyncio.to_thread(suggestions, event, **options)
+        except PermissionError:
+            return JSONResponse({"ok": False, "error": t("api.errors.calendarAccessCheck")}, status_code=403)
+        except Exception:
+            # A Graph error may contain invitation content or an event id.
+            return JSONResponse({"ok": False, "error": t("api.errors.invitationUnavailable")}, status_code=502)
+        if (blocked() or planner is not app.NOTES.planner.load() or planner.session != session
+                or not still_current()):
+            return invalid_plan()
+        return {"ok": True, "fields": fields}
+
+    @api.get("/api/notes/plans/calendar")
+    @api.post("/api/notes/plans/calendar")
+    async def calendar_options(request: Request):
+        from engine import notes_planner
+        if blocked():
+            return invalid_plan()
+        planner = app.NOTES.planner.load()
+        session = planner.session
+        try:
+            events = await asyncio.to_thread(notes_planner.upcoming, interactive=request.method == "POST")
+        except PermissionError:
+            return {"ok": True, "accessNeeded": True, "events": []}
+        except Exception:
+            return {"ok": False, "error": t("calendar.notes.unavailable")}
+        if blocked() or planner is not app.NOTES.planner.load() or planner.session != session:
+            return invalid_plan()
+        planner.candidates = events
+        return {"ok": True, "session": session, "events": [
+            {**event.model_dump(exclude={"people", "response", "source"}), "invited": len(event.people),
+             "prepared": key in planner.items}
+            for key, event in events.items()]}
+
+    @api.post("/api/notes/plans/refresh")
+    async def refresh_plans():
+        if blocked():
+            return invalid_plan()
+        try:
+            return {"ok": True, "changed": await app._refresh_preparations()}
+        except PermissionError:
+            return {"ok": True, "changed": False, "accessNeeded": True}
+        except Exception:
+            return {"ok": False, "error": t("calendar.notes.unavailable")}
+
+    @api.post("/api/notes/plans/add")
+    async def add_plans(request: Request):
+        data = await body(request)
+        planner = app.NOTES.planner.load()
+        if (blocked() or not isinstance(data, dict) or data.get("session") != planner.session
+                or not isinstance(data.get("ids"), list) or not all(isinstance(k, str) for k in data["ids"])):
+            return invalid_plan()
+        try:
+            planner.add(data["ids"])
+        except ValueError:
+            return invalid_plan()
+        except OSError:
+            return plan_error()
+        return {"ok": True}
+
+    @api.get("/api/notes/plans/{key}")
+    async def get_plan(key: str):
+        notes = app.NOTES
+        planner = notes.planner.load()
+        if blocked():
+            return invalid_plan()
+        if key == "new":
+            from engine.notes_planner import Preparation
+            fields = Preparation().model_dump()
+            event = None
+            revision = planner.session
+        elif key == "next":
+            from engine.notes_planner import Preparation
+            waiting = planner.next
+            fields = (waiting.preparation if waiting else Preparation()).model_dump()
+            event = None
+            revision = waiting.revision if waiting else planner.session
+        else:
+            plan = planner.items.get(key)
+            if not plan:
+                return invalid_plan()
+            fields = plan.preparation.model_dump()
+            # Keep invitees out of history and calendar search. The detail card
+            # uses the selected occurrence's existing local snapshot.
+            event = plan.event.model_dump(exclude={"response", "source"}) | {"change": plan.change, "previousStart": plan.previous_start}
+            revision = plan.revision
+        return {"ok": True, "preparation": fields, "event": event, "revision": revision}
+
+    @api.post("/api/notes/plans/{key}/{action}")
+    async def update_plan(key: str, action: str, request: Request):
+        from engine.notes_planner import LocalMeeting, Preparation, Plan, next_plan
+        data = await body(request)
+        notes, state = app.NOTES, app.STATE
+        planner = notes.planner.load()
+        plan = planner.next if key == "next" else planner.items.get(key)
+        revision = plan.revision if plan else planner.session if key in ("new", "next") else None
+        if (blocked() or not isinstance(data, dict) or not revision or revision != data.get("revision")
+                or (key == "next" and (state.active or notes.current))):
+            return invalid_plan()
+        if action == "suggest":
+            if not plan or plan.event.local or set(data) != {"revision"}:
+                return invalid_plan()
+            return await invitation_preview(plan.event, lambda: planner.items.get(key) is plan)
+        if action == "start" and plan:
+            if not notes.enabled or state.active or notes.current:
+                return invalid_plan()
+            await app._begin_meeting(manual=not state.meeting_detected, trigger="prepared meeting", plan=plan)
+            return {"ok": bool(state.active), "error": localize(notes.error) if not state.active else ""}
+        try:
+            if action == "delete" and plan:
+                planner.remove(plan.event.id)
+                return {"ok": True}
+            if action == "seen" and plan:
+                planner.seen(plan.event.id)
+                return {"ok": True}
+            if action != "save":
+                return invalid_plan()
+            preparation = Preparation.model_validate(data["preparation"])
+            if key == "next":
+                updated = next_plan(preparation)
+                planner.commit({**planner.items, updated.event.id: updated})
+                revision = updated.revision
+            elif key == "new" or plan:
+                if key == "new" or plan.event.local:
+                    local = LocalMeeting.model_validate(data["meeting"])
+                    event = local.event(str(uuid.uuid4()) if key == "new" else key)
+                else:
+                    if "meeting" in data:
+                        return invalid_plan()
+                    event = plan.event
+                updated = Plan(event=event, preparation=preparation)
+                planner.commit({**planner.items, event.id: updated})
+                return {"ok": True, "id": event.id, "revision": updated.revision}
+            else:
+                return invalid_plan()
+            return {"ok": True, "revision": revision}
+        except (ValueError, KeyError):
+            return JSONResponse({"ok": False, "error": t("api.errors.invalidSettings")}, status_code=422)
+        except OSError:
+            return plan_error()
+
+    @api.post("/api/notes/planner/acknowledge")
+    async def acknowledge_planner():
+        try:
+            app.NOTES.planner.load().acknowledge()
+        except OSError:
+            return plan_error()
+        return {"ok": True}
+
+    @api.post("/api/notes/cancel-start")
+    async def cancel_start():
+        app.STATE.choose_preparation = app.STATE.choose_manual = False
+        return {"ok": True}
+
+    @api.post("/api/notes/{review_id}/use-preparation")
+    async def use_preparation(review_id: str):
+        review = app.NOTES.visible.get(review_id)
+        try:
+            if review is None:
+                raise ValueError
+            app.NOTES.use_preparation(review)
+        except ValueError:
+            return invalid_plan()
+        except OSError:
+            return plan_error()
+        return {"ok": True}
 
     @api.get("/api/notes/preparation/{identity}")
     async def meeting_preparation(identity: str):
-        if identity == "next":
-            event = app.NOTES.next_calendar or {}
-            return {"ok": True, "context": app.NOTES.next_context,
-                    "calendarId": event.get("id", ""), "calendarTitle": event.get("title", "")}
-        else:
-            review = app.NOTES.visible.get(identity)
-            if not review or review.discarded:
-                return JSONResponse({"ok": False}, status_code=404)
-            context = review.meeting_context
+        review = app.NOTES.visible.get(identity)
+        if not review or review.discarded:
+            return JSONResponse({"ok": False}, status_code=404)
+        context = review.meeting_context
         return {"ok": True, "context": {k: context.get(k, "") for k in ("project", "background", "agenda", "vocabulary")}}
-
-    @api.post("/api/notes/preparation/next")
-    async def prepare_next(request: Request):
-        from engine.notes_preparation import MeetingContext
-        try:
-            values = await body(request)
-            if not isinstance(values, dict) or set(values) - {"project", "background", "agenda", "vocabulary"}:
-                raise ValueError
-            app.NOTES.next_context = MeetingContext.model_validate({**app.NOTES.next_context, **values}).model_dump()
-        except ValueError:
-            return JSONResponse({"ok": False, "error": t("api.errors.invalidSettings")}, status_code=422)
-        return {"ok": True}
 
     @api.post("/api/notes/ui-language")
     async def ui_language(request: Request):
@@ -211,8 +391,8 @@ def install(app):
             state.onenote_choices = {"lastNotebookId": "", "sections": {}}
             for catalog in (notes.onenote.catalogs, notes.onenote.sections, notes.onenote.checked):
                 catalog.clear()
-            notes.next_calendar = None
-            notes.preparation_candidates = []
+            notes.planner.load()
+            state.choose_preparation = state.choose_manual = False
             app._reset_meeting_mapping()
             state.last_presence = None
             state.meeting_detected = False
@@ -612,6 +792,28 @@ def install(app):
         except Exception:
             return {"ok": False, "error": t("api.errors.changeConflict")}
 
+    @api.post("/api/notes/{review_id}/preparation/suggest")
+    async def suggest_preparation(review_id: str, request: Request):
+        from engine.notes_planner import Event
+        payload = await body(request)
+        review = app.NOTES.visible.get(review_id)
+
+        def linked_event():
+            if (not review or app.NOTES.visible.get(review_id) is not review or not review.ended
+                    or review.busy or review.live_task or review.discarded or not review.calendar_selected
+                    or payload != {"calendarId": review.calendar_selected}):
+                return None
+            matches = [c for c in review.calendar_candidates if c["id"] == review.calendar_selected]
+            if len(matches) != 1 or not matches[0].get("start") or not matches[0].get("end"):
+                return None
+            link = matches[0]
+            return Event(id=link["id"], title=link.get("title", ""), start=link["start"], end=link["end"],
+                         organizer=link.get("organizer", ""), people=[])
+
+        if blocked() or not (event := linked_event()):
+            return invalid_plan()
+        return await invitation_preview(event, lambda: linked_event() == event, recorded=True)
+
     @api.post("/api/notes/{review_id}/preparation")
     async def save_preparation(review_id: str, request: Request):
         from engine.notes_preparation import MeetingContext
@@ -620,6 +822,9 @@ def install(app):
         review = app.NOTES.visible.get(review_id)
         if not review or review.discarded or review.busy or review.live_task:
             return JSONResponse({"ok": False, "error": t("api.errors.changeAfterMeeting")}, status_code=409)
+        if isinstance(payload, dict) and "calendarId" in payload:
+            if not review.calendar_selected or payload.pop("calendarId") != review.calendar_selected:
+                return invalid_plan()
         if not isinstance(payload, dict) or set(payload) != {"values", "previous"}:
             return JSONResponse({"ok": False, "error": t("api.errors.invalidSettings")}, status_code=422)
         values, previous = payload["values"], payload["previous"]

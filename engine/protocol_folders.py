@@ -6,6 +6,8 @@ import tempfile
 import uuid
 from pathlib import Path
 
+from engine.safe_files import replace_file
+
 
 def digest(path):
     if path.is_symlink() or not path.is_file():
@@ -40,12 +42,7 @@ class ProtocolFolders:
             raise OSError("Invalid protocol folder index")
         self.index.parent.mkdir(parents=True, exist_ok=True)
         data = {"current": str(current), "locations": {k: str(v) for k, v in locations.items()}}
-        temp = self.index.with_suffix(".tmp")
-        try:
-            temp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-            temp.replace(self.index)
-        finally:
-            temp.unlink(missing_ok=True)
+        replace_file(self.index, json.dumps(data, ensure_ascii=False).encode("utf-8"), self.index.with_suffix(".tmp"))
         self.current, self.locations = current, locations
 
     def register(self, identity):

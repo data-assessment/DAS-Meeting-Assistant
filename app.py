@@ -28,7 +28,7 @@ from contextlib import asynccontextmanager
 import pystray
 import uvicorn
 import webview
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import Body, FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageDraw
@@ -51,7 +51,7 @@ PRESENCE_ACTIVE_TRIGGER = "presence active"
 TEAMS_TRANSCRIPT_SOURCE = "Teams transcript"
 APP_DISPLAY_NAME = paths.current_profile().display_name
 # Logical pixels: the default visible frame includes the title bar.
-NOTES_DEFAULT_VISIBLE_SIZE = (368, 512)
+NOTES_DEFAULT_VISIBLE_SIZE = (368, 576)
 NOTES_COMPACT_WIDTH = 380
 
 _SINGLE_INSTANCE_MUTEX = "Local\\VoiceTranscriber." + paths.current_profile().data_namespace + ".SingleInstance"
@@ -108,6 +108,9 @@ class AppState:
         self.notes_size = None
         self.notes_content_height = NOTES_DEFAULT_VISIBLE_SIZE[1] - 48
         self.notes_starting = False
+        self.choose_preparation = False
+        self.preparations_checked = 0.0
+        self.choose_manual = False            # chooser opened by the user, not by presence
         self.recorder = None                  # engine.audio.MeetingRecorder while active
         self.background_transcription = None  # rolling batch STT session while active
         self.meeting_detected = False
@@ -946,6 +949,8 @@ async def _begin_meeting(
     manual: bool = False,
     trigger: str = PRESENCE_ACTIVE_TRIGGER,
     keep_meeting_mapping: bool = False,
+    plan=None,
+    unscheduled: bool = False,
 ) -> None:
     """Start a recording (auto from presence, or manual from the UI). The title is a
     placeholder during recording; the real Teams meeting subject (if any) replaces it
@@ -971,12 +976,35 @@ async def _begin_meeting(
             return
         if NOTES.setup_busy:
             return
+        # Neither presence nor the Start button says which call is active. Ask before
+        # opening the microphone whenever a preparation could apply. Only an explicit answer continues without one.
+        planner = NOTES.planner.load()
+        if plan is None and not unscheduled:
+            if planner.needs_choice():
+                by_user = manual or keep_meeting_mapping
+                if by_user or not STATE.choose_preparation:
+                    STATE.choose_preparation = True
+                    STATE.choose_manual = by_user
+                    if not by_user:
+                        _tray_notify(APP_DISPLAY_NAME, t("tray.alerts.choose"))
+                        STATE.meeting_detected = True
+                        STATE.detected_at = datetime.datetime.now()
+                    STATE.notes_mini = True
+                    _show_notes_window(activate=True)
+                    await broadcast()
+                return
+            plan = planner.next
         STATE.notes_starting = True
         try:
             from engine.speech.capture import devices
             await asyncio.to_thread(NOTES.audio_preview.stop)
             selection = await asyncio.to_thread(devices)
-            review = await asyncio.to_thread(NOTES.start, title, datetime.datetime.now().isoformat(), selection)
+            kwargs = {"plan": plan} if plan else {}
+            if unscheduled and planner.due():
+                # The user chose a different call. Background Outlook matching
+                # must not silently relink the invitation they just declined.
+                kwargs["unscheduled"] = True
+            review = await asyncio.to_thread(NOTES.start, title, datetime.datetime.now().isoformat(), selection, **kwargs)
             from engine.notes_calls import schedule_people
             schedule_people(NOTES, review)
         except Exception:
@@ -989,6 +1017,7 @@ async def _begin_meeting(
             STATE.notes_starting = False
     if not keep_meeting_mapping:
         _reset_meeting_mapping()
+    STATE.choose_preparation = STATE.choose_manual = False
     STATE.active = True
     STATE.started_at = datetime.datetime.now()
     STATE.title = title
@@ -1106,6 +1135,36 @@ async def _notes_watchdog() -> None:
         await asyncio.sleep(1)
 
 
+_PREPARATION_REFRESH_SECONDS = 10 * 60
+
+
+async def _refresh_preparations(within=None) -> bool:
+    """Compare saved Outlook preparations with the calendar; never asks for a sign-in."""
+    from engine import notes_planner
+    planner = NOTES.planner.load()
+    checked, session = planner.outlook_plans(within), planner.session
+    STATE.preparations_checked = time.monotonic()
+    if not checked:
+        return False
+    events = await asyncio.to_thread(notes_planner.current_events, checked)
+    if planner is not NOTES.planner.load() or planner.session != session or NOTES.setup_busy:
+        return False
+    return planner.follow(events, [p for p in checked if planner.items.get(p.event.id) is p])
+
+
+async def _preparation_loop() -> None:
+    while True:
+        await asyncio.sleep(30)
+        if (time.monotonic() - STATE.preparations_checked < _PREPARATION_REFRESH_SECONDS or STATE.active
+                or not NOTES.enabled or (NOTES.managed and not NOTES.ready)):
+            continue
+        try:
+            if await _refresh_preparations(datetime.timedelta(days=1)):
+                await broadcast()
+        except Exception as exc:
+            print("preparations not refreshed:", type(exc).__name__)
+
+
 async def _watch_notes() -> None:
     NOTES.tick(_own_domains())
     current = NOTES.current
@@ -1119,6 +1178,8 @@ async def _watch_notes() -> None:
 
 async def _set_meeting_detected(detected: bool) -> None:
     """Show an on-demand prompt while presence is active but recording is not."""
+    if not detected and not STATE.choose_manual:
+        STATE.choose_preparation = False
     if STATE.meeting_detected == detected:
         return
     STATE.meeting_detected = detected
@@ -1680,8 +1741,10 @@ async def lifespan(_: FastAPI):
     # A restart after a crash arrives here with a meeting still to write out.
     rescue_task = asyncio.create_task(_finalize_rescued())
     notes_task = asyncio.create_task(_notes_watchdog())
+    preparation_task = asyncio.create_task(_preparation_loop())
     yield
     notes_task.cancel()
+    preparation_task.cancel()
     NOTES.shutdown()
     task.cancel()
     warm_task.cancel()
@@ -1825,7 +1888,7 @@ async def set_translate_to(lang: str) -> dict:
 
 
 @api.post("/api/start")
-async def manual_start() -> dict:
+async def manual_start(payload: dict | None = Body(None)) -> dict:
     """Manually start recording, overriding presence detection. The recording is
     then user-controlled: presence will NOT end it — only a manual Stop (or the
     max-duration backstop) does. For when presence detection misses a meeting."""
@@ -1833,14 +1896,18 @@ async def manual_start() -> dict:
         return {"ok": False, "error": "already recording"}
     # Processing the previous meeting no longer blocks a new recording — they run in
     # parallel (the finalize task owns its own captured recorder/settings).
+    unscheduled = isinstance(payload, dict) and payload.get("unscheduled") is True
     if STATE.meeting_detected:
         await _begin_meeting(
             manual=False,
             trigger="on-demand start",
             keep_meeting_mapping=True,
+            unscheduled=unscheduled,
         )
     else:
-        await _begin_meeting(manual=True, trigger="manual start")
+        await _begin_meeting(manual=True, trigger="manual start", unscheduled=unscheduled)
+    if STATE.choose_preparation and not STATE.active:
+        return {"ok": True, "choose": True}
     return {"ok": STATE.active, "error": notes_i18n.localize(NOTES.error) if not STATE.active else ""}
 
 

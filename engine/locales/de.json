@@ -51,7 +51,11 @@
       "deleteConflict": "Datei außerhalb der App geändert. Prüfen Sie die lokale Protokolldatei.",
       "deleteFailed": "Lokale Dateien konnten nicht gelöscht werden. Schließen Sie geöffnete Dateien und versuchen Sie es erneut.",
       "finishFirst": "Bitte zuerst Aufnahme oder Verarbeitung beenden.",
-      "protocolFolderFailed": "Protokollordner konnte nicht geändert werden. Prüfen Sie fehlende oder bearbeitete Protokolle, gleiche Dateinamen und Schreibrechte. Die Originale sind noch am bisherigen Ort."
+      "protocolFolderFailed": "Protokollordner konnte nicht geändert werden. Prüfen Sie fehlende oder bearbeitete Protokolle, gleiche Dateinamen und Schreibrechte. Die Originale sind noch am bisherigen Ort.",
+      "invitationUnavailable": "Einladung nicht verfügbar. Prüfen Sie den Termin in Outlook oder füllen Sie die Felder selbst aus.",
+      "preparationChanged": "Die Vorbereitung hat sich geändert. Bitte erneut öffnen.",
+      "preparationKept": "Die Aufnahme läuft. Die Vorbereitung steht weiterhin unter Meetings.",
+      "preparationSave": "Vorbereitungen konnten nicht gespeichert werden. Prüfen Sie den lokalen Speicher."
     }
   },
   "calendar": {
@@ -67,7 +71,8 @@
       "editedInOneNote": "Diese Notizen werden in OneNote bearbeitet.",
       "eventUnavailable": "Termin nicht mehr verfügbar",
       "alreadyAssigned": "Termin bereits zugeordnet"
-    }
+    },
+    "nextMeeting": "Nächstes Meeting"
   },
   "calls": {
     "notes": {
@@ -357,7 +362,8 @@
       "ended": "Die Aufnahme wurde beendet. Den Grund sehen Sie in der App.",
       "quiet": "Seit {{minutes}} Min. kein Ton. Ist das Meeting vorbei? Die Aufnahme läuft, bis Sie sie beenden.",
       "limit": "Die Aufnahme endet in {{minutes}} Minuten am eingestellten Limit.",
-      "signIn": "Für den automatischen Start ist eine Microsoft-Anmeldung nötig."
+      "signIn": "Für den automatischen Start ist eine Microsoft-Anmeldung nötig.",
+      "choose": "Ein vorbereitetes Meeting steht an. Wählen Sie es in der App, um die Aufnahme zu starten."
     }
   }
 }

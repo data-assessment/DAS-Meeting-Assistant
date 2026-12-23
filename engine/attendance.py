@@ -67,6 +67,7 @@ class CalendarCandidate:
     series_id: str = ""
     ical_uid: str = ""
     response: str = ""
+    graph_id: str = ""
 
 
 # --------------------------------------------------------------------------- #
@@ -258,6 +259,7 @@ def _event_candidate(ev: dict) -> CalendarCandidate:
         series_id=str(ev.get("seriesMasterId") or ""),
         ical_uid=str(ev.get("iCalUId") or ""),
         response=str((ev.get("responseStatus") or {}).get("response") or ""),
+        graph_id=str(ev.get("id") or ""),
     )
 
 
@@ -280,7 +282,7 @@ def list_calendar_candidates(headers: dict, started_at: datetime.datetime,
         "startDateTime": _to_utc_iso(started_at - margin),
         "endDateTime": _to_utc_iso(ended_at + margin),
         "$select": (
-            "subject,isOnlineMeeting,onlineMeeting,start,end,attendees,"
+            "id,subject,isOnlineMeeting,onlineMeeting,start,end,attendees,"
             "organizer,seriesMasterId,iCalUId,isCancelled,isAllDay,responseStatus"
         ),
         "$top": "100",

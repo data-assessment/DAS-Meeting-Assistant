@@ -203,6 +203,7 @@ async def load_people(notes, review):
     if selected and not review.calendar_selected:
         review.calendar_selected = selected
         review.revision += 1
+        notes.respect_preparation(review)
         notes.set_meeting_title(review, result.title)
     review.calendar_note = note
     if selected: review.people_note = ""
@@ -249,5 +250,6 @@ def select_calendar(notes, review, identity, *, replace=None):
     review.calendar_note = ""
     review.people = merge_people(review.people, selected["people"])
     review.people_note = ""
+    notes.respect_preparation(review)
     notes.set_meeting_title(review, selected["title"])
     notes.persist(review)

@@ -7,7 +7,6 @@ import datetime as dt
 import json
 import hashlib
 import logging
-import os
 import re
 import time
 import uuid
@@ -47,29 +46,8 @@ from engine.notes_edits import merge_generated, apply_edit, remember_edits, PROT
 from engine.notes_credentials import CredentialStore, CredentialError
 from engine.notes_markdown import document_name, render as render_markdown
 from engine.notes_preparation import MeetingContext
-
-def replace_file(target, content, temp):
-    """Replace a file in one step, with its content flushed to disk before."""
-    try:
-        with temp.open("wb") as file:
-            file.write(content)
-            file.flush()
-            os.fsync(file.fileno())
-        for wait in (0.02, 0.05, 0.1, None):
-            try:
-                temp.replace(target)
-                break
-            except PermissionError:
-                # Virus scanners and indexers briefly hold new files on Windows.
-                if wait is None:
-                    raise
-                time.sleep(wait)
-    finally:
-        try:
-            temp.unlink(missing_ok=True)
-        except OSError:
-            pass  # A leftover is replaced by the next save.
-
+from engine.safe_files import replace_file
+from engine.notes_planner import Planner
 
 def split_source(text):
     """Split at line ends only, so every part keeps whole utterances."""
@@ -293,6 +271,7 @@ class Review:
     people_note: str = field(default_factory=lambda: t("notes.people.loading"))
     people_access_needed: bool = False
     calendar_selected: str = ""
+    skip_calendar_match: bool = False
     calendar_candidates: list = field(default_factory=list)
     # Explicit recording-window searches are transient until an event is chosen.
     calendar_choices: list = field(default_factory=list, repr=False)
@@ -316,6 +295,7 @@ class Review:
     meeting_context: dict = field(default_factory=lambda: MeetingContext().model_dump())
     title_manual: bool = False
     completed_tasks: set = field(default_factory=set)
+    preparation_match: str = ""
     # Hash of the Microsoft account that recorded it; None for meetings without a known owner.
     account: str | None = None
 
@@ -343,7 +323,7 @@ class Review:
                 "status": self.status, "error": localize(self.error),
                 "warning": localize(self.warning or getattr(self.session, "error", "") or getattr(self.session, "notice", "")
                                     or getattr(self.session, "dictionary_warning", "")),
-                "draft": self.draft, "busy": self.busy, "calendarEventId": self.calendar_selected, "completedTaskIds": sorted(self.completed_tasks),
+                "draft": self.draft, "busy": self.busy, "calendarEventId": self.calendar_selected, "preparationMatch": self.preparation_match, "completedTaskIds": sorted(self.completed_tasks),
                 "tasksEditable": self.draft is not None and not self.discarded and self.onenote.get("status") not in ("preparing", "sending", "uncertain"),
                 "canSummarize": bool(self.raw_deadline > time.monotonic() and not self.busy),
                 "retrySeconds": max(0, int(self.raw_deadline - time.monotonic())),
@@ -389,9 +369,7 @@ class Notes:
         self.error = ""
         self.closed = False
         self.jobs = set()
-        self.next_calendar = None
-        self.preparation_candidates = []
-        self.next_context = MeetingContext().model_dump()
+        self.planner = Planner()
         from engine.notes_onenote import Publisher
         self.onenote = Publisher(self)
         self.load_history()
@@ -507,7 +485,7 @@ class Notes:
             raise ValueError(t("settings.errors.textModelKey"))
         return {"endpoint": endpoint, "key": o["chatKey"], "model": o["model"]}
 
-    def start(self, title, started, devices, session_factory=MixedSession):
+    def start(self, title, started, devices, session_factory=MixedSession, *, plan=None, unscheduled=False):
         self.sweep()
         if self.closed or self.current:
             raise ValueError(t("notes.errors.alreadyActive"))
@@ -536,7 +514,11 @@ class Notes:
         session.transcript.max_chars = MAX_CHARACTERS
         review = Review(session, title, started, provider, language=o["outputLanguage"] or notes_i18n.app_language(),
                         template=o["template"], account=graph_auth.current_account())
-        review.meeting_context = self.next_context.copy()
+        if plan and self.planner.load().items.get(plan.event.id) is not plan:
+            raise ValueError("Preparation changed")
+        review.meeting_context = plan.preparation.context() if plan else MeetingContext().model_dump()
+        named = bool(plan and plan.event.local and not plan.next)
+        review.skip_calendar_match = unscheduled or named
         review.onenote.update(autoSave=True, selection="default")
         if missing:
             review.warning = t("speech.notices.savedDeviceMissing", device=", ".join(missing))
@@ -551,19 +533,48 @@ class Notes:
         if self.closed:
             session.stop()
             raise ValueError(t("notes.errors.shuttingDown"))
-        if self.next_calendar:
-            review.calendar_candidates = [self.next_calendar]
-            review.calendar_selected = self.next_calendar["id"]
-            review.title = self.next_calendar["title"]
-            review.people = self.next_calendar["people"]
-        self.next_calendar = None
-        self.preparation_candidates = []
+        if named:
+            review.title = plan.event.title
+            review.title_manual = True
+            review.people_note = ""
+        elif plan and not plan.next:
+            event = plan.event.model_dump(exclude={"local"})
+            review.calendar_candidates = [event]
+            review.calendar_selected = event["id"]
+            review.title = event["title"]
+            review.people = event["people"]
+            review.people_note = ""
         self.current = review
-        self.next_context = MeetingContext().model_dump()
         self.reviews[review.id] = review
         self.error = ""
-        self.persist(review)
+        if self.persist(review):
+            # Never lose the preparation if capture or the first local save failed.
+            try:
+                self.planner.started(plan)
+            except OSError:
+                self.error = t("api.errors.preparationKept")
         return review
+
+    def respect_preparation(self, review):
+        """Offer the preparation when a recording turns out to be a prepared meeting."""
+        event = next((c for c in review.calendar_candidates if c["id"] == review.calendar_selected), None)
+        plan = self.planner.load().match(event) if event else None
+        review.preparation_match = plan.event.id if plan else ""
+
+    def use_preparation(self, review):
+        """Fill empty context fields from the matching preparation, then remove it."""
+        plan = self.planner.load().items.get(review.preparation_match)
+        if plan is None or review.discarded or review.busy or review.live_task:
+            raise ValueError(t("api.errors.preparationChanged"))
+        old = review.meeting_context
+        wanted = plan.preparation.context()
+        review.meeting_context = {**old, **{k: wanted[k] for k in ("project", "background", "agenda", "vocabulary")
+                                            if not old.get(k)}}
+        if not self.persist(review):
+            review.meeting_context = old
+            raise OSError("Meeting not saved")
+        review.preparation_match = ""
+        self.planner.remove(plan.event.id)
 
     async def finish(self, review):
         review.status, review.busy = "Azure-Abschluss", True
