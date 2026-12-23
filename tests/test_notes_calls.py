@@ -109,7 +109,7 @@ def test_people_connect_route_preserves_recording_and_requires_origin(monkeypatc
     from fastapi.testclient import TestClient
     from engine import graph_auth
     r=SimpleNamespace(onenote={},started=START,ended=END,discarded=False,people=[],people_note="",people_access_needed=True)
-    notes=SimpleNamespace(visible={"meeting":r},closed=False,persist=lambda _:None)
+    notes=SimpleNamespace(reviews={"meeting":r},closed=False,persist=lambda _:None)
     monkeypatch.setattr(app,"NOTES",notes)
     monkeypatch.setattr(app.STATE,"active",True)
     monkeypatch.setattr(graph_auth,"get_token_for_scopes",lambda *a,**kw:"placeholder")

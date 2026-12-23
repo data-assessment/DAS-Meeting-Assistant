@@ -87,8 +87,8 @@ def test_duplicate_import_stale_save_session_and_remove(client, notes, monkeypat
     assert client.post(base + a + "/delete", json={"revision": first["revision"]}).status_code == 409
     assert client.post(base + a + "/delete", json={"revision": result.json()["revision"]}).json()["ok"]
     assert list(notes.planner.items) == [b]
-    monkeypatch.setattr(graph_auth, "current_session_dir", lambda: tmp_path / "different")
-    assert not client.get("/api/notes").json()["plans"]
+    notes.planner.account_changed()
+    assert [p["id"] for p in client.get("/api/notes").json()["plans"]] == [b]
     assert client.post(base + "add", json=payload).status_code == 409
 
 
@@ -234,7 +234,7 @@ def test_local_plan_requires_valid_title_time_and_session(client, notes, tmp_pat
     request.update(meeting={"title":"Demo"}, preparation={"unknown":"value"})
     assert client.post(base+"new/save", json=request).status_code == 422
     request.update(preparation={})
-    monkeypatch.setattr(graph_auth, "current_session_dir", lambda: tmp_path / "other-account")
+    notes.planner.account_changed()
     assert client.post(base+"new/save", json=request).status_code == 409
     assert not notes.planner.items
 

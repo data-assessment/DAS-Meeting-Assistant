@@ -142,8 +142,8 @@ def test_service_recheck_preserves_completed_setup(setup, monkeypatch, service_o
 
 
 def test_recorder_shows_only_the_title_of_the_next_preparation(setup, tmp_path, monkeypatch):
-    from engine import graph_auth
-    monkeypatch.setattr(graph_auth, "current_session_dir", lambda: tmp_path / "session")
+    from engine import notes_planner
+    monkeypatch.setattr(notes_planner, "storage", lambda: tmp_path / "session")
     notes, state, client = setup
     notes.ready or setattr(notes, "setup_complete", True)
     notes.onboarding_complete = True

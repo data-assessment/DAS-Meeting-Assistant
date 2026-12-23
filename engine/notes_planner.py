@@ -1,7 +1,8 @@
-"""Account-scoped local and Outlook preparations."""
+"""Local and Outlook preparations of this Windows profile."""
 import datetime as dt
 import json
 import uuid
+from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -137,6 +138,10 @@ def upcoming(days=30, *, interactive=False):
     return dict(sorted(events.items(), key=lambda pair: instant(pair[1].start)))
 
 
+def storage():
+    return Path(graph_auth._CACHE_PATH).parent
+
+
 class Planner:
     def __init__(self):
         self.path = None
@@ -146,13 +151,7 @@ class Planner:
         self.session = uuid.uuid4().hex
 
     def load(self):
-        try:
-            path = graph_auth.current_session_dir() / "prepared-meetings.json"
-        except (RuntimeError, ValueError, OSError):
-            self.path = None
-            self.items, self.candidates = {}, {}
-            self.error = True
-            return self
+        path = storage() / "prepared-meetings.json"
         if self.path == path:
             return self
         self.path = path
@@ -173,7 +172,34 @@ class Planner:
                 self.commit(self.items)
             except OSError:
                 self.error = True
+        self._collect()
         return self
+
+    def account_changed(self):
+        """Calendar events offered to one account must not be added by the next."""
+        self.session = uuid.uuid4().hex
+        self.candidates = {}
+
+    def _collect(self):
+        """Version 0.41.0 kept one file per Microsoft account. Bring them together, once."""
+        base = self.path.parent
+        for path in [*base.glob("accounts/*/prepared-meetings*.json"), *base.glob("microsoft-*/prepared-meetings*.json")]:
+            try:
+                if path.name != "prepared-meetings.json":  # A damaged copy, or one already seen.
+                    path.replace(base / path.name)
+                    continue
+                raw = path.read_bytes()
+                items, complete = self._read(raw)
+                if NEXT_ID in items and self.next:
+                    waiting = items.pop(NEXT_ID)
+                    event = LocalMeeting(title=waiting.event.title).event(str(uuid.uuid4()))
+                    items[event.id] = Plan(event=event, preparation=waiting.preparation)
+                if not complete:
+                    (base / f"prepared-meetings.damaged-{uuid.uuid4().hex}.json").write_bytes(raw)
+                self.commit({**items, **self.items})
+                path.unlink()
+            except OSError:
+                pass  # Locked files stay where they are; the next start tries again.
 
     @staticmethod
     def _read(raw):
@@ -241,11 +267,7 @@ class Planner:
             return None
 
     def commit(self, items):
-        try:
-            available = self.path is not None and self.path.parent == graph_auth.current_session_dir()
-        except (RuntimeError, ValueError, OSError):
-            available = False
-        if self.error or not available:
+        if self.error or self.path is None:
             raise OSError("Preparation storage unavailable")
         self.path.parent.mkdir(parents=True, exist_ok=True)
         content = json.dumps([p.model_dump() for p in items.values()], ensure_ascii=False)

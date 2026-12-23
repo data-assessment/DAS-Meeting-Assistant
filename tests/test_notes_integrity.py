@@ -100,7 +100,7 @@ def test_released_history_still_opens(make, version):
     path = Path(review.saved_path)
     data = json.loads(path.read_text(encoding="utf-8"))
     data["documentHash"] = data.pop("documentPending")  # Earlier releases stored the current hash.
-    for new in ("documentNotice", "account", "editedFields", "editedTaskIds", "keyPoints"):
+    for new in ("documentNotice", "editedFields", "editedTaskIds", "keyPoints"):
         data.pop(new)
     path.write_text(json.dumps({**data, "schemaVersion": version}), encoding="utf-8")
     restored = make().reviews[review.id]

@@ -112,11 +112,10 @@ def test_account_change_during_the_lookup_discards_the_result(outlook, monkeypat
     prepare(event("a", 48))
 
     def switch(*a, **k):
-        monkeypatch.setattr(graph_auth, "current_session_dir", lambda: tmp_path / "other")
+        notes.planner.account_changed()
         return []
     monkeypatch.setattr(attendance, "list_calendar_candidates", switch)
     assert asyncio.run(app._refresh_preparations()) is False
-    monkeypatch.setattr(graph_auth, "current_session_dir", lambda: tmp_path / "session")
     assert [p.change for p in notes.planner.load().items.values()] == [""]
 
 

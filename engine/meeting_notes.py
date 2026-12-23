@@ -19,7 +19,6 @@ from urllib.parse import urlsplit
 import httpx
 from openai import OpenAI
 import config
-from engine import graph_auth
 from engine.audio_preview import AudioPreview, select_devices
 from engine.protocol_folders import ProtocolFolders, digest
 from engine.speech.mixed import MixedSession
@@ -298,8 +297,6 @@ class Review:
     title_manual: bool = False
     completed_tasks: set = field(default_factory=set)
     preparation_match: str = ""
-    # Hash of the Microsoft account that recorded it; None for meetings without a known owner.
-    account: str | None = None
 
     @property
     def id(self):
@@ -375,15 +372,6 @@ class Notes:
         from engine.notes_onenote import Publisher
         self.onenote = Publisher(self)
         self.load_history()
-
-    def accessible(self, review):
-        """Never show a meeting of another account. Meetings without an owner stay visible."""
-        return not review.account or review.account == graph_auth.current_account()
-
-    @property
-    def visible(self):
-        account = graph_auth.current_account()
-        return {k: r for k, r in self.reviews.items() if not r.account or r.account == account}
 
     def public_options(self):
         return {k: v for k, v in self.options.items() if not k.endswith("Key")} | {
@@ -500,9 +488,9 @@ class Notes:
             old.retry_at = 0
             self.persist(old)
         for old in list(self.reviews.values()):
-            if len(self.visible) < HISTORY_LIMIT:
+            if len(self.reviews) < HISTORY_LIMIT:
                 break
-            if self.accessible(old) and old.saved_path and not old.store_error and not old.busy and not old.raw_deadline and old.onenote.get("status") not in ("preparing", "sending", "uncertain") and old.onenote.get("taskSync", {}).get("status", "saved") == "saved":
+            if old.saved_path and not old.store_error and not old.busy and not old.raw_deadline and old.onenote.get("status") not in ("preparing", "sending", "uncertain") and old.onenote.get("taskSync", {}).get("status", "saved") == "saved":
                 self.discard(old.id)
         o = self.options
         if not self.managed:
@@ -515,7 +503,7 @@ class Notes:
         session.transcript.max_segments = MAX_SEGMENTS
         session.transcript.max_chars = MAX_CHARACTERS
         review = Review(session, title, started, provider, language=o["outputLanguage"] or notes_i18n.app_language(),
-                        template=o["template"], account=graph_auth.current_account())
+                        template=o["template"])
         if plan and self.planner.load().items.get(plan.event.id) is not plan:
             raise ValueError("Preparation changed")
         review.meeting_context = plan.preparation.context() if plan else MeetingContext().model_dump()
@@ -657,7 +645,7 @@ class Notes:
                 self.persist(review)
 
     def _discardable(self, review_id):
-        review = self.visible.get(review_id)
+        review = self.reviews.get(review_id)
         if review is None:
             raise ValueError(t("notes.errors.resultUnavailable"))
         if review is self.current or review.busy or review.onenote.get("status") in ("preparing", "sending", "uncertain"):
@@ -740,7 +728,7 @@ class Notes:
         payload = {"documentHash": review.document_hash, "documentPending": review.document_pending,
                    "documentPath": str(markdown) if planned else review.document_path, "documentNotice": review.document_notice,
                    "documentTemps": review.document_temps,
-                   "schemaVersion": SCHEMA_VERSION, "account": review.account, "template": review.template, "language": review.language, "onenote": review.onenote,"calendarSelected": review.calendar_selected,
+                   "schemaVersion": SCHEMA_VERSION, "template": review.template, "language": review.language, "onenote": review.onenote,"calendarSelected": review.calendar_selected,
                    "completedTaskIds": sorted(review.completed_tasks),
                    "editedFields": sorted(review.edited_fields), "editedTaskIds": sorted(review.edited_tasks),
                    "archivedDocuments": review.archived_documents,
@@ -825,28 +813,12 @@ class Notes:
                 remaining.append(name)  # Locked or unreachable; the next save tries again.
         review.document_temps = remaining
 
-    @staticmethod
-    def _recent_per_account(files):
-        """Apply the history limit to each account, so one user cannot displace another's."""
-        if len(files) <= HISTORY_LIMIT:
-            return files
-        kept, counts = [], {}
-        for path in reversed(files):
-            try:
-                owner = json.loads(path.read_text(encoding="utf-8")).get("account") if path.stat().st_size <= MAX_STATE_BYTES else None
-            except (OSError, ValueError, AttributeError):
-                owner = None
-            counts[owner] = counts.get(owner, 0) + 1
-            if counts[owner] <= HISTORY_LIMIT:
-                kept.append(path)
-        return kept[::-1]
-
     def load_history(self):
         if not self.folder.exists():
             return
         try:
             files = sorted([*self.folder.glob("Meeting-Notizen-*.json"), *self.state_folder.glob("Meeting-Notizen-*.json")], key=lambda p: p.stat().st_mtime)
-            files = self._recent_per_account(files)
+            files = files[-HISTORY_LIMIT:]
         except OSError:
             self.error = t("notes.errors.historyLoadFailed")
             return
@@ -879,7 +851,6 @@ class Notes:
                         language=notes_i18n.normalize(data.get("language")),
                         template=data.get("template") if data.get("template") in PROTOCOL_TEMPLATES else "general")
         review.title_manual = data.get("titleManual") is True
-        review.account = data["account"] if isinstance(data.get("account"), str) else None
         review.completed_tasks = {key for key in data.get("completedTaskIds", []) if isinstance(key, str)}
         review.archived_documents = data.get("archivedDocuments", {})
         review.meeting_context = MeetingContext.model_validate({
@@ -959,7 +930,7 @@ class Notes:
         return review
 
     def export(self, review_id, data):
-        review = self.visible.get(review_id)
+        review = self.reviews.get(review_id)
         if review is None or not review.public()["editable"]:
             raise ValueError(t("notes.errors.stillUpdating"))
         if not isinstance(data, dict) or set(data) != {"draft", "revision"}:
@@ -1008,7 +979,7 @@ class Notes:
 
     def rename(self, review_id, data):
         if not isinstance(data, dict): raise ValueError("Invalid rename request")
-        review = self.visible.get(review_id)
+        review = self.reviews.get(review_id)
         title = data.get("title")
         if review is None or review.discarded or not isinstance(title, str):
             raise ValueError("Invalid meeting title")
@@ -1023,7 +994,7 @@ class Notes:
         return {"title": review.title, "saved": result is not None, "storeError": review.store_error}
 
     def patch(self, review_id, data):
-        review = self.visible.get(review_id)
+        review = self.reviews.get(review_id)
         if review is None: raise ValueError(t("notes.errors.meetingUnavailable"))
         if review.onenote.get("status") in ("preparing", "sending", "uncertain"):
             raise ValueError(t("notes.errors.editingInOneNote"))
@@ -1070,7 +1041,7 @@ class Notes:
             _, segments, _ = review.session.transcript.snapshot()
             if sum(len(s.text) for s in segments[review.live_segments:]) >= 200:
                 review.live_task = asyncio.create_task(self.live_preview(review))
-        for review in self.visible.values():
+        for review in self.reviews.values():
             self.onenote.schedule(review, own_domains)
             if review.retry_at and now >= review.retry_at and not review.busy and review.raw_deadline:
                 review.retry_at = 0

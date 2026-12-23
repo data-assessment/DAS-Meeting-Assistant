@@ -221,7 +221,7 @@ def state_payload() -> dict:
         "type": "state",
         "notesEnabled": NOTES.enabled,
         "notesError": notes_i18n.localize(NOTES.error),
-        "notesCount": len(NOTES.visible),
+        "notesCount": len(NOTES.reviews),
         "active": STATE.active,
         "title": STATE.title,
         "startedAt": STATE.started_at.isoformat() if STATE.started_at else None,

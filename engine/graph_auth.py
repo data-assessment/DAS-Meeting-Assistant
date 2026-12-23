@@ -12,8 +12,6 @@ Two flows, selected by config.GRAPH_AUTH_MODE:
 Subsequent calls use the cached/refreshed token in either mode.
 """
 import datetime
-import hashlib
-import json
 import os
 import re
 import shutil
@@ -195,66 +193,13 @@ def _session_dir(generation):
     return base / ("microsoft-" + generation) if generation else base
 
 
-# User data that belongs to an account rather than to one sign-in.
-_ACCOUNT_FILES = ("prepared-meetings*.json",)
-_account_seen = (None, "")
-
-
-def current_account():
-    """A stable, non-readable identifier of the selected account; empty when signed out."""
-    global _account_seen
-    path = _session_dir(_generation()) / "token_cache.bin"
-    try:
-        stat = path.stat()
-        stamp = (str(path), stat.st_mtime_ns, stat.st_size)
-    except OSError:
-        return ""
-    if _account_seen[0] != stamp:
-        identity = next((row.get("home_account_id") for row in _account_rows(path) if row.get("home_account_id")), "")
-        _account_seen = (stamp, hashlib.sha256(identity.encode("utf-8")).hexdigest()[:32] if identity else "")
-    return _account_seen[1]
-
-
-def current_session_dir():
-    """Preparations of the selected account.
-
-    They outlive sign-out and switching: signing in again must not lose a
-    preparation. Files saved before a sign-in move to the first account that signs in.
-    """
-    session, account = _session_dir(_generation()), current_account()
-    if not account:
-        return session
-    folder = _pointer().parent / "accounts" / account
-    if not folder.is_dir():
-        _adopt(session, folder)
-    return folder
-
-
-def _adopt(session, folder):
-    """Move preparations and defaults saved while signed out. The account's own data wins."""
-    folder.mkdir(parents=True, exist_ok=True)
-    for pattern in _ACCOUNT_FILES:
-        for file in session.glob(pattern):
-            target = folder / file.name
-            if not target.exists():
-                os.replace(file, target)
-            elif file.name == "prepared-meetings.json":
-                own, added = (json.loads(p.read_text(encoding="utf-8")) for p in (target, file))
-                known = {row["event"]["id"] for row in own}
-                merged = file.with_suffix(".tmp")
-                merged.write_text(json.dumps(own + [row for row in added if row["event"]["id"] not in known],
-                                             ensure_ascii=False), encoding="utf-8")
-                os.replace(merged, target)
-                file.unlink()
-
-
 def _account_rows(path):
     return list(_load_cache(str(path)).search(msal.TokenCache.CredentialType.ACCOUNT))
 
 
 def _discard_generation(generation):
     folder = _session_dir(generation)
-    if generation:
+    if generation and not list(folder.glob("prepared-meetings*.json")):
         shutil.rmtree(folder, ignore_errors=True)
     else:
         for name in ("token_cache.bin", "ai_token_cache.bin"):
@@ -301,13 +246,7 @@ def change_account(switch, managed):
                 raise RuntimeError("Microsoft account changed during sign-in")
             os.replace(temporary, pointer)
             committed = True
-            try:
-                if current_account():
-                    _adopt(_session_dir(previous), current_session_dir())
-            except (OSError, ValueError, KeyError, TypeError):
-                pass  # Signing in must work; unreadable files stay in the previous session.
-            else:
-                _discard_generation(previous)
+            _discard_generation(previous)
     finally:
         _candidate.reset(context)
         if not committed:
