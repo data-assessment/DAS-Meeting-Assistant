@@ -611,6 +611,8 @@ class Publisher:
         if path.parent.resolve() != self.notes.protocols.directory(review.id).resolve() or path.is_symlink():
             return
         try:
+            if not path.parent.is_dir():
+                raise OSError("Protocol folder unavailable")
             if path.exists():
                 if not review.document_hash or hashlib.sha256(path.read_bytes()).hexdigest() != review.document_hash:
                     review.onenote["localNotice"] = t("oneNote.local.changedFileKept")

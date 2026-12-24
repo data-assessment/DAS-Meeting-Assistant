@@ -57,7 +57,7 @@ def install(app):
                 "currentId": current.id if current else None,
                 "uiView": app.STATE.notes_view, "uiRequest": app.STATE.notes_view_request,
                 "storagePath": str(notes.protocols.current),
-                "reviews": [r.public() for r in reversed(list(notes.visible.values()))]}
+                "reviews": [r.public() for r in reversed(list(notes.reviews.values()))]}
 
     @api.get("/api/notes/devices")
     async def devices():
@@ -270,7 +270,7 @@ def install(app):
 
     @api.post("/api/notes/{review_id}/use-preparation")
     async def use_preparation(review_id: str):
-        review = app.NOTES.visible.get(review_id)
+        review = app.NOTES.reviews.get(review_id)
         try:
             if review is None:
                 raise ValueError
@@ -283,7 +283,7 @@ def install(app):
 
     @api.get("/api/notes/preparation/{identity}")
     async def meeting_preparation(identity: str):
-        review = app.NOTES.visible.get(identity)
+        review = app.NOTES.reviews.get(identity)
         if not review or review.discarded:
             return JSONResponse({"ok": False}, status_code=404)
         context = review.meeting_context
@@ -391,7 +391,7 @@ def install(app):
             state.onenote_choices = {"lastNotebookId": "", "sections": {}}
             for catalog in (notes.onenote.catalogs, notes.onenote.sections, notes.onenote.checked):
                 catalog.clear()
-            notes.planner.load()
+            notes.planner.account_changed()
             state.choose_preparation = state.choose_manual = False
             app._reset_meeting_mapping()
             state.last_presence = None
@@ -602,7 +602,7 @@ def install(app):
     @api.post("/api/notes/{review_id}/summarize")
     async def summarize(review_id: str, request: Request):
         notes = app.NOTES
-        review = notes.visible.get(review_id)
+        review = notes.reviews.get(review_id)
         if review is None:
             return {"ok": False, "error": t("api.errors.meetingGone")}
         try:
@@ -616,7 +616,7 @@ def install(app):
     async def onenote_targets(review_id: str, request: Request):
         try:
             data = await body(request)
-            result = await app.NOTES.onenote.targets(app.NOTES.visible[review_id], app._own_domains(),
+            result = await app.NOTES.onenote.targets(app.NOTES.reviews[review_id], app._own_domains(),
                 interactive=bool(data.get("connect")), sharepoint=bool(data.get("sharepoint")))
             return {"ok": True, **result}
         except ValueError as exc:
@@ -637,7 +637,7 @@ def install(app):
     @api.post("/api/notes/{review_id}/onenote/select")
     async def onenote_select(review_id: str, request: Request):
         try:
-            review = app.NOTES.visible[review_id]
+            review = app.NOTES.reviews[review_id]
             app.NOTES.onenote.select(review, await body(request), app._own_domains())
             app.NOTES.onenote.schedule(review, app._own_domains())
             return {"ok": True}
@@ -650,7 +650,7 @@ def install(app):
     async def onenote_publish(review_id: str, request: Request):
         try:
             data = await body(request)
-            await app.NOTES.onenote.publish(app.NOTES.visible[review_id], data.get("revision"))
+            await app.NOTES.onenote.publish(app.NOTES.reviews[review_id], data.get("revision"))
             return {"ok": True}
         except ValueError as exc:
             return {"ok": False, "error": str(exc)}
@@ -660,7 +660,7 @@ def install(app):
     @api.post("/api/notes/{review_id}/onenote/tasks-sync")
     async def onenote_tasks_sync(review_id: str):
         try:
-            await app.NOTES.onenote.sync_tasks(app.NOTES.visible[review_id])
+            await app.NOTES.onenote.sync_tasks(app.NOTES.reviews[review_id])
             return {"ok": True}
         except Exception:
             return {"ok": False, "error": t("api.errors.tasksCheckFailed")}
@@ -670,7 +670,7 @@ def install(app):
         import webbrowser
         from engine.notes_onenote import web_url
         try:
-            state = app.NOTES.visible[review_id].onenote
+            state = app.NOTES.reviews[review_id].onenote
             url = web_url(state.get("url") or state.get("target", {}).get("webUrl"))
             if not url: raise ValueError()
             await asyncio.to_thread(webbrowser.open, url)
@@ -682,7 +682,7 @@ def install(app):
     async def people_refresh(review_id: str):
         from engine.notes_people import load_people
         from engine.notes_calls import refresh_people
-        review = app.NOTES.visible.get(review_id)
+        review = app.NOTES.reviews.get(review_id)
         if review is None: return {"ok": False, "error": t("api.errors.meetingUnavailable")}
         if not review.calendar_selected: await load_people(app.NOTES, review)
         await refresh_people(app.NOTES, review)
@@ -691,7 +691,7 @@ def install(app):
     @api.post("/api/notes/{review_id}/calendar-refresh")
     async def calendar_refresh(review_id: str, wholeRecording: bool = False):
         from engine.notes_people import load_people, recording_choices
-        review = app.NOTES.visible.get(review_id)
+        review = app.NOTES.reviews.get(review_id)
         if review is None: return {"ok": False, "error": t("api.errors.meetingUnavailable")}
         if wholeRecording:
             try:
@@ -708,7 +708,7 @@ def install(app):
     async def calendar_connect(review_id: str, wholeRecording: bool = False):
         from engine.notes_people import SCOPES, load_people
         from engine.graph_auth import get_token_for_scopes
-        review = app.NOTES.visible.get(review_id)
+        review = app.NOTES.reviews.get(review_id)
         if review is None: return {"ok": False, "error": t("api.errors.meetingUnavailable")}
         try:
             token = await asyncio.to_thread(get_token_for_scopes, SCOPES, interactive=True)
@@ -726,7 +726,7 @@ def install(app):
         from engine.notes_people import select_calendar
         try:
             payload = await body(request)
-            review = app.NOTES.visible[review_id]
+            review = app.NOTES.reviews[review_id]
             replace = payload.get("replace")
             if replace is not None and (not isinstance(replace, str) or replace != review.calendar_selected):
                 raise ValueError(t("api.errors.changeConflict"))
@@ -740,7 +740,7 @@ def install(app):
         from engine.notes_calls import SCOPES, schedule_people, refresh_people
         from engine.graph_auth import get_token_for_scopes
         notes = app.NOTES
-        review = notes.visible.get(review_id)
+        review = notes.reviews.get(review_id)
         if review is None or review.discarded:
             return {"ok": False, "error": t("api.errors.meetingGone")}
         try:
@@ -758,7 +758,7 @@ def install(app):
     async def copy(review_id: str):
         from engine.notes_window import copy_text
         from engine.notes_markdown import render
-        review = app.NOTES.visible.get(review_id)
+        review = app.NOTES.reviews.get(review_id)
         if review is None or review.draft is None:
             return {"ok": False, "error": t("api.errors.nothingToCopy")}
         try:
@@ -796,10 +796,10 @@ def install(app):
     async def suggest_preparation(review_id: str, request: Request):
         from engine.notes_planner import Event
         payload = await body(request)
-        review = app.NOTES.visible.get(review_id)
+        review = app.NOTES.reviews.get(review_id)
 
         def linked_event():
-            if (not review or app.NOTES.visible.get(review_id) is not review or not review.ended
+            if (not review or app.NOTES.reviews.get(review_id) is not review or not review.ended
                     or review.busy or review.live_task or review.discarded or not review.calendar_selected
                     or payload != {"calendarId": review.calendar_selected}):
                 return None
@@ -819,7 +819,7 @@ def install(app):
         from engine.notes_preparation import MeetingContext
         payload = await body(request)
         allowed = {"project", "background", "agenda", "vocabulary"}
-        review = app.NOTES.visible.get(review_id)
+        review = app.NOTES.reviews.get(review_id)
         if not review or review.discarded or review.busy or review.live_task:
             return JSONResponse({"ok": False, "error": t("api.errors.changeAfterMeeting")}, status_code=409)
         if isinstance(payload, dict) and "calendarId" in payload:
@@ -846,7 +846,7 @@ def install(app):
     @api.post("/api/notes/{review_id}/task-status")
     async def task_status(review_id: str, request: Request):
         payload = await body(request)
-        review = app.NOTES.visible.get(review_id)
+        review = app.NOTES.reviews.get(review_id)
         if not review or not review.ended or review.busy or not review.draft:
             return {"ok": False, "error": t("api.errors.finishFirst")}
         if not isinstance(payload, dict) or type(payload.get("completed")) != bool or not any(task["id"] == payload.get("id") for task in review.draft["tasks"]):
@@ -861,7 +861,7 @@ def install(app):
     @api.post("/api/notes/{review_id}/delete")
     async def delete_meeting(review_id: str, request: Request):
         payload = await body(request)
-        review = app.NOTES.visible.get(review_id)
+        review = app.NOTES.reviews.get(review_id)
         if not review or not isinstance(payload, dict) or payload.get("expectedRevision") != review.revision or payload.get("expectedTitle") != review.title:
             return JSONResponse({"ok": False, "error": t("api.errors.changeConflict")}, status_code=409)
         try:

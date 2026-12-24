@@ -7,6 +7,7 @@ import datetime as dt
 import json
 import hashlib
 import logging
+import os
 import re
 import time
 import uuid
@@ -19,7 +20,6 @@ from urllib.parse import urlsplit
 import httpx
 from openai import OpenAI
 import config
-from engine import graph_auth
 from engine.audio_preview import AudioPreview, select_devices
 from engine.protocol_folders import ProtocolFolders, digest
 from engine.speech.mixed import MixedSession
@@ -259,6 +259,8 @@ class Review:
     document_pending: str = ""
     document_error: str = ""
     document_notice: str = ""
+    # Names of this meeting's unfinished document copies; only these are ever cleaned up.
+    document_temps: list = field(default_factory=list)
     document_retry: float = 0
     archived_documents: dict = field(default_factory=dict)
     saved_at: str = ""
@@ -296,8 +298,6 @@ class Review:
     title_manual: bool = False
     completed_tasks: set = field(default_factory=set)
     preparation_match: str = ""
-    # Hash of the Microsoft account that recorded it; None for meetings without a known owner.
-    account: str | None = None
 
     @property
     def id(self):
@@ -373,15 +373,6 @@ class Notes:
         from engine.notes_onenote import Publisher
         self.onenote = Publisher(self)
         self.load_history()
-
-    def accessible(self, review):
-        """Never show a meeting of another account. Meetings without an owner stay visible."""
-        return not review.account or review.account == graph_auth.current_account()
-
-    @property
-    def visible(self):
-        account = graph_auth.current_account()
-        return {k: r for k, r in self.reviews.items() if not r.account or r.account == account}
 
     def public_options(self):
         return {k: v for k, v in self.options.items() if not k.endswith("Key")} | {
@@ -498,9 +489,9 @@ class Notes:
             old.retry_at = 0
             self.persist(old)
         for old in list(self.reviews.values()):
-            if len(self.visible) < HISTORY_LIMIT:
+            if len(self.reviews) < HISTORY_LIMIT:
                 break
-            if self.accessible(old) and old.saved_path and not old.store_error and not old.busy and not old.raw_deadline and old.onenote.get("status") not in ("preparing", "sending", "uncertain") and old.onenote.get("taskSync", {}).get("status", "saved") == "saved":
+            if old.saved_path and not old.store_error and not old.busy and not old.raw_deadline and old.onenote.get("status") not in ("preparing", "sending", "uncertain") and old.onenote.get("taskSync", {}).get("status", "saved") == "saved":
                 self.discard(old.id)
         o = self.options
         if not self.managed:
@@ -513,7 +504,7 @@ class Notes:
         session.transcript.max_segments = MAX_SEGMENTS
         session.transcript.max_chars = MAX_CHARACTERS
         review = Review(session, title, started, provider, language=o["outputLanguage"] or notes_i18n.app_language(),
-                        template=o["template"], account=graph_auth.current_account())
+                        template=o["template"])
         if plan and self.planner.load().items.get(plan.event.id) is not plan:
             raise ValueError("Preparation changed")
         review.meeting_context = plan.preparation.context() if plan else MeetingContext().model_dump()
@@ -655,7 +646,7 @@ class Notes:
                 self.persist(review)
 
     def _discardable(self, review_id):
-        review = self.visible.get(review_id)
+        review = self.reviews.get(review_id)
         if review is None:
             raise ValueError(t("notes.errors.resultUnavailable"))
         if review is self.current or review.busy or review.onenote.get("status") in ("preparing", "sending", "uncertain"):
@@ -674,6 +665,8 @@ class Notes:
         files = []
         if review.document_path:
             document = Path(review.document_path)
+            if not document.parent.is_dir():
+                raise OSError("Protocol folder unavailable")
             if (document.parent.resolve() != self.protocols.directory(review.id).resolve()
                     or document.name != review.document_name or document.suffix != ".md" or document.is_symlink()):
                 raise ValueError(t("api.errors.deleteConflict"))
@@ -725,14 +718,18 @@ class Notes:
             except OSError:
                 pass  # Unregistered protocols belong to the original folder.
         write_document = review.draft is not None and review.onenote.get("mode") != "onenote"
+        self._remove_unfinished(review)
         planned = self._plan_document(review) if write_document else None
         if planned:
             markdown, document, review.document_pending = planned
+            unfinished = markdown.with_suffix(f".{uuid.uuid4().hex}.tmp")
+            review.document_temps.append(unfinished.name)
         elif not review.document_name:
             review.document_name = document_name(review, self.protocols.directory(review.id), self._reserved(review))
         payload = {"documentHash": review.document_hash, "documentPending": review.document_pending,
                    "documentPath": str(markdown) if planned else review.document_path, "documentNotice": review.document_notice,
-                   "schemaVersion": SCHEMA_VERSION, "account": review.account, "template": review.template, "language": review.language, "onenote": review.onenote,"calendarSelected": review.calendar_selected,
+                   "documentTemps": review.document_temps,
+                   "schemaVersion": SCHEMA_VERSION, "template": review.template, "language": review.language, "onenote": review.onenote,"calendarSelected": review.calendar_selected,
                    "completedTaskIds": sorted(review.completed_tasks),
                    "editedFields": sorted(review.edited_fields), "editedTaskIds": sorted(review.edited_tasks),
                    "archivedDocuments": review.archived_documents,
@@ -760,9 +757,10 @@ class Notes:
         review.saved_path, review.saved_at, review.store_error = str(target), saved_at, ""
         if planned:
             try:
-                replace_file(markdown, document, markdown.with_suffix(f".{uuid.uuid4().hex}.tmp"))
+                replace_file(markdown, document, unfinished)
                 review.document_path, review.document_hash = str(markdown), review.document_pending
                 review.document_pending = review.document_error = ""
+                review.document_temps.remove(unfinished.name)
             except OSError:
                 self._document_failed(review)
         return {"path": str(target), "text": content, "revision": review.revision, "savedAt": saved_at}
@@ -783,12 +781,18 @@ class Notes:
             if self.protocols.damaged:
                 raise OSError("Invalid protocol folder index")
             folder = self.protocols.directory(review.id)
+            if folder != self.folder and not folder.is_dir():
+                raise OSError("Protocol folder unavailable")
             for _ in range(5):
                 review.document_name = document_name(review, folder, self._reserved(review))
                 markdown = folder / review.document_name
-                if not markdown.is_symlink() and (not markdown.exists() or digest(markdown) in
-                                                  {review.document_hash, review.document_pending, pending}):
-                    return markdown, document, pending
+                if not markdown.is_symlink():
+                    if not markdown.exists():
+                        return markdown, document, pending
+                    found = digest(markdown)
+                    if found in {review.document_hash, review.document_pending, pending}:
+                        review.document_hash = found
+                        return markdown, document, pending
                 review.document_notice = t("notes.documentKept", name=review.document_name)
                 review.document_name = review.document_hash = review.document_pending = ""
             raise OSError("No free protocol name")
@@ -796,54 +800,67 @@ class Notes:
             self._document_failed(review)
             return None
 
-    def _remove_interrupted_documents(self):
-        """Half-written protocol copies carry our unique suffix and are never the only copy."""
-        for folder in {self.folder, self.protocols.current}:
-            for path in folder.glob("*.tmp"):
-                if re.search(r"\.[0-9a-f]{32}\.tmp$", path.name):
-                    try:
-                        path.unlink()
-                    except OSError:
-                        pass
-
-    @staticmethod
-    def _recent_per_account(files):
-        """Apply the history limit to each account, so one user cannot displace another's."""
-        if len(files) <= HISTORY_LIMIT:
-            return files
-        kept, counts = [], {}
-        for path in reversed(files):
+    def _remove_unfinished(self, review):
+        """Remove document copies this meeting recorded before writing them, and nothing else."""
+        folder, remaining = self.protocols.directory(review.id), []
+        for name in review.document_temps:
+            path = folder / name
             try:
-                owner = json.loads(path.read_text(encoding="utf-8")).get("account") if path.stat().st_size <= MAX_STATE_BYTES else None
-            except (OSError, ValueError, AttributeError):
-                owner = None
-            counts[owner] = counts.get(owner, 0) + 1
-            if counts[owner] <= HISTORY_LIMIT:
-                kept.append(path)
-        return kept[::-1]
+                if folder.is_symlink() or folder.is_junction() or not folder.is_dir():
+                    remaining.append(name)
+                elif path.is_file() and not path.is_symlink():
+                    path.unlink()
+            except OSError:
+                remaining.append(name)  # Locked or unreachable; the next save tries again.
+        review.document_temps = remaining
 
     def load_history(self):
+        """Load the latest meetings. Damaged files neither count nor stop the start."""
         if not self.folder.exists():
             return
-        self._remove_interrupted_documents()
+        files, loaded = [], {}
         try:
-            files = sorted([*self.folder.glob("Meeting-Notizen-*.json"), *self.state_folder.glob("Meeting-Notizen-*.json")], key=lambda p: p.stat().st_mtime)
-            files = self._recent_per_account(files)
+            paths = [*self.folder.glob("Meeting-Notizen-*.json"), *self.state_folder.glob("Meeting-Notizen-*.json")]
         except OSError:
             self.error = t("notes.errors.historyLoadFailed")
             return
-        for path in files:
+        for path in paths:
             try:
-                self._restore(path)
+                files.append((path.stat().st_mtime_ns, path))
+            except OSError:
+                self.error = t("notes.errors.noteLoadFailed")
+        for saved, path in sorted(files, reverse=True):
+            if len(loaded) >= HISTORY_LIMIT:
+                break
+            try:
+                data = self._read(path)
+                review = self._restore(path, data)
+                known = loaded.get(review.id)
+                if known and known[0].revision >= review.revision:
+                    continue
+                loaded[review.id] = (review, path, data, saved)
             except UnknownVersion:
                 self.unknown += 1
-            except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
+            except Exception:
                 # One damaged meeting file must never keep the app from starting.
                 self.error = t("notes.errors.noteLoadFailed")
+        for review, path, data, saved in reversed(loaded.values()):
+            try:
+                self.reviews[review.id] = review
+                self._settle(review, path, data)
+            except Exception:
+                self.reviews.pop(review.id, None)
+                self.error = t("notes.errors.noteLoadFailed")
+                continue
+            try:
+                os.utime(review.saved_path, ns=(saved, saved))  # Loading must not change the order of the list.
+            except OSError:
+                pass
         if self.unknown and not self.error:
             self.error = t("notes.errors.otherVersion", count=self.unknown)
 
-    def _restore(self, path):
+    @staticmethod
+    def _read(path):
         if path.stat().st_size > MAX_STATE_BYTES:
             raise ValueError("Size limit")
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -852,6 +869,14 @@ class Notes:
         if data.get("schemaVersion") not in KNOWN_SCHEMAS:
             raise UnknownVersion
         data = notes_i18n.restore(data, data.get("messages"))
+        for key, kind in {"title": str, "startedAt": str, "phase": str, "documentNotice": str,
+                          "archivedDocuments": dict}.items():
+            if not isinstance(data.get(key, kind()), kind):
+                raise ValueError("Invalid notes file")
+        return data
+
+    def _restore(self, path, data):
+        """Build a meeting from its saved state, without touching any file."""
         meeting_id = str(uuid.UUID(data["meetingId"]))
         if path.name != "Meeting-Notizen-" + meeting_id + ".json":
             raise ValueError("Invalid notes file")
@@ -861,7 +886,6 @@ class Notes:
                         language=notes_i18n.normalize(data.get("language")),
                         template=data.get("template") if data.get("template") in PROTOCOL_TEMPLATES else "general")
         review.title_manual = data.get("titleManual") is True
-        review.account = data["account"] if isinstance(data.get("account"), str) else None
         review.completed_tasks = {key for key in data.get("completedTaskIds", []) if isinstance(key, str)}
         review.archived_documents = data.get("archivedDocuments", {})
         review.meeting_context = MeetingContext.model_validate({
@@ -902,18 +926,32 @@ class Notes:
             review.edited_tasks = task_ids.intersection(data.get("editedTaskIds", task_ids if review.edited else []))
         review.document_name = str(data.get("documentName", ""))
         review.document_notice = data.get("documentNotice", "")
-        folder = self.protocols.directory(meeting_id)
-        document = folder / document_name(review, folder) if review.document_name else None
-        if document and not document.is_symlink() and document.is_file():
-            review.document_path = str(document)
-            found = digest(document)
-            known = {str(data.get(key) or "") for key in ("documentHash", "documentPending")} - {""}
-            if found in known or (not known and document.read_text(encoding="utf-8") == render_markdown(review)):
-                review.document_hash = found
+        review.document_temps = [name for name in data.get("documentTemps", []) if isinstance(name, str)
+                                 and re.fullmatch(r"[^/\\:]+\.[0-9a-f]{32}\.tmp", name)]
         review.saved_path, review.saved_at = str(path), str(data.get("savedAt", ""))
-        existing = self.reviews.get(review.id)
-        if existing and existing.revision > review.revision: return existing
-        self.reviews[review.id] = review
+        json.dumps(review.public())  # A damaged value must not surface later and hide the whole list.
+        return review
+
+    def _settle(self, review, path, data):
+        """Find the document of a loaded meeting, then save both in the current format."""
+        folder = self.protocols.directory(review.id)
+        document = folder / document_name(review, folder) if review.document_name else None
+        review.document_hash, review.document_pending = (str(data.get(key) or "") for key in ("documentHash", "documentPending"))
+        if document:
+            try:
+                if not document.is_symlink() and document.is_file():
+                    review.document_path = str(document)
+                    found = digest(document)
+                    known = {review.document_hash, review.document_pending} - {""}
+                    if found in known or (not known and document.read_text(encoding="utf-8") == render_markdown(review)):
+                        review.document_hash = found
+                elif not folder.is_dir():
+                    raise OSError("Protocol folder unavailable")
+            except (OSError, UnicodeError):
+                # The state is complete without its document. Remember what should be there and check again later.
+                review.document_path = str(document)
+                if not review.document_hash and not review.document_pending:
+                    review.document_pending = hashlib.sha256(render_markdown(review).encode("utf-8")).hexdigest()
         # Keep the published legacy task text before persist reconciles
         # short names against newly restored calendar participants.
         self.onenote.prepare_task_edit(review)
@@ -926,10 +964,9 @@ class Notes:
             if not backup.exists(): path.replace(backup)
         if review.onenote.get("status") == "saved" and not review.store_error:
             self.onenote.cleanup_document(review)
-        return review
 
     def export(self, review_id, data):
-        review = self.visible.get(review_id)
+        review = self.reviews.get(review_id)
         if review is None or not review.public()["editable"]:
             raise ValueError(t("notes.errors.stillUpdating"))
         if not isinstance(data, dict) or set(data) != {"draft", "revision"}:
@@ -960,8 +997,10 @@ class Notes:
         old_hash = review.document_hash
         review.title = title[:500]
         review.document_name = ""
-        if self.persist(review) and old and old.exists() and old.parent.resolve() == self.protocols.directory(review.id).resolve() and old != Path(review.document_path):
+        if self.persist(review) and old and old != Path(review.document_path):
             try:
+                if not old.exists() or old.parent.resolve() != self.protocols.directory(review.id).resolve():
+                    return
                 archive = self.state_folder / "superseded"
                 archive.mkdir(exist_ok=True)
                 target = archive / old.name
@@ -976,7 +1015,7 @@ class Notes:
 
     def rename(self, review_id, data):
         if not isinstance(data, dict): raise ValueError("Invalid rename request")
-        review = self.visible.get(review_id)
+        review = self.reviews.get(review_id)
         title = data.get("title")
         if review is None or review.discarded or not isinstance(title, str):
             raise ValueError("Invalid meeting title")
@@ -991,7 +1030,7 @@ class Notes:
         return {"title": review.title, "saved": result is not None, "storeError": review.store_error}
 
     def patch(self, review_id, data):
-        review = self.visible.get(review_id)
+        review = self.reviews.get(review_id)
         if review is None: raise ValueError(t("notes.errors.meetingUnavailable"))
         if review.onenote.get("status") in ("preparing", "sending", "uncertain"):
             raise ValueError(t("notes.errors.editingInOneNote"))
@@ -1038,7 +1077,7 @@ class Notes:
             _, segments, _ = review.session.transcript.snapshot()
             if sum(len(s.text) for s in segments[review.live_segments:]) >= 200:
                 review.live_task = asyncio.create_task(self.live_preview(review))
-        for review in self.visible.values():
+        for review in self.reviews.values():
             self.onenote.schedule(review, own_domains)
             if review.retry_at and now >= review.retry_at and not review.busy and review.raw_deadline:
                 review.retry_at = 0

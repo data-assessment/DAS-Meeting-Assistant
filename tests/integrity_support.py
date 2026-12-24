@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 import app
-from engine import graph_auth, meeting_notes as mn
+from engine import meeting_notes as mn, notes_planner
 from engine.speech.core import Transcript
 
 SECRET = "SYNTHETIC-SPOKEN-TEXT"
@@ -39,7 +39,7 @@ class Session:
 @pytest.fixture
 def make(tmp_path, monkeypatch):
     """Open the same storage again to simulate a restart."""
-    monkeypatch.setattr(graph_auth, "current_session_dir", lambda: tmp_path / "session")
+    monkeypatch.setattr(notes_planner, "storage", lambda: tmp_path / "session")
 
     def create():
         notes = mn.Notes(tmp_path / "notes")
